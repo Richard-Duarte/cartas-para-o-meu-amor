@@ -7680,7 +7680,7 @@ img.messenger-picker-live-media {
   cursor: not-allowed;
 }
 
-/* Badge "Powered by Netlify" — some e sobe o chrome mobile por cima dele. */
+/* Badge "Powered by Netlify" — só esconde, sem mexer na posição do app. */
 iframe[src*="netlify.com"],
 iframe[src*="netlify.app"],
 a[href*="www.netlify.com"][style*="fixed"],
@@ -7695,14 +7695,4 @@ body > div:has(> a[href*="www.netlify.com"]) {
   visibility: hidden !important;
   opacity: 0 !important;
   pointer-events: none !important;
-  z-index: -1 !important;
-}
-
-.home-sticky-cta,
-.app-actionbar,
-.canva-tabbar,
-.canva-dock,
-.write-dock,
-.share-bar.track-share {
-  z-index: 2147483000;
 }
