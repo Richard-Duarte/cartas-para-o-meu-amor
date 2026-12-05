@@ -7680,17 +7680,20 @@ img.messenger-picker-live-media {
   cursor: not-allowed;
 }
 
-/* Badge "Powered by Netlify" — só esconde, sem mexer na posição do app. */
+/* Badge "Powered by Netlify" — mobile e web; só esconde, sem mexer no layout. */
 iframe[src*="netlify.com"],
 iframe[src*="netlify.app"],
-a[href*="www.netlify.com"][style*="fixed"],
-a[href*="www.netlify.com"][style*="position: fixed"],
-a[href*="app.netlify.com"][style*="fixed"],
+a[href*="www.netlify.com"],
+a[href*="app.netlify.com"],
+a[href*="netlify.com"][target="_blank"]:has(img),
 #netlify-badge,
 [id*="netlify-badge" i],
 [class*="netlify-badge" i],
 [data-netlify-deploy-id],
-body > div:has(> a[href*="www.netlify.com"]) {
+img[alt*="Netlify" i],
+img[src*="netlify.com"],
+body > div:has(> a[href*="netlify.com"]),
+body > a[href*="netlify.com"] {
   display: none !important;
   visibility: hidden !important;
   opacity: 0 !important;
