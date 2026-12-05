@@ -7679,3 +7679,30 @@ img.messenger-picker-live-media {
   opacity: 0.7;
   cursor: not-allowed;
 }
+
+/* Badge "Powered by Netlify" — some e sobe o chrome mobile por cima dele. */
+iframe[src*="netlify.com"],
+iframe[src*="netlify.app"],
+a[href*="www.netlify.com"][style*="fixed"],
+a[href*="www.netlify.com"][style*="position: fixed"],
+a[href*="app.netlify.com"][style*="fixed"],
+#netlify-badge,
+[id*="netlify-badge" i],
+[class*="netlify-badge" i],
+[data-netlify-deploy-id],
+body > div:has(> a[href*="www.netlify.com"]) {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+}
+
+.home-sticky-cta,
+.app-actionbar,
+.canva-tabbar,
+.canva-dock,
+.write-dock,
+.share-bar.track-share {
+  z-index: 2147483000;
+}
