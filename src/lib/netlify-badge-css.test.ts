@@ -15,18 +15,14 @@ describe("netlify badge overlay fix", () => {
     assert.match(css, /display:\s*none\s*!important/);
   });
 
-  it("sobe o chrome mobile acima do badge", () => {
-    assert.match(
+  it("não altera z-index do chrome mobile só por causa do badge", () => {
+    assert.doesNotMatch(
       css,
-      /\.home-sticky-cta[\s\S]*?z-index:\s*2147483000/,
+      /\.home-sticky-cta[\s\S]{0,200}z-index:\s*2147483000/,
     );
-    assert.match(
+    assert.doesNotMatch(
       css,
-      /\.app-actionbar[\s\S]*?z-index:\s*2147483000/,
-    );
-    assert.match(
-      css,
-      /\.canva-tabbar[\s\S]*?z-index:\s*2147483000/,
+      /\.app-actionbar[\s\S]{0,200}z-index:\s*2147483000/,
     );
   });
 });
