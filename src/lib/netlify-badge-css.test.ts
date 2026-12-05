@@ -4,15 +4,22 @@ import { dirname, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const stylesPath = join(dirname(fileURLToPath(import.meta.url)), "../styles.css");
-const css = readFileSync(stylesPath, "utf8");
+const root = dirname(fileURLToPath(import.meta.url));
+const css = readFileSync(join(root, "../styles.css"), "utf8");
+const rootTsx = readFileSync(join(root, "../routes/__root.tsx"), "utf8");
 
 describe("netlify badge overlay fix", () => {
-  it("esconde o badge Powered by Netlify no CSS", () => {
-    assert.match(css, /Powered by Netlify/i);
+  it("esconde o badge Powered by Netlify no CSS (mobile e web)", () => {
+    assert.match(css, /mobile e web/i);
     assert.match(css, /#netlify-badge/);
     assert.match(css, /\[class\*="netlify-badge"/i);
+    assert.match(css, /a\[href\*="www\.netlify\.com"\]/);
     assert.match(css, /display:\s*none\s*!important/);
+  });
+
+  it("instala o hide no Boot da versão web também", () => {
+    assert.match(rootTsx, /hideNetlifyBadge/);
+    assert.match(rootTsx, /useEffect\(\(\)\s*=>\s*hideNetlifyBadge\(\),\s*\[\]\)/);
   });
 
   it("não altera z-index do chrome mobile só por causa do badge", () => {

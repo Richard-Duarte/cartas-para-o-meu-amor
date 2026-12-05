@@ -11,6 +11,7 @@ import { bootPwa } from "@/lib/pwa";
 import { installChunkReload } from "@/lib/chunk-reload";
 import { pingVisit } from "@/lib/server/shop";
 import { bootTracking, trackPageView, TRACKING_ENABLED } from "@/lib/tracking";
+import { hideNetlifyBadge } from "@/lib/hide-netlify-badge";
 import appCss from "../styles.css?url";
 
 // Telas de abertura do app no iPhone/iPad (apple-touch-startup-image), só retrato.
@@ -42,6 +43,8 @@ function Boot() {
   useEffect(() => installChunkReload(), []);
   // App instalável (Android/iOS): service worker + convite de instalação.
   useEffect(() => bootPwa(), []);
+  // Selo "Powered by Netlify" (mobile e web) — só esconde, sem mover o app.
+  useEffect(() => hideNetlifyBadge(), []);
   // Pixels (Meta/TikTok) só com VITE_META_PIXEL_ID / VITE_TIKTOK_PIXEL_ID; sem eles, nada carrega.
   const router = useRouter();
   useEffect(() => {
