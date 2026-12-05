@@ -3,26 +3,37 @@ import { describe, it } from "node:test";
 import { matchesNetlifyBadge } from "./hide-netlify-badge.ts";
 
 describe("hide netlify badge (web + mobile)", () => {
-  it("reconhece o selo fixo Powered by Netlify", () => {
+  it("reconhece o iframe oficial #nl-badge-frame do HUD", () => {
     assert.equal(
       matchesNetlifyBadge({
-        href: "https://www.netlify.com/?utm_source=badge",
-        text: "Powered by Netlify",
+        id: "nl-badge-frame",
+        title: "Powered by Netlify",
+        hasSrcDoc: true,
+        isIframe: true,
         position: "fixed",
-        isAnchor: true,
       }),
       true,
     );
   });
 
-  it("reconhece o container fixo com o link dentro", () => {
+  it("reconhece iframe só pelo title Powered by Netlify", () => {
     assert.equal(
       matchesNetlifyBadge({
-        href: "https://www.netlify.com",
+        id: "",
+        title: "Powered by Netlify",
+        hasSrcDoc: true,
+        isIframe: true,
+      }),
+      true,
+    );
+  });
+
+  it("reconhece o selo fixo Powered by Netlify (link)", () => {
+    assert.equal(
+      matchesNetlifyBadge({
+        href: "https://www.netlify.com/?utm_source=badge",
         text: "Powered by Netlify",
-        position: "static",
-        parentPosition: "fixed",
-        parentChildCount: 1,
+        position: "fixed",
         isAnchor: true,
       }),
       true,

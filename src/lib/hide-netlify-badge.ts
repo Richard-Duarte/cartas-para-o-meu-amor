@@ -1,19 +1,22 @@
 /**
- * Esconde o selo flutuante "Powered by Netlify" em qualquer viewport
- * (mobile e web), sem mexer na posição dos componentes do app.
+ * Esconde o selo flutuante "Powered by Netlify" (mobile e web).
  *
- * A Netlify injeta o badge depois do load; por isso o observer.
+ * Em produção a Netlify injeta `/.netlify/scripts/hud` que cria
+ * `<iframe id="nl-badge-frame" title="Powered by Netlify" srcdoc=…>`.
+ * Não tem `src` externo — por isso o seletor antigo falhava.
  */
 
 const HIDDEN = "data-cartas-hide-netlify";
 
 export type NetlifyBadgeHints = {
-  href?: string;
   id?: string;
+  title?: string;
+  href?: string;
   className?: string;
   text?: string;
   alt?: string;
   src?: string;
+  hasSrcDoc?: boolean;
   position?: string;
   parentPosition?: string;
   parentChildCount?: number;
@@ -24,8 +27,9 @@ export type NetlifyBadgeHints = {
 
 /** Regra pura — usada no DOM e no teste de regressão. */
 export function matchesNetlifyBadge(h: NetlifyBadgeHints): boolean {
-  const href = (h.href || "").toLowerCase();
   const id = (h.id || "").toLowerCase();
+  const title = (h.title || "").toLowerCase();
+  const href = (h.href || "").toLowerCase();
   const className = (h.className || "").toLowerCase();
   const text = (h.text || "").replace(/\s+/g, " ").trim().toLowerCase();
   const alt = (h.alt || "").toLowerCase();
@@ -33,15 +37,22 @@ export function matchesNetlifyBadge(h: NetlifyBadgeHints): boolean {
   const pos = (h.position || "").toLowerCase();
   const parentPos = (h.parentPosition || "").toLowerCase();
 
+  // Iframe oficial do HUD da Netlify (free tier).
+  if (id === "nl-badge-frame" || id.includes("nl-badge")) return true;
+  if (h.isIframe && title.includes("powered by netlify")) return true;
+  if (h.isIframe && h.hasSrcDoc && title.includes("netlify")) return true;
+
   const mentionsNetlify =
     href.includes("netlify.com") ||
     href.includes("netlify.app") ||
     id.includes("netlify") ||
     className.includes("netlify") ||
+    className.includes("nl-badge") ||
     text.includes("powered by netlify") ||
     text.includes("deploys by netlify") ||
     alt.includes("netlify") ||
     src.includes("netlify.com") ||
+    title.includes("netlify") ||
     Boolean(h.hasDeployId);
 
   if (!mentionsNetlify) return false;
@@ -60,7 +71,11 @@ export function matchesNetlifyBadge(h: NetlifyBadgeHints): boolean {
     return true;
   }
 
-  return id.includes("netlify-badge") || className.includes("netlify-badge");
+  return (
+    id.includes("netlify-badge") ||
+    className.includes("netlify-badge") ||
+    className.includes("nl-badge")
+  );
 }
 
 function readPosition(el: HTMLElement): string {
@@ -83,8 +98,9 @@ function hintsFromElement(el: Element): NetlifyBadgeHints | null {
   const parentPos = parent instanceof HTMLElement ? readPosition(parent) : "";
 
   return {
-    href: el.getAttribute("href") || "",
     id: el.id || "",
+    title: el.getAttribute("title") || "",
+    href: el.getAttribute("href") || "",
     className: String(el.className || ""),
     text: el.textContent || "",
     alt: img?.alt || "",
@@ -94,6 +110,9 @@ function hintsFromElement(el: Element): NetlifyBadgeHints | null {
         : el instanceof HTMLIFrameElement
           ? el.getAttribute("src") || ""
           : "",
+    hasSrcDoc:
+      el instanceof HTMLIFrameElement &&
+      Boolean(el.getAttribute("srcdoc") || el.srcdoc),
     position: readPosition(el),
     parentPosition: parentPos,
     parentChildCount: parent?.childElementCount ?? 0,
@@ -115,27 +134,29 @@ function hide(el: HTMLElement) {
   el.style.setProperty("visibility", "hidden", "important");
   el.style.setProperty("opacity", "0", "important");
   el.style.setProperty("pointer-events", "none", "important");
+  el.style.setProperty("width", "0", "important");
+  el.style.setProperty("height", "0", "important");
+  el.setAttribute("hidden", "");
+  el.setAttribute("aria-hidden", "true");
 }
 
 function hideBadgeTree(el: Element) {
   if (!(el instanceof HTMLElement)) return;
   if (!looksLikeNetlifyBadge(el)) return;
-
   hide(el);
-  const parent = el.parentElement;
-  if (
-    parent &&
-    parent !== document.body &&
-    parent !== document.documentElement &&
-    looksLikeNetlifyBadge(parent)
-  ) {
-    hide(parent);
-  }
 }
 
 function scan(root: ParentNode = document) {
+  const byId = document.getElementById("nl-badge-frame");
+  if (byId) hide(byId);
+
   const candidates = root.querySelectorAll(
     [
+      "#nl-badge-frame",
+      "iframe[title*='Netlify' i]",
+      "iframe[title*='Powered by' i]",
+      "iframe[id*='nl-badge' i]",
+      "iframe[srcdoc*='nl-badge']",
       "a[href*='netlify.com']",
       "a[href*='netlify.app']",
       "iframe[src*='netlify.com']",
@@ -143,12 +164,20 @@ function scan(root: ParentNode = document) {
       "#netlify-badge",
       "[id*='netlify-badge' i]",
       "[class*='netlify-badge' i]",
+      "[class*='nl-badge' i]",
       "[data-netlify-deploy-id]",
-      "img[alt*='Netlify' i]",
-      "img[src*='netlify.com']",
+      "script[src*='/.netlify/scripts/hud']",
+      "script[data-nf-variant]",
     ].join(","),
   );
-  for (const el of candidates) hideBadgeTree(el);
+  for (const el of candidates) {
+    if (el.tagName === "SCRIPT") {
+      // Impede reexecução / remove o injetor do HUD.
+      el.remove();
+      continue;
+    }
+    hideBadgeTree(el);
+  }
 
   for (const el of document.body?.children || []) {
     if (!(el instanceof HTMLElement)) continue;
@@ -167,6 +196,17 @@ export function hideNetlifyBadge(): () => void {
     for (const m of mutations) {
       for (const node of m.addedNodes) {
         if (!(node instanceof Element)) continue;
+        if (node.id === "nl-badge-frame" || node.tagName === "IFRAME") {
+          hideBadgeTree(node);
+        }
+        if (
+          node.tagName === "SCRIPT" &&
+          ((node.getAttribute("src") || "").includes("/.netlify/scripts/hud") ||
+            node.hasAttribute("data-nf-variant"))
+        ) {
+          node.remove();
+          continue;
+        }
         hideBadgeTree(node);
         scan(node);
       }
@@ -178,12 +218,14 @@ export function hideNetlifyBadge(): () => void {
     subtree: true,
   });
 
-  const t1 = window.setTimeout(() => scan(), 500);
-  const t2 = window.setTimeout(() => scan(), 2000);
+  const t1 = window.setTimeout(() => scan(), 200);
+  const t2 = window.setTimeout(() => scan(), 1000);
+  const t3 = window.setTimeout(() => scan(), 3000);
 
   return () => {
     observer.disconnect();
     window.clearTimeout(t1);
     window.clearTimeout(t2);
+    window.clearTimeout(t3);
   };
 }
