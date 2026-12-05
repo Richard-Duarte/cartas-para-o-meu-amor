@@ -6,6 +6,8 @@
 [build.environment]
   NITRO_PRESET = "netlify"
   NODE_VERSION = "24"
+  # A chave pública do Mercado Pago é lida em runtime (MERCADOPAGO_PUBLIC_KEY,
+  # escopo Functions). Não precisa estar no build do Vite. Ver docs/pagamentos.md.
 
 # Same cache policy as vercel.json (Vercel-only redirects stay in vercel.json).
 [[headers]]

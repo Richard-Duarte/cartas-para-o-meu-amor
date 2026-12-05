@@ -6,6 +6,8 @@ import { PUBLIC_TRACKING } from "@/lib/public-tracking";
 import { getSql } from "@/lib/db";
 import { roundBrl } from "@/lib/coupon-rules";
 import { paymentsMode } from "@/lib/payments-mode";
+import { isDefaultUnlimitedAccount, unlimitedSendPayload } from "@/lib/unlimited-free";
+import { ensureUnlimitedFreeColumn, userHasUnlimitedFree } from "@/lib/server/unlimited-free-db";
 import {
   ANONYMOUS_FEE_BRL,
   approachNoticeAt,
@@ -53,13 +55,15 @@ async function ensureProfile(
   email?: string | null,
   name?: string | null,
 ) {
+  await ensureUnlimitedFreeColumn(sql);
   const existing = await sql<{ user_id: string }>`
     select user_id from profiles where user_id = ${userId}
   `;
   if (existing.length) return;
+  const unlimitedFree = isDefaultUnlimitedAccount(email, name);
   await sql`
-    insert into profiles (user_id, display_name, email, affiliate_code)
-    values (${userId}, ${name ?? ""}, ${email ?? ""}, ${`AMOR${code6()}`})
+    insert into profiles (user_id, display_name, email, affiliate_code, unlimited_free)
+    values (${userId}, ${name ?? ""}, ${email ?? ""}, ${`AMOR${code6()}`}, ${unlimitedFree})
   `;
 }
 
@@ -577,6 +581,9 @@ export const checkoutLetter = createServerFn({ method: "POST" })
     await assertNotBlocked(sql, context.userId);
     if (data.anonymous && !data.replyToLetterId && !anonymousAllowedOnServer()) {
       throw new Error("A carta anônima chega em breve. Por enquanto, envie com o seu nome.");
+    }
+    if (await userHasUnlimitedFree(sql, context.userId)) {
+      return placeLetter(sql, context.userId, unlimitedSendPayload(data));
     }
     if (paymentsMode() === "mercadopago") {
       // Pagamento real ligado: este atalho só serve para carrinho que sai grátis (cupom/crédito).

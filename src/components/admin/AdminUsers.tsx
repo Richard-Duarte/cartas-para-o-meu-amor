@@ -14,6 +14,7 @@ import {
   adminLetterDetail,
   adminResolveUnblock,
   adminUnblockRequests,
+  adminSetUnlimitedFree,
   adminUnblockUser,
   adminUserDetail,
   adminUserExport,
@@ -64,6 +65,7 @@ function letterStatus(l: { started_at: string; depart_at: string | null; arrive_
 function payStatus(total: number | null, method: string | null) {
   if (total == null) return "Sem pedido";
   if (method === "bypass") return "Sem pagamento (teste)";
+  if (method === "ilimitado") return "Envio ilimitado grátis";
   if (Number(total) <= 0) return "Grátis (cupom/crédito)";
   return `Pago ${formatBrl(Number(total))}${method ? ` · ${method}` : ""}`;
 }
@@ -82,7 +84,9 @@ function parsePages(raw: unknown): LetterPage[] {
 export function AdminUsers({ focusUserId, onFocused }: { focusUserId?: string | null; onFocused?: () => void }) {
   const [rows, setRows] = useState<ListRow[] | null>(null);
   const [q, setQ] = useState("");
-  const [only, setOnly] = useState<"" | "bloqueados" | "pedidos">("");
+  const [only, setOnly] = useState<"" | "bloqueados" | "pedidos" | "gratis">("");
+  const [freeError, setFreeError] = useState("");
+  const [freeBusy, setFreeBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const toggle = (id: string) =>
@@ -110,7 +114,8 @@ export function AdminUsers({ focusUserId, onFocused }: { focusUserId?: string | 
       (u) =>
         (!term || `${u.name ?? ""} ${u.email ?? ""} ${u.user_id}`.toLowerCase().includes(term)) &&
         (only !== "bloqueados" || u.blocked_at) &&
-        (only !== "pedidos" || u.pending_requests > 0),
+        (only !== "pedidos" || u.pending_requests > 0) &&
+        (only !== "gratis" || u.unlimited_free),
     );
   }, [rows, q, only]);
 
@@ -141,8 +146,12 @@ export function AdminUsers({ focusUserId, onFocused }: { focusUserId?: string | 
           <button type="button" className={cn(only === "pedidos" && "is-on")} onClick={() => setOnly("pedidos")}>
             Com pedido
           </button>
+          <button type="button" className={cn(only === "gratis" && "is-on")} onClick={() => setOnly("gratis")}>
+            Envios grátis
+          </button>
         </div>
       </div>
+      {freeError ? <p className="text-sm text-rose" role="alert">{freeError}</p> : null}
       {!rows ? <p className="text-muted">Lendo as contas…</p> : null}
       <div className="admin-table">
         {shown.map((u) => (
@@ -156,6 +165,11 @@ export function AdminUsers({ focusUserId, onFocused }: { focusUserId?: string | 
                 </span>
               </span>
               <span className="user-row-meta">
+                {u.unlimited_free ? (
+                  <b className="tag is-rose" data-testid="unlimited-free-badge">
+                    Envios grátis
+                  </b>
+                ) : null}
                 {u.blocked_at ? <b className="tag is-red">Bloqueado</b> : null}
                 {u.pending_requests ? <b className="tag is-gold">Pedido de desbloqueio</b> : null}
                 <span>
@@ -166,6 +180,32 @@ export function AdminUsers({ focusUserId, onFocused }: { focusUserId?: string | 
             <div className="user-row-actions">
               <button type="button" className="link-btn" aria-expanded={expanded.has(u.user_id)} onClick={() => toggle(u.user_id)} data-testid="user-sends-toggle">
                 {expanded.has(u.user_id) ? "Ocultar envios" : `Ver todos os envios (${u.letters})`}
+              </button>
+              <button
+                type="button"
+                className={cn("btn-outline", u.unlimited_free && "is-on")}
+                aria-pressed={u.unlimited_free}
+                disabled={freeBusy === u.user_id}
+                data-testid="unlimited-free-toggle"
+                onClick={() => {
+                  const enabled = !u.unlimited_free;
+                  setFreeError("");
+                  setFreeBusy(u.user_id);
+                  void adminSetUnlimitedFree({ data: { userId: u.user_id, enabled } })
+                    .then((r) => {
+                      if (!r.ok) {
+                        setFreeError(r.error);
+                        return;
+                      }
+                      setRows((prev) =>
+                        prev?.map((row) => (row.user_id === u.user_id ? { ...row, unlimited_free: r.unlimitedFree } : row)) ?? prev,
+                      );
+                    })
+                    .catch(() => setFreeError("Não foi possível mudar os envios grátis."))
+                    .finally(() => setFreeBusy(null));
+                }}
+              >
+                {u.unlimited_free ? "Desativar envios grátis" : "Ativar envios grátis"}
               </button>
             </div>
             {expanded.has(u.user_id) ? <UserSends userId={u.user_id} onOpenUser={() => setOpen(u.user_id)} /> : null}
@@ -257,6 +297,8 @@ function UserPage({ userId, onBack }: { userId: string; onBack: () => void }) {
   const closeViewing = useCallback(() => setViewing(null), []);
   const [dialog, setDialog] = useState<"block" | "unblock" | null>(null);
   const [zipState, setZipState] = useState("");
+  const [freeBusy, setFreeBusy] = useState(false);
+  const [freeNote, setFreeNote] = useState("");
 
   function reload() {
     void adminUserDetail({ data: userId })
@@ -375,6 +417,41 @@ function UserPage({ userId, onBack }: { userId: string; onBack: () => void }) {
           )}
         </div>
       </header>
+
+      <section className="dash-card unlimited-free-card" data-testid="unlimited-free">
+        <h3>Envios ilimitados gratuitos</h3>
+        <p className="text-sm">
+          {u.unlimited_free ? "Ligado." : "Desligado."}{" "}
+          {u.unlimited_free
+            ? "Esta conta cria e envia cartas sem pagar e sem limite."
+            : "Esta conta paga cada envio normalmente."}
+        </p>
+        <button
+          type="button"
+          className={cn("btn-outline", u.unlimited_free && "is-on")}
+          aria-pressed={u.unlimited_free}
+          disabled={freeBusy}
+          data-testid="unlimited-free-toggle-page"
+          onClick={() => {
+            const enabled = !u.unlimited_free;
+            setFreeNote("");
+            setFreeBusy(true);
+            void adminSetUnlimitedFree({ data: { userId, enabled } })
+              .then((r) => {
+                if (!r.ok) {
+                  setFreeNote(r.error);
+                  return;
+                }
+                setD((prev) => (prev ? { ...prev, user: { ...prev.user, unlimited_free: r.unlimitedFree } } : prev));
+              })
+              .catch(() => setFreeNote("Não foi possível mudar os envios grátis."))
+              .finally(() => setFreeBusy(false));
+          }}
+        >
+          {u.unlimited_free ? "Desativar envios grátis" : "Ativar envios grátis"}
+        </button>
+        {freeNote ? <p className="text-sm text-rose" role="alert">{freeNote}</p> : null}
+      </section>
 
       {blocked ? (
         <div className="user-blocked-banner">

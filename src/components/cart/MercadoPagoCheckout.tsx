@@ -10,7 +10,6 @@ import type { PaidResult, StartResult } from "@/lib/payments-types";
  * PIX: mostra o QR + copia-e-cola e pergunta o status a cada 3s até aprovar.
  */
 
-const PUBLIC_KEY = String(import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY ?? "").trim();
 const SDK = "https://sdk.mercadopago.com/js/v2";
 
 type Brick = { unmount: () => void };
@@ -49,6 +48,8 @@ export type BrickPayment = {
 
 type Props = {
   total: number;
+  /** Chave pública vinda do servidor (runtime). Vazia = indisponível, sem chave inventada. */
+  publicKey: string;
   payerEmail?: string;
   onStart: (p: BrickPayment) => Promise<StartResult>;
   onPoll: (intentId: string) => Promise<StartResult>;
@@ -63,7 +64,7 @@ type FormData = {
   payer?: { email?: string; identification?: { type: string; number: string } };
 };
 
-export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid }: Props) {
+export function MercadoPagoCheckout({ total, publicKey, payerEmail, onStart, onPoll, onPaid }: Props) {
   const boxId = useRef(`mp-brick-${Math.random().toString(36).slice(2, 8)}`).current;
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
@@ -73,7 +74,8 @@ export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid
   handlers.current = { onStart, onPoll, onPaid };
 
   useEffect(() => {
-    if (!PUBLIC_KEY) {
+    const key = publicKey.trim();
+    if (!key) {
       setState("error");
       setError("Pagamento indisponível agora (configuração do Mercado Pago).");
       return;
@@ -84,7 +86,7 @@ export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid
       .then(async () => {
         const MP = (window as MPWindow).MercadoPago;
         if (!MP || dead) return;
-        const mp = new MP(PUBLIC_KEY, { locale: "pt-BR" });
+        const mp = new MP(key, { locale: "pt-BR" });
         brick = await mp.bricks().create("payment", boxId, {
           initialization: { amount: total, ...(payerEmail ? { payer: { email: payerEmail } } : {}) },
           customization: {
@@ -136,7 +138,7 @@ export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid
         /* ignore */
       }
     };
-  }, [boxId, total, payerEmail]);
+  }, [boxId, total, payerEmail, publicKey]);
 
   // PIX: pergunta o status até aprovar (o webhook também libera a carta no servidor).
   useEffect(() => {

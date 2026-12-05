@@ -6,6 +6,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdmin, adminEmailList } from "@/lib/server/admin-auth";
 import { audit, ensureModerationTables } from "@/lib/server/moderation.server";
+import { ensureUnlimitedFreeColumn } from "@/lib/server/unlimited-free-db";
+import { isDefaultUnlimitedAccount, isUnlimitedFlag } from "@/lib/unlimited-free";
 
 /* ------------------------------------------------------------------ indicadores */
 
@@ -176,6 +178,7 @@ export const adminAnalytics = createServerFn({ method: "POST" })
 export const adminUserList = createServerFn({ method: "GET" }).handler(async () => {
   const { sql } = await requireAdmin();
   await ensureModerationTables(sql);
+  await ensureUnlimitedFreeColumn(sql);
   return sql<{
     user_id: string;
     name: string | null;
@@ -187,6 +190,7 @@ export const adminUserList = createServerFn({ method: "GET" }).handler(async () 
     platform: string;
     blocked_at: string | null;
     pending_requests: number;
+    unlimited_free: boolean;
   }>`
     select coalesce(u.id, p.user_id) as user_id,
       coalesce(nullif(p.display_name, ''), u.name) as name,
@@ -197,6 +201,7 @@ export const adminUserList = createServerFn({ method: "GET" }).handler(async () 
       coalesce(a.channel, 'desconhecido') as channel,
       coalesce(a.platform, 'desconhecido') as platform,
       p.blocked_at::text as blocked_at,
+      coalesce(p.unlimited_free, false) as unlimited_free,
       (select count(*)::int from unblock_requests r where r.user_id = coalesce(u.id, p.user_id) and r.status = 'pending') as pending_requests
     from "user" u
     full join profiles p on p.user_id = u.id
@@ -232,6 +237,7 @@ export const adminUserDetail = createServerFn({ method: "POST" })
   .handler(async ({ data: userId }) => {
     const { sql, admin } = await requireAdmin();
     await ensureModerationTables(sql);
+    await ensureUnlimitedFreeColumn(sql);
     const user = await sql<{
       user_id: string;
       name: string | null;
@@ -242,11 +248,13 @@ export const adminUserDetail = createServerFn({ method: "POST" })
       blocked_at: string | null;
       blocked_by: string | null;
       block_reason: string | null;
+      unlimited_free: boolean;
     }>`
       select coalesce(u.id, p.user_id) as user_id, coalesce(nullif(p.display_name, ''), u.name) as name,
         coalesce(u.email, nullif(p.email, '')) as email, u.image,
         coalesce(u."createdAt", p.created_at)::text as created_at, p.credit_brl,
-        p.blocked_at::text as blocked_at, p.blocked_by, p.block_reason
+        p.blocked_at::text as blocked_at, p.blocked_by, p.block_reason,
+        coalesce(p.unlimited_free, false) as unlimited_free
       from "user" u full join profiles p on p.user_id = u.id
       where coalesce(u.id, p.user_id) = ${userId} limit 1
     `;
@@ -361,14 +369,39 @@ export const adminUserExport = createServerFn({ method: "POST" })
 /* ------------------------------------------------------------------ moderação */
 
 async function ensureProfileRow(sql: Awaited<ReturnType<typeof requireAdmin>>["sql"], userId: string) {
+  await ensureUnlimitedFreeColumn(sql);
   const u = await sql<{ name: string; email: string }>`select name, email from "user" where id = ${userId} limit 1`;
+  const unlimitedFree = isDefaultUnlimitedAccount(u[0]?.email, u[0]?.name);
   await sql`
-    insert into profiles (user_id, display_name, email, affiliate_code)
-    values (${userId}, ${u[0]?.name ?? ""}, ${u[0]?.email ?? ""}, ${`AMOR${Math.random().toString(36).slice(2, 8).toUpperCase()}`})
+    insert into profiles (user_id, display_name, email, affiliate_code, unlimited_free)
+    values (${userId}, ${u[0]?.name ?? ""}, ${u[0]?.email ?? ""}, ${`AMOR${Math.random().toString(36).slice(2, 8).toUpperCase()}`}, ${unlimitedFree})
     on conflict (user_id) do nothing
   `;
   return u[0] ?? null;
 }
+
+/** Liga ou desliga envios ilimitados gratuitos. Só admin (sessão do painel ou Google em ADMIN_EMAILS). */
+export const adminSetUnlimitedFree = createServerFn({ method: "POST" })
+  .validator(z.object({ userId: z.string().min(1).max(80), enabled: z.boolean() }))
+  .handler(async ({ data }) => {
+    const { sql, admin } = await requireAdmin();
+    await ensureModerationTables(sql);
+    await ensureUnlimitedFreeColumn(sql);
+    await ensureProfileRow(sql, data.userId);
+    const rows = await sql<{ unlimited_free: boolean }>`
+      update profiles set unlimited_free = ${data.enabled}
+      where user_id = ${data.userId}
+      returning unlimited_free
+    `;
+    if (!rows.length) return { ok: false as const, error: "Usuário não encontrado." };
+    await audit(sql, {
+      admin,
+      action: "envios_ilimitados",
+      userId: data.userId,
+      detail: data.enabled ? "ligado" : "desligado",
+    });
+    return { ok: true as const, unlimitedFree: isUnlimitedFlag(rows[0].unlimited_free) };
+  });
 
 export const adminBlockUser = createServerFn({ method: "POST" })
   .validator(z.object({ userId: z.string().min(1).max(80), reason: z.string().trim().min(3).max(500) }))
