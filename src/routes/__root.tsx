@@ -102,6 +102,18 @@ export const Route = createRootRoute({
         href: "https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Alex+Brush&family=Allura&family=Caveat:wght@500;700&family=Cinzel:wght@400;600&family=Comfortaa:wght@400;700&family=Cookie&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=DM+Sans:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@400;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Figtree:wght@400;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Great+Vibes&family=Homemade+Apple&family=Indie+Flower&family=Karla:ital,wght@0,400;0,700;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=Marck+Script&family=Nunito:ital,wght@0,400;0,700;1,400&family=Outfit:wght@400;600;700&family=Pacifico&family=Parisienne&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Quicksand:wght@400;600;700&family=Sacramento&family=Satisfy&family=Spectral:ital,wght@0,400;0,600;1,400&family=Tangerine:wght@400;700&family=Yeseva+One&display=swap",
       },
     ],
+    // Inline cedo: o HUD da Netlify injeta #nl-badge-frame depois do HTML.
+    styles: [
+      {
+        children:
+          '#nl-badge-frame,iframe#nl-badge-frame,iframe[title*="Powered by Netlify" i],iframe[id*="nl-badge" i]{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;width:0!important;height:0!important;}',
+      },
+    ],
+    scripts: [
+      {
+        children: `(function(){try{var h=function(n){if(!n||n.nodeType!==1)return;if(n.id==="nl-badge-frame"||(n.tagName==="IFRAME"&&/netlify/i.test(n.getAttribute("title")||""))){n.style.setProperty("display","none","important");n.setAttribute("hidden","");n.remove();}};var o=new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var a=ms[i].addedNodes;for(var j=0;j<a.length;j++)h(a[j]);}});o.observe(document.documentElement,{childList:true,subtree:true});h(document.getElementById("nl-badge-frame"));}catch(e){}})();`,
+      },
+    ],
   }),
   component: () => (
     <html lang="pt-BR" className="antialiased" suppressHydrationWarning>
