@@ -1,5 +1,5 @@
-import { formatDateTimeBr } from "./dates";
-import { estimateDelivery, MESSENGERS, type Geo, type MessengerId } from "./messengers";
+import { formatDateTimeBr } from "./dates.ts";
+import { estimateDelivery, MESSENGERS, type Geo, type MessengerId } from "./messengers.ts";
 
 /** Viagem mais curta que isto não recebe aviso de "está chegando". */
 export const INSTANT_MS = 60 * 60 * 1000;
@@ -233,6 +233,75 @@ export function latestDay(from: Geo, to: Geo, now = new Date()) {
     best = Math.max(best, plan.arriveAt.getTime());
   }
   return dayKey(new Date(best));
+}
+
+/**
+ * Até quando o comprador pode marcar a chegada.
+ * O teto antigo (`latestDay`) era o dia em que o mensageiro mais lento chegaria se saísse agora:
+ * numa rota curta isso é hoje, e 24/12 ficava de fora. A janela é qualquer dia futuro,
+ * no mínimo até 31/01/2027; depois disso, acompanha 45 dias à frente.
+ */
+export const SCHEDULE_THROUGH_DAY = "2027-01-31";
+export const SCHEDULE_ROLLING_DAYS = 45;
+
+export function scheduleMinDay(now = new Date()) {
+  return dayKey(now);
+}
+
+export function scheduleMaxDay(now = new Date()) {
+  const rolling = dayKey(new Date(now.getTime() + SCHEDULE_ROLLING_DAYS * 24 * 60 * 60 * 1000));
+  return rolling > SCHEDULE_THROUGH_DAY ? rolling : SCHEDULE_THROUGH_DAY;
+}
+
+function brDay(iso: string) {
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+/**
+ * null = a data marcada pode ser gravada. Vale para qualquer rota: o mensageiro espera ou acelera.
+ * `allowPast`: o PIX pode aprovar depois do horário escolhido. Aí não recusa (a carta sai no mais cedo);
+ * dia anterior ou depois do teto continua inválido.
+ */
+export function scheduledArrivalError(
+  arriveOn: string | null | undefined,
+  now = new Date(),
+  opts?: { allowPast?: boolean },
+): string | null {
+  if (!arriveOn?.trim()) return "Escolha o dia e a hora da chegada.";
+  const parsed = parseArriveOn(arriveOn);
+  if (!parsed) return "Data ou hora inválida.";
+  const min = scheduleMinDay(now);
+  const max = scheduleMaxDay(now);
+  if (parsed.day < min) return `Escolha um dia a partir de ${brDay(min)}.`;
+  if (parsed.day > max) return `Escolha uma data até ${brDay(max)}.`;
+  if (!opts?.allowPast && parsed.time) {
+    const exact = saoPauloDate(parsed.day, parsed.time.h, parsed.time.m);
+    if (exact.getTime() <= now.getTime() - 60_000) return "Esse horário já passou.";
+  }
+  return null;
+}
+
+/** Relógio da carta com saída e chegada marcadas. `arrived` só depois de `arriveAt`. */
+export function arrivalOpenState(now: number, departAt: number, arriveAt: number) {
+  const progress = now <= departAt ? 0 : (now - departAt) / Math.max(1, arriveAt - departAt);
+  const clamped = Math.min(1, Math.max(0, progress));
+  return { progress: clamped, arrived: clamped >= 1, waiting: now < departAt };
+}
+
+/**
+ * Quando o aviso de "está chegando" fica devido.
+ * O cron da Netlify inclui 12:00 BRT. Se o aviso natural cair de tarde (ex.: 24/12 às 20:00
+ * avisaria às 14:00, depois da rodada do meio-dia), ele antecipa para 11:00 BRT do dia da chegada.
+ */
+export function arrivalNoticeAt(now: Date, departAt: Date, arriveAt: Date) {
+  const at = approachNoticeAt(now, departAt, arriveAt);
+  if (!at) return null;
+  const morning = saoPauloDate(dayKey(arriveAt), 11, 0);
+  if (morning.getTime() > now.getTime() && morning.getTime() < arriveAt.getTime() && at.getTime() > morning.getTime()) {
+    return morning;
+  }
+  return at;
 }
 
 export function whatsAppNumber(raw: string) {

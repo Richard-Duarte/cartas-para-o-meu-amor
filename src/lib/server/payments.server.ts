@@ -11,6 +11,8 @@
 import { getSql } from "@/lib/db";
 import { env } from "@/lib/env.server";
 import { canBypassPayment, paymentsMode } from "@/lib/payments-mode";
+import { amountDueBrl } from "@/lib/unlimited-free";
+import { userHasUnlimitedFree } from "@/lib/server/unlimited-free-db";
 import { safeOrigin } from "@/lib/server/notices";
 import { sendServerPurchase } from "@/lib/server/attribution";
 import { placeLetter, precheckLetter, resolveCoupon, type CheckoutInput } from "@/lib/server/shop";
@@ -42,6 +44,10 @@ export async function serverCartTotal(
   userId: string,
   data: Pick<CheckoutInput, "templateId" | "messengerId" | "couponCode" | "anonymous" | "scheduled" | "useCredit" | "cartScheduled">,
 ) {
+  // Antes de cupom e do R$ 1 de teste: o AMOR já usado ou o pagador de teste não podem barrar o ilimitado.
+  if (await userHasUnlimitedFree(sql, userId)) {
+    return { total: amountDueBrl({ computedTotal: 0, unlimitedFree: true, testPayer: true }), creditBrl: 0 };
+  }
   const m = await sql<{ price_brl: number }>`select price_brl from messengers_catalog where id = ${data.messengerId} limit 1`;
   if (!m[0]) throw new Error("Mensageiro indisponível.");
   const t = await sql<{ paid: boolean; price_brl: number }>`select paid, price_brl from templates where id = ${data.templateId} limit 1`;
@@ -73,9 +79,11 @@ export async function serverCartTotal(
     creditBrl = round2(Math.min(Math.max(0, total), Number(p[0]?.credit_brl ?? 0)));
     total = round2(total - creditBrl);
   }
-  // Logins de teste (PAYMENT_BYPASS_EMAILS verificado/social ou admin Google): sempre R$ 1,00 no Mercado Pago.
   if (await isTestPayer(sql, userId)) return { total: TEST_CHARGE_BRL, creditBrl: 0 };
-  return { total: round2(Math.max(0, total)), creditBrl: round2(creditBrl) };
+  return {
+    total: amountDueBrl({ computedTotal: total, unlimitedFree: false, testPayer: false }),
+    creditBrl: round2(creditBrl),
+  };
 }
 
 export const TEST_CHARGE_BRL = 1;
@@ -169,6 +177,7 @@ export async function applyPayment(sql: Sql, intent: IntentRow, pay: MpPayment):
     try {
       const authUser = await sql<{ email: string }>`select email from "user" where id = ${intent.user_id} limit 1`;
       const m = await sql<{ name: string }>`select name from messengers_catalog where id = ${payload.messengerId} limit 1`;
+      const testAccount = await isTestPayer(sql, intent.user_id);
       await sendServerPurchase({
         letterId: placed.id,
         messengerId: payload.messengerId,
@@ -180,6 +189,7 @@ export async function applyPayment(sql: Sql, intent: IntentRow, pay: MpPayment):
         ip: intent.client_ip ?? undefined,
         userAgent: intent.client_ua ?? undefined,
         attribution: payload.attribution,
+        testAccount,
       });
     } catch (err) {
       console.warn("[capi] falhou", err instanceof Error ? err.message : err);

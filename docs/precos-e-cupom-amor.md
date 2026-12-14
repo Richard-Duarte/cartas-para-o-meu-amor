@@ -19,7 +19,7 @@ e não mudam (a migração 0014 só troca o tipo para `numeric(10,2)`: 14 vira 1
 | Jardim, Scrapbook, Mapa | R$ 3,90 |
 | Clássico, Rosa, Polaroid, Corações Pastel, Nuvens | Grátis |
 | Carta anônima (`app_settings.anonymous_fee`) | R$ 5,90 |
-| Agendar chegada (`app_settings.schedule_fee`) | R$ 1,90 |
+| Agendar chegada (`app_settings.schedule_fee`) | R$ 9,90 |
 
 Tudo editável no Painel (Templates, Mensageiros, Afiliados → preços), com centavos.
 
@@ -32,6 +32,7 @@ Tudo editável no Painel (Templates, Mensageiros, Afiliados → preços), com ce
 - Mensagens: "Faça seu primeiro envio para liberar o cupom AMOR" / "Você já usou o cupom AMOR".
 
 ## Como a migração roda
-`npm run build` → `scripts/migrate.mjs` aplica `migrations/0014_precos_cupom_amor.sql` no deploy de
-Production (uma vez, registrada em `_migrations`). O preview deste branch usa `DATABASE_URL` vazio
-(variável só do branch na Vercel) → PGLite próprio, para não tocar o banco de produção antes do merge.
+`npm run build` → `scripts/migrate.mjs` aplica as migrations pendentes no deploy de
+Production (uma vez cada, registradas em `_migrations`). A 0014 só troca o tipo para `numeric(10,2)`.
+A 0015 grava `schedule_fee = 9.9` (o fallback `SCHEDULE_FEE_BRL` é o mesmo). Sem `DATABASE_URL`
+no build, o migrate pula e o PGLite local aplica os mesmos arquivos na hora.

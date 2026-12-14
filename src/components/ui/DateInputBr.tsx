@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { brToIsoDay, isoDayToBr, maskDateBr } from "@/lib/dates";
+import { brToIsoDay, dateBoundError, isoDayToBr, maskDateBr } from "@/lib/dates";
 
 /**
  * Campo de data sempre em dd/mm/aaaa (o <input type="date"> segue o idioma do navegador
@@ -26,12 +26,9 @@ export function DateInputBr(props: {
       setErr(next.length === 10 ? "Data inválida" : "");
       return;
     }
-    if ((props.min && iso < props.min) || (props.max && iso > props.max)) {
-      setErr(
-        props.min && iso < props.min
-          ? `A partir de ${isoDayToBr(props.min)}`
-          : `Até ${isoDayToBr(props.max ?? "")}`,
-      );
+    const bound = dateBoundError(iso, { min: props.min, max: props.max });
+    if (bound) {
+      setErr(bound);
       return;
     }
     setErr("");

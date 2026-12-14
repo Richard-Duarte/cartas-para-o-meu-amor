@@ -28,6 +28,16 @@ export function formatDateTimeBr(date: Date | number | string, sep = " às ") {
   return `${d}/${m}/${y}${sep}${h}:${min}`;
 }
 
+/**
+ * Dia ISO fora de min/max (ambos `aaaa-mm-dd`). Vazio = aceito.
+ * O campo de data e o teste da janela de agendamento usam esta frase.
+ */
+export function dateBoundError(iso: string, bounds: { min?: string; max?: string }) {
+  if (bounds.min && iso < bounds.min) return `A partir de ${isoDayToBr(bounds.min)}`;
+  if (bounds.max && iso > bounds.max) return `Até ${isoDayToBr(bounds.max)}`;
+  return "";
+}
+
 /** "2026-10-31" → "31/10/2026" (vazio se inválido). */
 export function isoDayToBr(iso: string) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");

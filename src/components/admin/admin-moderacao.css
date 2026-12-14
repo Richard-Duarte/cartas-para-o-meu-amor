@@ -74,6 +74,7 @@
 }
 .tag.is-red { background: #fde7e9; border-color: #f3b3b9; color: #b4232f; }
 .tag.is-gold { background: #fbf1d9; border-color: #e9d29a; color: #7a5b12; }
+.tag.is-rose { background: #fde7ee; border-color: #f3b7c8; color: #9a3350; }
 .tag.is-ink { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
 .tag.is-soft { background: transparent; }
 
@@ -94,6 +95,7 @@
 }
 .btn-danger { background: #c62835; color: #fff; }
 .btn-outline { border: 1px solid var(--color-line); background: var(--color-paper); color: var(--color-ink); }
+.btn-outline.is-on { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-paper); }
 .btn-danger:disabled, .btn-outline:disabled { opacity: 0.5; }
 .link-btn { min-height: 2.2rem; color: var(--color-rose); text-decoration: underline; font-size: 0.85rem; }
 
@@ -207,5 +209,7 @@
 /* envios por usuário direto na lista */
 .user-row-wrap { border-bottom: 1px solid rgba(0, 0, 0, 0.06); }
 .user-row-wrap > .user-row { border-bottom: 0; width: 100%; }
-.user-row-actions { display: flex; justify-content: flex-end; padding: 0 0.75rem 0.5rem; font-size: 0.85rem; }
+.user-row-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.4rem; padding: 0 0.75rem 0.65rem; font-size: 0.85rem; }
+.user-row-actions .btn-outline { min-height: 2.4rem; padding: 0 0.9rem; font-size: 0.82rem; }
+.unlimited-free-card p { margin: 0 0 0.85rem; }
 .user-sends { padding: 0 0.75rem 1rem; }

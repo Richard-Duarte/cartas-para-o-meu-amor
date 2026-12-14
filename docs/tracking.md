@@ -22,9 +22,9 @@ As `VITE_*` entram no build. Depois de criar ou trocar uma delas, faça um **red
 |---|---|---|---|
 | PageView / `ttq.page()` | Ao abrir o site e a cada troca de rota do TanStack Router. Também pela CAPI (`src/lib/server/capi.ts`) com o mesmo `event_id = pv-<uuid>` | `src/routes/__root.tsx` (`Boot`) | — |
 | ViewContent | Mensageiro visto ou escolhido no passo 3 ("Entregador"); 1x por mensageiro por sessão | `src/routes/escrever.tsx` | `content_ids` = id do mensageiro, `content_name` = nome, `value` = preço base, `currency` = BRL |
-| InitiateCheckout | Abrir `/pagar` com carrinho; 1x por mensageiro + papel. Também pela CAPI com o mesmo `event_id = ic-<uuid>` | `src/routes/pagar.tsx` | mensageiro e valor total (BRL) |
-| AddPaymentInfo | Toque em "Já paguei" (PIX) ou envio do cartão | `src/routes/pagar.tsx` (`pay`) | mensageiro, valor e `payment_type` (pix/card) |
-| Purchase / CompletePayment | Só com pagamento real **aprovado** no Mercado Pago. Teste e bypass nunca disparam. | `pagar.tsx` → `finishPaid`; no servidor, `payments.server.ts` → `applyPayment` → `sendServerPurchase` (1x por pagamento) | `value` = valor pago, BRL, `content_ids` = mensageiro, `order_id` e `event_id = purchase-<id da carta>` |
+| InitiateCheckout | Abrir `/pagar` com carrinho; 1x por mensageiro + papel. Também pela CAPI com o mesmo `event_id = ic-<uuid>`. Não dispara em conta ilimitada, bypass ou teste. | `src/routes/pagar.tsx` | mensageiro e valor total (BRL) |
+| AddPaymentInfo | Toque em "Já paguei" (PIX) ou envio do cartão. Não dispara em conta ilimitada, bypass ou teste. | `src/routes/pagar.tsx` (`pay`) | mensageiro, valor e `payment_type` (pix/card) |
+| Purchase / CompletePayment | Só com pagamento Mercado Pago **aprovado** e valor **> 0**, de conta que não é teste/bypass. Ilimitado, cupom 100%, crédito que zera, bypass e o teste de R$ 1,00 não disparam. | `pagar.tsx` → `finishPaid`; no servidor, `payments.server.ts` → `applyPayment` → `sendServerPurchase` (1x por pagamento) | `value` = valor pago, BRL, `content_ids` = mensageiro, `order_id` e `event_id = purchase-<id da carta>` |
 | CompleteRegistration | Cadastro novo por e-mail (`/login` → "Criar conta"); sai na página seguinte ao redirect | `src/routes/login.tsx` + `queueEvent` | `method: email` |
 
 Purchase sem duplicar:
