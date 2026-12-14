@@ -27,6 +27,7 @@ import { pagesPlainText } from "@/lib/pages";
 import { prefetchTracking } from "@/lib/prefetch-tracking";
 import { readAttribution, track, trackPurchase } from "@/lib/tracking";
 import { applyCoupon as checkCoupon, checkoutLetter, myProfile, secondSendPromo, spendCredit } from "@/lib/server/shop";
+import { ChristmasBanner } from "@/components/christmas/ChristmasTheme";
 import { AmorNextNudge, AmorPromoBanner } from "@/components/promo/AmorPromo";
 import { COUPON_MESSAGES, SECOND_SEND_CODE, SECOND_SEND_RULE } from "@/lib/coupon-rules";
 import { paymentsConfig, paymentStatus, startPayment } from "@/lib/server/payments";
@@ -370,6 +371,7 @@ function PayPage() {
         <div>
           <p className="text-xs uppercase tracking-widest text-rose">Passo 5</p>
           <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">O lacre antes da viagem.</h1>
+          <ChristmasBanner variant="checkout" />
           {addressless ? (
             <p className="checkout-anon max-w-xl">
               Carta anônima{draft.replyTo ? ` para ${draft.replyTo.toLabel}` : ""} · chega em 2h · pela conta e pelo link

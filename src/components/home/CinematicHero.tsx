@@ -1,10 +1,13 @@
 "use client";
 
+import { ChristmasHat, ChristmasLights } from "@/components/christmas/ChristmasTheme";
 import { MagneticButton } from "@/components/ui/MagneticButton";
+import { CHRISTMAS_COPY, isChristmasTheme } from "@/lib/christmas";
 
 export function CinematicHero() {
+  const christmas = isChristmasTheme();
   return (
-    <div className="cinematic-hero">
+    <div className={christmas ? "cinematic-hero is-christmas" : "cinematic-hero"}>
       <video
         className="cinematic-hero-video"
         autoPlay
@@ -19,9 +22,26 @@ export function CinematicHero() {
       </video>
       <div className="cinematic-hero-shade" />
       <div className="cinematic-hero-grain" />
+      <ChristmasLights />
       <div className="cinematic-hero-copy">
         <p className="cinematic-kicker">O correio mais lento. O recado mais certo.</p>
-        <h1 className="env-title cinematic-title">Carta para o meu amor</h1>
+        {christmas ? (
+          <p className="cinematic-xmas">
+            {CHRISTMAS_COPY.headline} <span aria-hidden="true">🎄</span>
+          </p>
+        ) : null}
+        <h1 className="env-title cinematic-title">
+          {christmas ? (
+            <>
+              <span className="xmas-title-c">
+                <ChristmasHat />C
+              </span>
+              {"arta para o meu amor"}
+            </>
+          ) : (
+            "Carta para o meu amor"
+          )}
+        </h1>
         <p className="cinematic-lede">
           Há quem mande mensagem. Você manda alguém — pombo, jegue, tartaruga ou avião —
           até o endereço do coração.
