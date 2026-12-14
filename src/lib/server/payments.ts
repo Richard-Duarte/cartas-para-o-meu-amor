@@ -6,8 +6,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { authMiddleware } from "@/lib/auth/middleware";
 import { getSql } from "@/lib/db";
+import { mercadoPagoNotificationUrl, mercadoPagoPublicKey } from "@/lib/mercado-pago";
 import { paymentsMode } from "@/lib/payments-mode";
 import { SITE_URL } from "@/lib/site-url";
+import { userHasUnlimitedFree } from "@/lib/server/unlimited-free-db";
 import type { StartResult } from "@/lib/payments-types";
 import { checkoutSchema } from "@/lib/server/shop";
 import {
@@ -25,18 +27,29 @@ import {
 export type { PaidResult, StartResult } from "@/lib/payments-types";
 
 /** Modo de pagamento + se ESTA conta pode avançar sem pagar (a regra de verdade fica no checkoutLetter). */
-// O endereço antigo (vercel.app) continua respondendo ao webhook (fora do redirect), para
-// pagamentos criados antes da troca de domínio.
-const PROD_WEBHOOK_URL = `${SITE_URL}/api/mercadopago/webhook`;
+// cartas-para-o-meu-amor.vercel.app responde 402 (deploy desligado). Notificação apontando
+// para lá é trocada pelo domínio principal.
+function notificationUrl() {
+  return mercadoPagoNotificationUrl({
+    configured: paymentEnv("MERCADOPAGO_NOTIFICATION_URL"),
+    siteUrl: SITE_URL,
+  });
+}
 
 export const paymentsConfig = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const mode = paymentsMode();
-    if (mode !== "mercadopago") return { mode, bypass: true };
     const sql = await getSql();
     const { bypassAllowed } = await import("@/lib/server/payments.server");
-    return { mode, bypass: await bypassAllowed(sql, context.userId) };
+    const unlimitedFree = await userHasUnlimitedFree(sql, context.userId);
+    return {
+      mode,
+      bypass: mode !== "mercadopago" ? true : await bypassAllowed(sql, context.userId),
+      unlimitedFree,
+      // Chave pública em runtime. Vazia = o Brick mostra indisponível (não inventa chave).
+      publicKey: mode === "mercadopago" ? mercadoPagoPublicKey() : "",
+    };
   });
 
 const paymentInput = z.object({
@@ -64,6 +77,9 @@ export const startPayment = createServerFn({ method: "POST" })
     const sql = await getSql();
     const { assertNotBlocked } = await import("@/lib/server/moderation.server");
     await assertNotBlocked(sql, context.userId);
+    if (await userHasUnlimitedFree(sql, context.userId)) {
+      throw new Error("Esta conta envia sem pagamento.");
+    }
     await ensurePaymentTables(sql);
     const { checkout, payment } = data;
     const { total, creditBrl } = await serverCartTotal(sql, context.userId, checkout);
@@ -82,7 +98,7 @@ export const startPayment = createServerFn({ method: "POST" })
     const authUser = await sql<{ email: string }>`select email from "user" where id = ${context.userId} limit 1`;
     const email = (payment.payer?.email || authUser[0]?.email || "").trim();
     // URL fixa de produção (o webhook sempre reconsulta o pagamento na API, então é seguro).
-    const notifyUrl = paymentEnv("MERCADOPAGO_NOTIFICATION_URL") || PROD_WEBHOOK_URL;
+    const notifyUrl = notificationUrl();
     const m = await sql<{ name: string }>`select name from messengers_catalog where id = ${checkout.messengerId} limit 1`;
     const body: Record<string, unknown> = {
       transaction_amount: total,

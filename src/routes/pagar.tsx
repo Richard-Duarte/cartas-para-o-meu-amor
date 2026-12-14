@@ -54,6 +54,10 @@ function PayPage() {
   const [payMode, setPayMode] = useState<"test" | "mercadopago" | null>(null);
   /** Conta de teste do dono (PAYMENT_BYPASS_EMAILS): vê também os botões de avançar sem pagar. */
   const [canSkip, setCanSkip] = useState(false);
+  /** profiles.unlimited_free: envia sem pagar. O servidor é quem libera. */
+  const [unlimitedFree, setUnlimitedFree] = useState(false);
+  /** Chave pública do Mercado Pago, lida no servidor. Não vem do bundle. */
+  const [mpPublicKey, setMpPublicKey] = useState("");
 
   useEffect(() => {
     if (!user) return;
@@ -61,6 +65,8 @@ function PayPage() {
       .then((c) => {
         setPayMode(c.mode);
         setCanSkip(c.bypass);
+        setUnlimitedFree(c.unlimitedFree);
+        setMpPublicKey(c.publicKey);
       })
       .catch(() => setPayMode("test"));
   }, [user]);
@@ -83,11 +89,28 @@ function PayPage() {
       amountBrl: couponInfo?.amountBrl,
       couponCode: couponInfo?.code,
       couponRule: couponInfo?.rule,
-      creditBrl: useCredit ? credit : 0,
+      creditBrl: unlimitedFree ? 0 : useCredit ? credit : 0,
       anonymous: draft.anonymous,
       scheduled: draft.scheduled,
     });
-  }, [draft, couponInfo, credit, useCredit]);
+  }, [draft, couponInfo, credit, useCredit, unlimitedFree]);
+
+  const summaryLines = useMemo(() => {
+    if (!cart) return [];
+    if (!unlimitedFree || cart.total <= 0) return cart.lines;
+    return [
+      ...cart.lines,
+      {
+        id: "ilimitado",
+        kind: "discount" as const,
+        title: "Envios ilimitados",
+        detail: "Sem cobrança nesta conta",
+        priceBrl: -cart.total,
+        image: "/icons/favicon-32-v2.png",
+      },
+    ];
+  }, [cart, unlimitedFree]);
+  const dueTotal = !cart || unlimitedFree ? 0 : canSkip && cart.total > 0 ? 1 : cart.total;
 
   // InitiateCheckout: 1x por carrinho aberto (sem conteúdo da carta, só mensageiro e valor).
   const checkoutKey = draft && cart ? `${draft.messengerId}:${draft.designId}` : "";
@@ -435,8 +458,8 @@ function PayPage() {
         </div>
         <div className="checkout-pay">
           <CartSummary
-            lines={cart.lines}
-            total={canSkip && cart.total > 0 ? 1 : cart.total}
+            lines={summaryLines}
+            total={dueTotal}
             onAdjust={(kind) =>
               void navigate({
                 to: "/escrever",
@@ -472,16 +495,25 @@ function PayPage() {
             <button type="submit">Aplicar</button>
           </form>
           {couponNote ? <p className="coupon-ok">{couponNote}</p> : null}
-          {credit > 0 ? (
+          {credit > 0 && !unlimitedFree ? (
             <label className="credit-toggle">
               <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />
               Usar {credit.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de crédito
             </label>
           ) : null}
-          {payMode === "mercadopago" ? (
+          {unlimitedFree ? (
+            <>
+              <button type="button" className="pay-submit" onClick={() => void pay("ilimitado")} disabled={busy}>
+                {busy ? "Enviando…" : "Enviar carta"}
+              </button>
+              <p className="pay-fine">Esta conta tem envios ilimitados gratuitos. Sem PIX e sem cartão.</p>
+            </>
+          ) : null}
+          {!unlimitedFree && payMode === "mercadopago" ? (
             cart.total > 0 ? (
               <MercadoPagoCheckout
-                total={canSkip && cart.total > 0 ? 1 : cart.total}
+                total={dueTotal}
+                publicKey={mpPublicKey}
                 payerEmail={user?.primaryEmail ?? undefined}
                 onStart={(p: BrickPayment) => {
                   const m = getMessenger(draft.messengerId);
@@ -497,7 +529,7 @@ function PayPage() {
               </button>
             )
           ) : null}
-          {payMode === "test" || (payMode === "mercadopago" && canSkip && cart.total > 0) ? (
+          {!unlimitedFree && (payMode === "test" || (payMode === "mercadopago" && canSkip && cart.total > 0)) ? (
             <>
               <button type="button" className="pay-submit" onClick={() => void pay("teste")} disabled={busy}>
                 {busy ? "Enviando…" : payMode === "mercadopago" ? "Avançar sem pagamento (teste)" : "Continuar"}
@@ -505,9 +537,9 @@ function PayPage() {
               <p className="pay-fine">Teste: a carta segue sem PIX nem cartão{payMode === "mercadopago" ? " · só nesta conta" : ""}.</p>
             </>
           ) : null}
-          {payMode === "test" && cart.total > 0 ? (
+          {!unlimitedFree && payMode === "test" && cart.total > 0 ? (
             <CheckoutForm
-              total={canSkip && cart.total > 0 ? 1 : cart.total}
+              total={dueTotal}
               busy={busy}
               messengerName={getMessenger(draft.messengerId).name}
               onPay={(m) => void pay(m)}
