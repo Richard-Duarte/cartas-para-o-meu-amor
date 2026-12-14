@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { NOTICE_BATCH } from "@/lib/notice-batch";
 import {
   anonymousLinkCopy,
   arrivingCopy,
@@ -156,10 +157,17 @@ export async function dispatchDueNotices() {
     where l.notice_at is not null and l.notice_sent_at is null and l.notice_at <= now()
       and not exists (select 1 from profiles p where p.user_id = l.user_id and p.blocked_at is not null)
     order by l.notice_at
-    limit 3
+    limit ${NOTICE_BATCH}
   `;
   const states: NoticeState[] = [];
-  for (const item of due) states.push(await dispatchLetterNotice(item.id));
+  const started = Date.now();
+  const width = 5;
+  for (let i = 0; i < due.length; i += width) {
+    if (states.length > 0 && Date.now() - started > 20_000) break;
+    const slice = due.slice(i, i + width);
+    const part = await Promise.all(slice.map((item) => dispatchLetterNotice(item.id)));
+    states.push(...part);
+  }
   return states;
 }
 

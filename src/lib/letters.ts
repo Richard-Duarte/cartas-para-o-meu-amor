@@ -8,6 +8,7 @@ import {
   type Geo,
   type MessengerId,
 } from "./messengers";
+import { arrivalOpenState } from "./delivery";
 import { pagesPlainText, type LetterPage } from "./pages";
 import { publicOrigin } from "./site-url";
 
@@ -192,12 +193,9 @@ export function letterProgress(letter: Letter, now = Date.now()) {
   const departAt = letter.departAt ?? letter.startedAt;
   const arriveAt = letter.arriveAt ?? letter.startedAt + (letter.addressless ? 2 * 60 * 60 * 1000 : real.durationMs);
   const hasClock = letter.arriveAt != null && letter.departAt != null;
-  const progress = hasClock
-    ? now <= departAt
-      ? 0
-      : (now - departAt) / Math.max(1, arriveAt - departAt)
-    : (now - letter.startedAt) / letter.demoDurationMs;
-  const clamped = Math.min(1, Math.max(0, progress));
+  const clock = hasClock ? arrivalOpenState(now, departAt, arriveAt) : null;
+  const progress = clock ? clock.progress : (now - letter.startedAt) / letter.demoDurationMs;
+  const clamped = clock ? clock.progress : Math.min(1, Math.max(0, progress));
   return {
     ...real,
     progress: clamped,
@@ -205,7 +203,7 @@ export function letterProgress(letter: Letter, now = Date.now()) {
     remainingDemoMs: Math.max(0, letter.demoDurationMs - (now - letter.startedAt)),
     departAt,
     arriveAt,
-    waiting: hasClock && now < departAt,
+    waiting: clock ? clock.waiting : false,
   };
 }
 

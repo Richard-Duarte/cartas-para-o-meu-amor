@@ -10,13 +10,15 @@ import { isDefaultUnlimitedAccount, unlimitedSendPayload } from "@/lib/unlimited
 import { ensureUnlimitedFreeColumn, userHasUnlimitedFree } from "@/lib/server/unlimited-free-db";
 import {
   ANONYMOUS_FEE_BRL,
-  approachNoticeAt,
+  arrivalNoticeAt,
   cleanEmail,
   formatArrival,
   planArrival,
   SCHEDULE_FEE_BRL,
+  scheduledArrivalError,
   whatsAppNumber,
 } from "@/lib/delivery";
+import { ensureOrderTestFlag } from "@/lib/server/order-test-db";
 import { requireAdminSession } from "@/lib/server/admin-auth";
 import { attributionSchema } from "@/lib/attribution-schema";
 import { saveAttribution } from "@/lib/server/attribution";
@@ -336,27 +338,15 @@ export async function precheckLetter(sql: Awaited<ReturnType<typeof getSql>>, us
   if (anonymous && !data.replyToLetterId && !anonymousAllowedOnServer()) {
     throw new Error("A carta anônima chega em breve. Por enquanto, envie com o seu nome.");
   }
-  let fromGeoJson = data.fromGeoJson;
-  let toGeoJson = data.toGeoJson;
   if (data.replyToLetterId) {
     const parent = await replyParent(sql, data.replyToLetterId, userId);
     if (!parent) throw new Error("Só quem recebeu a carta pode responder.");
     if (parent.anonymous && !anonymous) throw new Error("Resposta a uma carta anônima é sempre anônima.");
-    if (!anonymous) {
-      fromGeoJson = parent.to_geo_json;
-      toGeoJson = parent.from_geo_json;
-    }
   }
   if (anonymous || !data.scheduled) return;
-  const plan = planArrival({
-    messengerId: data.messengerId,
-    from: parseGeo(fromGeoJson) ?? { lat: -23.55, lng: -46.63 },
-    to: parseGeo(toGeoJson) ?? { lat: -22.9, lng: -43.17 },
-    arriveOn: data.arriveOn || null,
-    addressless: false,
-  });
-  // Agendamento pago nunca trava: se o horário não dá, a carta chega no mais cedo possível.
-  void plan;
+  // Qualquer rota, qualquer dia futuro até o teto (24/12 inclusive). Fora da janela, não cobra.
+  const err = scheduledArrivalError(data.arriveOn);
+  if (err) throw new Error(err);
 }
 
 /**
@@ -419,6 +409,10 @@ export async function placeLetter(
   }
   const from = parseGeo(fromGeoJson) ?? { lat: -23.55, lng: -46.63 };
   const to = parseGeo(toGeoJson) ?? { lat: -22.9, lng: -43.17 };
+  if (Boolean(data.scheduled) && !addressless) {
+    const err = scheduledArrivalError(data.arriveOn, new Date(), { allowPast: true });
+    if (err) throw new Error(err);
+  }
   const plan = planArrival({
     messengerId: data.messengerId,
     from,
@@ -521,9 +515,15 @@ export async function placeLetter(
       /* o aviso é extra; a carta já foi */
     }
   }
+  await ensureOrderTestFlag(sql);
+  let testOrder = data.method === "bypass";
+  if (!testOrder && roundBrl(data.paidBrl) > 0) {
+    const { isTestPayer } = await import("@/lib/server/payments.server");
+    testOrder = await isTestPayer(sql, userId);
+  }
   await sql`
-    insert into orders (id, user_id, letter_id, total_brl, method)
-    values (${crypto.randomUUID().slice(0, 10)}, ${userId}, ${id}, ${roundBrl(data.paidBrl)}, ${data.method})
+    insert into orders (id, user_id, letter_id, total_brl, method, is_test)
+    values (${crypto.randomUUID().slice(0, 10)}, ${userId}, ${id}, ${roundBrl(data.paidBrl)}, ${data.method}, ${testOrder})
   `;
   // Anúncios: atribuição (tabela separada); nunca derruba o checkout. O Purchase server-side sai
   // só do pagamento real aprovado (src/lib/server/payments.ts → finalizeIntent).
@@ -531,7 +531,7 @@ export async function placeLetter(
   if (couponCode) {
     await sql`update coupons set uses = uses + 1 where upper(code) = ${couponCode}`;
   }
-  if (affiliateCode) {
+  if (affiliateCode && roundBrl(data.paidBrl) > 0 && !testOrder) {
     const ref = await sql<{ user_id: string }>`
       select user_id from profiles where affiliate_code = ${affiliateCode} limit 1
     `;
@@ -564,7 +564,7 @@ export async function placeLetter(
   const linkSent = false;
   let notice: NoticeState = plan.instant ? "instant" : "queued";
   if (!plan.instant) {
-    const at = approachNoticeAt(new Date(), plan.departAt, plan.arriveAt);
+    const at = arrivalNoticeAt(new Date(), plan.departAt, plan.arriveAt);
     if (at) {
       await sql`update letters set notice_at = ${at.toISOString()} where id = ${id}`;
       if (at.getTime() <= Date.now()) notice = await dispatchLetterNotice(id);
@@ -610,8 +610,17 @@ export const adminDashboard = createServerFn({ method: "GET" })
     const visits = await sql<{ n: number }>`select count(*)::int as n from visits`;
     const users = await sql<{ n: number }>`select count(*)::int as n from profiles`;
     const letters = await sql<{ n: number }>`select count(*)::int as n from letters`;
+    await ensureOrderTestFlag(sql);
     const orders = await sql<{ n: number; total: number }>`
       select count(*)::int as n, coalesce(sum(total_brl), 0) as total from orders
+      where total_brl > 0
+        and coalesce(method, '') not in ('bypass', 'ilimitado')
+        and coalesce(is_test, false) = false
+        and not (
+          total_brl = 1
+          and created_at >= ${"2026-10-31T00:00:00-03:00"}
+          and created_at < ${"2026-11-01T00:00:00-03:00"}
+        )
     `;
     const recent = await sql<{ path: string; n: number }>`
       select path, count(*)::int as n from visits group by path order by n desc limit 6

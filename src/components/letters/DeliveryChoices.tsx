@@ -9,12 +9,13 @@ import {
   suggestTime,
   contactsReady,
   dayKey,
-  earliestDay,
   formatArrival,
   getAnonymousFee,
   getScheduleFee,
-  latestDay,
   planArrival,
+  scheduleMaxDay,
+  scheduleMinDay,
+  scheduledArrivalError,
 } from "@/lib/delivery";
 import { MESSENGERS, type Geo, type MessengerId } from "@/lib/messengers";
 import { cn } from "@/lib/utils";
@@ -76,10 +77,11 @@ export function AnonymityChoice(props: { anonymous: boolean; onAnonymous: (value
 
 export function DeliveryChoices(props: Props) {
   const now = useMemo(() => new Date(), []);
-  const minDay = earliestDay(props.from, props.to, now);
-  const maxDay = latestDay(props.from, props.to, now);
+  const minDay = scheduleMinDay(now);
+  const maxDay = scheduleMaxDay(now);
   // Data salva que já passou (rascunho antigo) não vale: volta para a primeira possível.
-  const stored = props.arriveOn && (props.arriveOn.split("T")[0] ?? "") >= minDay ? props.arriveOn : "";
+  const storedDay = props.arriveOn?.split("T")[0] ?? "";
+  const stored = props.arriveOn && storedDay >= minDay && storedDay <= maxDay ? props.arriveOn : "";
   const firstSlot = `${minDay}T${earliestTimeFor(props.messengerId, minDay, props.from, props.to, now)}`;
   const day = props.scheduled ? stored || firstSlot : null;
   const [pickedDay, pickedTime] = (stored || firstSlot).split("T");
@@ -92,7 +94,8 @@ export function DeliveryChoices(props: Props) {
     arriveOn: day,
     addressless: props.addressless,
   });
-  const ready = contactsReady();
+  const scheduleError =
+    props.scheduled && !props.addressless ? scheduledArrivalError(`${pickedDay}T${timeValue}`, now) : null;
 
   const blocked = new Set<string>();
   const arriveLabelById: Record<string, string> = {};
@@ -133,8 +136,8 @@ export function DeliveryChoices(props: Props) {
           className={cn("choice-card", props.scheduled && "is-on")}
           onClick={() => {
             props.onScheduled(true);
-            // Horário inicial que o mensageiro escolhido cumpre (antes usava o mais rápido e travava o pagar).
-            if (!stored || !planArrival({ messengerId: props.messengerId, from: props.from, to: props.to, now, arriveOn: stored }).fits) {
+            // Horário inicial de hoje; qualquer dia futuro até o teto da janela continua válido.
+            if (!stored || scheduledArrivalError(stored, now)) {
               props.onArriveOn(firstSlot);
             }
           }}
@@ -167,7 +170,12 @@ export function DeliveryChoices(props: Props) {
               />
             </label>
           </div>
-          <p className="text-xs text-ink-soft">Horário de Brasília.</p>
+          <p className="text-xs text-ink-soft">Horário de Brasília. Qualquer dia até {maxDay.split("-").reverse().join("/")}.</p>
+          {scheduleError ? (
+            <p className="text-sm text-rose" role="alert">
+              {scheduleError}
+            </p>
+          ) : null}
           <MessengerPicker
             value={props.messengerId}
             onChange={props.onMessenger}
@@ -232,20 +240,8 @@ function earliestTimeFor(messengerId: MessengerId, day: string, from: Geo, to: G
 }
 
 export function deliveryCanContinue(opts: Props) {
-  const plan = planArrival({
-    messengerId: opts.messengerId,
-    from: opts.from,
-    to: opts.to,
-    arriveOn:
-      opts.scheduled && !opts.addressless
-        ? opts.arriveOn && opts.arriveOn.split("T")[0] >= earliestDay(opts.from, opts.to)
-          ? opts.arriveOn
-          : earliestDay(opts.from, opts.to)
-        : null,
-    addressless: opts.addressless,
-  });
-  // Agendado que não cabe no horário não trava: chega no mais cedo possível (aviso na tela).
-  return (plan.fits || (opts.scheduled && !opts.addressless)) && contactsReady();
+  if (opts.scheduled && !opts.addressless && scheduledArrivalError(opts.arriveOn)) return false;
+  return contactsReady();
 }
 
 export { dayKey };

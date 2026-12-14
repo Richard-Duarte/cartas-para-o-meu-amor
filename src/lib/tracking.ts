@@ -8,6 +8,8 @@
  * Ver docs/tracking.md.
  */
 
+import { purchaseEventId, qualifiesForMetaPurchase } from "@/lib/sale-events";
+
 const META_ID = String(import.meta.env.VITE_META_PIXEL_ID ?? "").trim();
 const TIKTOK_ID = String(import.meta.env.VITE_TIKTOK_PIXEL_ID ?? "").trim();
 
@@ -271,12 +273,23 @@ export function trackViewMessenger(product: Product) {
 }
 
 /** Purchase deduplicado: o mesmo event_id do servidor (CAPI) e nunca 2x no mesmo navegador. */
-export function purchaseEventId(letterId: string) {
-  return `purchase-${letterId}`;
-}
-/** Só com pagamento REAL aprovado (Mercado Pago). O checkout de teste nunca dispara Purchase. */
-export function trackPurchase(letterId: string, product: Product, proof: { approvedPaymentId: string }) {
-  if (!proof?.approvedPaymentId) return;
+export { purchaseEventId };
+/** Só com pagamento Mercado Pago aprovado, valor > 0, conta que não é teste/bypass. */
+export function trackPurchase(
+  letterId: string,
+  product: Product,
+  proof: { approvedPaymentId: string; amountBrl?: number; testAccount?: boolean },
+) {
+  if (
+    !qualifiesForMetaPurchase({
+      mode: "mercadopago",
+      status: proof?.approvedPaymentId ? "approved" : "",
+      amountBrl: proof?.amountBrl ?? product.value,
+      testAccount: Boolean(proof?.testAccount),
+    })
+  ) {
+    return;
+  }
   const s = safeStorage("local");
   const key = `trk:purchase:${letterId}`;
   if (s?.getItem(key)) return;

@@ -177,6 +177,7 @@ export async function applyPayment(sql: Sql, intent: IntentRow, pay: MpPayment):
     try {
       const authUser = await sql<{ email: string }>`select email from "user" where id = ${intent.user_id} limit 1`;
       const m = await sql<{ name: string }>`select name from messengers_catalog where id = ${payload.messengerId} limit 1`;
+      const testAccount = await isTestPayer(sql, intent.user_id);
       await sendServerPurchase({
         letterId: placed.id,
         messengerId: payload.messengerId,
@@ -188,6 +189,7 @@ export async function applyPayment(sql: Sql, intent: IntentRow, pay: MpPayment):
         ip: intent.client_ip ?? undefined,
         userAgent: intent.client_ua ?? undefined,
         attribution: payload.attribution,
+        testAccount,
       });
     } catch (err) {
       console.warn("[capi] falhou", err instanceof Error ? err.message : err);

@@ -6,6 +6,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAdmin, adminEmailList } from "@/lib/server/admin-auth";
 import { audit, ensureModerationTables } from "@/lib/server/moderation.server";
+import { ensureOrderTestFlag } from "@/lib/server/order-test-db";
+import { orderCountsAsSale } from "@/lib/sale-events";
 import { ensureUnlimitedFreeColumn } from "@/lib/server/unlimited-free-db";
 import { isDefaultUnlimitedAccount, isUnlimitedFlag } from "@/lib/unlimited-free";
 
@@ -31,6 +33,7 @@ export const adminAnalytics = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { sql } = await requireAdmin();
     await ensureModerationTables(sql);
+    await ensureOrderTestFlag(sql);
     const start = dayStart(data.from);
     const end = new Date(dayStart(data.to).getTime() + 24 * 3600 * 1000);
     if (!(end > start)) throw new Error("Período inválido");
@@ -57,20 +60,39 @@ export const adminAnalytics = createServerFn({ method: "POST" })
     });
     const segOf = (id: string) => segAll.get(id) ?? unknownSeg(id);
 
-    const letters = await sql<{ id: string; user_id: string; started_at: string; total: number | null; method: string | null }>`
+    const letters = await sql<{
+      id: string;
+      user_id: string;
+      started_at: string;
+      total: number | null;
+      method: string | null;
+      is_test: boolean | null;
+      order_created_at: string | null;
+    }>`
       select l.id, l.user_id, l.started_at::text as started_at,
-        o.total_brl as total, o.method
+        o.total_brl as total, o.method, coalesce(o.is_test, false) as is_test, o.created_at::text as order_created_at
       from letters l
-      left join lateral (select total_brl, method from orders o where o.letter_id = l.id order by created_at limit 1) o on true
+      left join lateral (
+        select total_brl, method, is_test, created_at from orders o where o.letter_id = l.id order by created_at limit 1
+      ) o on true
       where l.started_at >= ${start.toISOString()} and l.started_at < ${end.toISOString()}
     `;
-    const isPaid = (l: { total: number | null; method: string | null }) => Number(l.total ?? 0) > 0 && l.method !== "bypass";
+    const isPaid = (l: { total: number | null; method: string | null; is_test: boolean | null; order_created_at: string | null }) =>
+      orderCountsAsSale({ totalBrl: l.total, method: l.method, isTest: l.is_test, createdAt: l.order_created_at });
 
-    // Compras de todo o tempo, para a conversão cadastro → compra.
+    // Compras de todo o tempo, para a conversão cadastro → compra. Mesma regra de orderCountsAsSale.
     const payers = new Set(
       (
         await sql<{ user_id: string }>`
-          select distinct o.user_id from orders o where o.total_brl > 0 and coalesce(o.method, '') <> 'bypass'
+          select distinct o.user_id from orders o
+          where o.total_brl > 0
+            and coalesce(o.method, '') not in ('bypass', 'ilimitado')
+            and coalesce(o.is_test, false) = false
+            and not (
+              o.total_brl = 1
+              and o.created_at >= ${"2026-10-31T00:00:00-03:00"}
+              and o.created_at < ${"2026-11-01T00:00:00-03:00"}
+            )
         `
       ).map((r) => r.user_id),
     );

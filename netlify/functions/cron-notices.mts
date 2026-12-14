@@ -1,7 +1,8 @@
 /**
  * Netlify scheduled function: hits the existing /api/cron/notices route
  * (Vercel cron stays in vercel.json; this file is ignored there).
- * 0 15 * * * UTC = 12:00 in America/Sao_Paulo.
+ * Hourly. 15:00 UTC is still 12:00 in America/Sao_Paulo, and the extra hours
+ * drain a Christmas spike the same day (the noon run alone missed a 20:00 arrival).
  *
  * Prefer DEPLOY_URL (unique *.netlify.app permalink) so this does not depend
  * on custom-domain DNS. URL / DEPLOY_PRIME_URL can already be the apex domain.
@@ -26,5 +27,5 @@ export default async () => {
 };
 
 export const config = {
-  schedule: "0 15 * * *",
+  schedule: "0 * * * *",
 };

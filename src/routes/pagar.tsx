@@ -56,6 +56,8 @@ function PayPage() {
   const [canSkip, setCanSkip] = useState(false);
   /** profiles.unlimited_free: envia sem pagar. O servidor é quem libera. */
   const [unlimitedFree, setUnlimitedFree] = useState(false);
+  /** false em conta ilimitada, bypass ou teste: não manda InitiateCheckout, AddPaymentInfo nem Purchase. */
+  const [trackCheckout, setTrackCheckout] = useState<boolean | null>(null);
   /** Chave pública do Mercado Pago, lida no servidor. Não vem do bundle. */
   const [mpPublicKey, setMpPublicKey] = useState("");
 
@@ -67,8 +69,12 @@ function PayPage() {
         setCanSkip(c.bypass);
         setUnlimitedFree(c.unlimitedFree);
         setMpPublicKey(c.publicKey);
+        setTrackCheckout(c.trackCheckout);
       })
-      .catch(() => setPayMode("test"));
+      .catch(() => {
+        setPayMode("test");
+        setTrackCheckout(false);
+      });
   }, [user]);
 
   useEffect(() => {
@@ -115,11 +121,11 @@ function PayPage() {
   // InitiateCheckout: 1x por carrinho aberto (sem conteúdo da carta, só mensageiro e valor).
   const checkoutKey = draft && cart ? `${draft.messengerId}:${draft.designId}` : "";
   useEffect(() => {
-    if (!draft || !cart) return;
+    if (!draft || !cart || trackCheckout !== true) return;
     const m = getMessenger(draft.messengerId);
     track("InitiateCheckout", { id: m.id, name: m.name, value: cart.total }, { extra: { num_items: 1 } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [checkoutKey]);
+  }, [checkoutKey, trackCheckout]);
 
   /** O que vai para o servidor (o mesmo no teste e no Mercado Pago). Nada aqui vai para pixel. */
   function checkoutData(method: string) {
@@ -192,7 +198,13 @@ function PayPage() {
     if (!draft || !cart) return;
     const addressless = draftAddressless(draft);
     const m = getMessenger(draft.messengerId);
-    trackPurchase(r.letterId, { id: m.id, name: m.name, value: r.amountBrl }, { approvedPaymentId: r.paymentId });
+    if (trackCheckout === true) {
+      trackPurchase(
+        r.letterId,
+        { id: m.id, name: m.name, value: r.amountBrl },
+        { approvedPaymentId: r.paymentId, amountBrl: r.amountBrl },
+      );
+    }
     const letter = saveLetter({
       id: r.letterId,
       fromName: draft.fromName,
@@ -235,7 +247,7 @@ function PayPage() {
     setError("");
     const trackedMessenger = getMessenger(draft.messengerId);
     const product = { id: trackedMessenger.id, name: trackedMessenger.name, value: cart.total };
-    track("AddPaymentInfo", product, { extra: { payment_type: method } });
+    if (trackCheckout === true) track("AddPaymentInfo", product, { extra: { payment_type: method } });
     const addressless = draftAddressless(draft);
     prefetchTracking({
       messengerId: draft.messengerId,
@@ -516,8 +528,10 @@ function PayPage() {
                 publicKey={mpPublicKey}
                 payerEmail={user?.primaryEmail ?? undefined}
                 onStart={(p: BrickPayment) => {
-                  const m = getMessenger(draft.messengerId);
-                  track("AddPaymentInfo", { id: m.id, name: m.name, value: cart.total }, { extra: { payment_type: p.method } });
+                  if (trackCheckout === true) {
+                    const m = getMessenger(draft.messengerId);
+                    track("AddPaymentInfo", { id: m.id, name: m.name, value: cart.total }, { extra: { payment_type: p.method } });
+                  }
                   return startPayment({ data: { checkout: checkoutData(p.method), payment: p } });
                 }}
                 onPoll={(intentId) => paymentStatus({ data: { intentId } })}

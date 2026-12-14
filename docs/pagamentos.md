@@ -28,7 +28,7 @@ O checkout **não usa URL de retorno** (`back_urls` / `auto_return`). O Brick fi
 
 Coluna `profiles.unlimited_free` (migração `0016_unlimited_free.sql`). Só o admin muda, no painel **Usuários**: o botão **Ativar envios grátis** / **Desativar envios grátis** (também na ficha da conta). A lista mostra o selo **Envios grátis**.
 
-Quem está ligado envia sem PIX, sem cartão, sem o cupom AMOR e sem comissão de afiliado. O servidor zera o valor (`method=ilimitado`). Desligar no painel volta a cobrar, inclusive nas contas do dono: o login não liga de novo sozinho.
+Quem está ligado envia sem PIX, sem cartão, sem o cupom AMOR e sem comissão de afiliado. O servidor zera o valor (`method=ilimitado`). Desligar no painel volta a cobrar, inclusive nas contas do dono: o login não liga de novo sozinho. Esse envio não entra na receita do painel e não dispara Purchase, InitiateCheckout nem AddPaymentInfo.
 
 Já nascem ligadas (a migração, uma vez, e conta nova com o mesmo e-mail ou nome):
 

@@ -5,6 +5,7 @@
  */
 import { env } from "@/lib/env.server";
 import { paymentsMode } from "@/lib/payments-mode";
+import { purchaseEventId, qualifiesForMetaPurchase } from "@/lib/sale-events";
 import type { getSql } from "@/lib/db";
 
 type Sql = Awaited<ReturnType<typeof getSql>>;
@@ -59,6 +60,8 @@ type Purchase = {
   ip?: string;
   userAgent?: string;
   attribution?: AttributionInput;
+  /** Conta de teste/bypass. O Purchase não sai mesmo que o Mercado Pago aprove R$ 1,00. */
+  testAccount?: boolean;
 };
 
 async function post(url: string, body: unknown, headers: Record<string, string> = {}) {
@@ -88,9 +91,19 @@ export async function postMetaEvents(metaId: string, token: string, data: unknow
 
 /** Purchase server-side (Meta CAPI + TikTok Events API). event_id = o mesmo do pixel → deduplica. */
 export async function sendServerPurchase(p: Purchase) {
-  // Pagamento de teste (simulado) nunca vira Purchase: só pagamento real aprovado no Mercado Pago.
-  if (paymentsMode() !== "mercadopago") return;
-  const eventId = `purchase-${p.letterId}`;
+  // Só pagamento Mercado Pago aprovado, com valor, de conta que não é teste/bypass.
+  // event_id = purchase-<carta>, o mesmo do pixel.
+  if (
+    !qualifiesForMetaPurchase({
+      mode: paymentsMode(),
+      status: "approved",
+      amountBrl: p.valueBrl,
+      testAccount: Boolean(p.testAccount),
+    })
+  ) {
+    return;
+  }
+  const eventId = purchaseEventId(p.letterId);
   const now = Math.floor(Date.now() / 1000);
   const value = Math.max(0, Math.round(p.valueBrl * 100) / 100);
   const em = p.email ? await sha256(p.email) : undefined;

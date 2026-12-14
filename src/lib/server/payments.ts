@@ -10,6 +10,7 @@ import { mercadoPagoNotificationUrl, mercadoPagoPublicKey } from "@/lib/mercado-
 import { paymentsMode } from "@/lib/payments-mode";
 import { SITE_URL } from "@/lib/site-url";
 import { userHasUnlimitedFree } from "@/lib/server/unlimited-free-db";
+import { shouldTrackCheckout } from "@/lib/sale-events";
 import type { StartResult } from "@/lib/payments-types";
 import { checkoutSchema } from "@/lib/server/shop";
 import {
@@ -43,10 +44,12 @@ export const paymentsConfig = createServerFn({ method: "GET" })
     const sql = await getSql();
     const { bypassAllowed } = await import("@/lib/server/payments.server");
     const unlimitedFree = await userHasUnlimitedFree(sql, context.userId);
+    const testAccount = await isTestPayer(sql, context.userId);
     return {
       mode,
       bypass: mode !== "mercadopago" ? true : await bypassAllowed(sql, context.userId),
       unlimitedFree,
+      trackCheckout: shouldTrackCheckout({ unlimitedFree, testAccount }),
       // Chave pública em runtime. Vazia = o Brick mostra indisponível (não inventa chave).
       publicKey: mode === "mercadopago" ? mercadoPagoPublicKey() : "",
     };
