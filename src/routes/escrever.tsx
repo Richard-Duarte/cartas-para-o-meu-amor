@@ -8,6 +8,7 @@ import { ArrivalEstimate, type ArrivalStatus } from "@/components/letters/Arriva
 import { CanvaEditor } from "@/components/letters/CanvaEditor";
 import { AnonymityChoice, deliveryCanContinue, DeliveryChoices } from "@/components/letters/DeliveryChoices";
 import { CartSummary } from "@/components/cart/CartSummary";
+import { ChristmasBanner } from "@/components/christmas/ChristmasTheme";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { MessengerPicker } from "@/components/messengers/MessengerPicker";
 import { MeasuredBar } from "@/components/ui/MeasuredBar";
@@ -500,6 +501,7 @@ function WritePage() {
       <div className="write-shell min-h-dvh">
         <SiteHeader />
         <motion.main key="step-1" className="write-main mx-auto max-w-lg px-5" {...stageMotion}>
+          <ChristmasBanner variant="flow" />
           <p className="text-xs uppercase tracking-widest text-rose">
             {replyTo ? "Resposta" : anonymous ? "Nova carta anônima" : "Nova carta"}
           </p>
@@ -592,6 +594,7 @@ function WritePage() {
     <div className="write-shell write-shell-flow min-h-dvh">
       <SiteHeader />
       <main className="write-main mx-auto max-w-5xl px-5">
+        <ChristmasBanner variant="flow" />
         {stepsNav}
 
         <div className={step === 3 ? "mt-6" : "mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]"}>

@@ -8,6 +8,7 @@ import { RitualSteps } from "@/components/home/RitualSteps";
 import { StickyWriteCta } from "@/components/home/StickyWriteCta";
 import { StoryFilm } from "@/components/home/StoryFilm";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { ChristmasBanner } from "@/components/christmas/ChristmasTheme";
 import { AmorPromoBanner } from "@/components/promo/AmorPromo";
 import { ClotheslineSection } from "@/components/letters/ClotheslineGallery";
 
@@ -21,6 +22,7 @@ function Home() {
         <CinematicHero />
       </div>
       <main>
+        <ChristmasBanner variant="home" />
         <AmorPromoBanner />
         {/* Primeiro o "como funciona", logo depois do vídeo de abertura. */}
         <RitualSteps />

@@ -4,6 +4,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { ChristmasLights } from "@/components/christmas/ChristmasTheme";
 import { LogoMark } from "@/components/layout/LogoMark";
 import { NoticeBell } from "@/components/layout/NoticeBell";
 import { signOut } from "@/lib/auth/client";
@@ -231,6 +232,7 @@ export function SiteHeader({ className }: Props) {
             </button>
           </nav>
         </div>
+        <ChristmasLights />
       </header>
       {mounted
         ? createPortal(

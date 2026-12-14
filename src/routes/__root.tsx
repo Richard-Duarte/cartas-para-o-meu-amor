@@ -12,6 +12,9 @@ import { installChunkReload } from "@/lib/chunk-reload";
 import { pingVisit } from "@/lib/server/shop";
 import { bootTracking, trackPageView, TRACKING_ENABLED } from "@/lib/tracking";
 import { hideNetlifyBadge } from "@/lib/hide-netlify-badge";
+import { facebookDomainVerificationMeta } from "@/lib/facebook-domain";
+import { christmasHtmlClass } from "@/lib/christmas";
+import { ChristmasSnow } from "@/components/christmas/ChristmasTheme";
 import appCss from "../styles.css?url";
 
 // Telas de abertura do app no iPhone/iPad (apple-touch-startup-image), só retrato.
@@ -74,6 +77,7 @@ export const Route = createRootRoute({
         content: "Escreva uma carta, escolha um mensageiro e acompanhe a entrega no mapa.",
       },
       { name: "theme-color", content: "#F6EDE4" },
+      facebookDomainVerificationMeta(),
       // Na tela de início abre como app (sem a barra do navegador).
       { name: "mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
@@ -116,12 +120,13 @@ export const Route = createRootRoute({
     ],
   }),
   component: () => (
-    <html lang="pt-BR" className="antialiased" suppressHydrationWarning>
+    <html lang="pt-BR" className={["antialiased", christmasHtmlClass()].filter(Boolean).join(" ")} suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
       <body className="min-h-dvh bg-cream font-sans text-ink">
         <PreviewHostBridge />
+        <ChristmasSnow />
         <AuthProvider>
           <Boot />
           <KeyboardLift />
