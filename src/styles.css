@@ -748,6 +748,7 @@ body.env-locked {
   z-index: 50;
   border-bottom: 1px solid var(--color-line);
   background: var(--color-cream);
+  -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
   view-transition-name: none;
@@ -765,6 +766,7 @@ body.env-locked {
   z-index: 50;
   border: 0;
   background: linear-gradient(180deg, rgb(26 20 16 / 0.42), transparent);
+  -webkit-backdrop-filter: none;
   backdrop-filter: none;
   color: var(--color-paper);
 }
@@ -927,6 +929,7 @@ body.env-locked {
   inset: 0;
   border: 0;
   background: rgb(26 20 16 / 0.28);
+  -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   opacity: 0;
   visibility: hidden;
@@ -1091,6 +1094,7 @@ body.env-locked {
   top: 0;
   border-bottom: 1px solid var(--color-line);
   background: rgb(246 237 228 / 0.92);
+  -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   color: var(--color-ink);
 }
@@ -2567,6 +2571,7 @@ body.env-locked {
   padding: 0.7rem 1.25rem calc(0.7rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--color-line);
   background: rgb(251 246 240 / 0.94);
+  -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
 }
 
@@ -4053,6 +4058,7 @@ body.env-locked {
   .home-top .site-header.is-ghost {
     position: absolute;
     background: linear-gradient(180deg, rgb(26 20 16 / 0.42), transparent);
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
   .home-top .site-header.is-ghost.is-scrolled {
@@ -4062,6 +4068,7 @@ body.env-locked {
     top: 0;
     border-bottom: 1px solid var(--color-line);
     background: rgb(246 237 228 / 0.9);
+    -webkit-backdrop-filter: blur(16px);
     backdrop-filter: blur(16px);
     color: var(--color-ink);
     animation: header-drop 380ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -4731,6 +4738,7 @@ body.env-locked {
   padding: 0.55rem 0.8rem calc(0.7rem + env(safe-area-inset-bottom));
   background: rgb(255 255 255 / 0.86);
   border-top: 1px solid var(--color-line);
+  -webkit-backdrop-filter: blur(18px);
   backdrop-filter: blur(18px);
 }
 
@@ -7756,3 +7764,12 @@ body > a[href*="netlify.com"] {
   .letter-effect-bar,
   .letter-effect-bar * { display: none !important; }
 }
+
+/* Aparelho modesto (src/lib/qualidade.js): desfoque de fundo por cima do 3D custa caro, então vira cor sólida. */
+html[data-qualidade="leve"] :is(.site-header, .notice-scrim, .site-menu, .cart-dock, .canva-full-veil, .canva-dock, .app-actionbar, .letter-overlay, .eta) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html[data-qualidade="leve"] :is(.canva-full-veil, .letter-overlay) { background-color: rgb(246 237 228 / 0.96); }
+html[data-qualidade="leve"] .site-header.is-ghost.is-scrolled { background: rgb(246 237 228 / 0.98); }
+html[data-qualidade="leve"] .eta { background: rgb(251 246 240 / 0.96); }

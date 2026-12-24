@@ -93,7 +93,9 @@ export function prefetchTracking(opts: { messengerId: MessengerId; from?: Geo; t
         fetch(`/models/${aid}_eyes.json`, { priority: "low" } as RequestInit).catch(() => undefined),
         fetch(`/models/${aid}_gait.json`, { priority: "low" } as RequestInit).catch(() => undefined),
       ]);
-      await load("/env/sky_1k.hdr", "arraybuffer");
+      // O céu fotográfico só entra no nível mais alto.
+      const { qualidade } = await import("@/lib/qualidade.js");
+      if (qualidade() === "alta") await load("/env/sky_1k.hdr", "arraybuffer");
     });
     // 3) tiles da visão inicial (mesmo <img> sem CORS do Leaflet = mesmo cache).
     if (opts.from && opts.to) {

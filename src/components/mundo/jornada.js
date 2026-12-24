@@ -54,12 +54,13 @@ const JUNTO = {
 const CASA = { x: caminhoX(-37.4), z: -38.3 };
 const camFim = trilha([[0.9, CASA.x + 1.5, 0.7, -31, CASA.x, 0.9, -37, 40], [0.93, CASA.x + 0.9, 1.0, -32.6, CASA.x, 0.95, -37.4, 38], [0.965, CASA.x + 0.55, 0.92, -33.5, CASA.x + 0.05, 0.86, -37.5, 36], [1, CASA.x + 0.4, 0.88, -33.9, CASA.x + 0.06, 0.84, -37.5, 35]]);
 
-export async function criarJornada(canvas, { baixo = false, dpr = Math.min(devicePixelRatio || 1, baixo ? 1.25 : 1.75), aoCarregar } = {}) {
+export async function criarJornada(canvas, { nivel = 'media', dpr = 1, aoCarregar, folego = () => new Promise((k) => setTimeout(k, 0)) } = {}) {
+  const baixo = nivel !== 'alta', leve = nivel === 'leve'; OB.economia(leve ? 2 : baixo ? 1 : 0); let nQ = 0;
   const R = new THREE.WebGLRenderer({ canvas, antialias: baixo, powerPreference: 'high-performance' }); R.setPixelRatio(1); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap;
   const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 1, 0.1, 420), pos = baixo ? null : criarPos(R, { foco: true, raios: true }); cam.layers.enable(SO_TELA);
   const ceu = criarCeu({ paleta: PALETAS.amanhecer, sol: V3(-0.13, 0.115, -0.95) }); cena.add(ceu.malha, ceu.luz, ceu.luz.target, ceu.hemi); ceu.U.uNevoa.value.set(26, 110, 0);
   if (pos) pos.U.faixa.value = 1.3; // o animal inteiro cabe na faixa nítida
-  Object.assign(ceu.luz.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 2, far: 46 }); ceu.luz.castShadow = true; ceu.luz.shadow.mapSize.setScalar(baixo ? 1024 : 2048); ceu.luz.shadow.normalBias = 0.025; ceu.luz.shadow.bias = -0.0002; ceu.luz.shadow.radius = 4;
+  Object.assign(ceu.luz.shadow.camera, { left: -4.2, right: 4.2, top: 4.2, bottom: -4.2, near: 2, far: 46 }); ceu.luz.castShadow = true; ceu.luz.shadow.mapSize.setScalar(baixo ? 1024 : 2048); ceu.luz.shadow.normalBias = 0.025; ceu.luz.shadow.bias = -0.0002; ceu.luz.shadow.radius = 4; R.shadowMap.autoUpdate = !baixo;
   const frente = new THREE.DirectionalLight('#fff1e6', 1.4); cena.add(frente, frente.target); // rebatedor: segue a câmera
   const ambCeu = ceu.ambiente(R, '#f3d9d2'); cena.environment = ambCeu; cena.environmentIntensity = 0.62; ceu.solido = 0.72; let ambTerra = null;
   const gCeu = new THREE.Group(), gTerra = new THREE.Group(); cena.add(gCeu, gTerra); gTerra.visible = false;
@@ -80,20 +81,20 @@ export async function criarJornada(canvas, { baixo = false, dpr = Math.min(devic
   const penas = new THREE.InstancedMesh(pg, comAr(new THREE.MeshLambertMaterial({ color: '#e9e2de', side: THREE.DoubleSide }), ceu.U), 16); penas.frustumCulled = false; gCeu.add(penas);
 
   // ===== terra (montada em partes, para não travar a primeira tela) =====
-  const T = { pronta: false }; const O = new THREE.Object3D(), h3 = (x, z, d = 0) => [x, altura(x, z) + d, z], respira = () => new Promise((k) => setTimeout(k, 0));
+  const T = { pronta: false }; const O = new THREE.Object3D(), h3 = (x, z, d = 0) => [x, altura(x, z) + d, z], respira = folego;
   async function montarTerra() {
-    const q = semente(4), ter = (T.ter = criarTerreno(ceu.U, { baixo })); gTerra.add(ter.grupo); ter.grupo.traverse((o) => { if (/Relva/.test(o.name)) o.layers.set(SO_TELA); }); await respira();
-    const agua = (T.agua = criarAgua(ceu.U, { lado: baixo ? 384 : 896 })); gTerra.add(agua.malha); await respira();
+    const q = semente(4), ter = (T.ter = criarTerreno(ceu.U, { baixo, leve })); gTerra.add(ter.grupo); ter.grupo.traverse((o) => { if (/Relva/.test(o.name)) o.layers.set(SO_TELA); }); await respira();
+    const agua = (T.agua = criarAgua(ceu.U, { lado: baixo ? 320 : 896, baixo })); gTerra.add(agua.malha); await respira();
     const arv = [], livre = (x, z, d) => Math.abs(x - caminhoX(z)) > d && distLago(x, z) > 1.3 && Math.hypot(x - CASA.x, z - CASA.z) > 3.4 && !(Math.abs(x - MURO.a[0]) < 1.1 && z < -20 && z > -28.2);
     const fixa = [[-3.6, -3.5, 'larga', 'rosa', 1.25], [4.6, -3.4, 'redonda', 'verde', 1.2], [6.8, 1.5, 'alta', 'menta', 1.35], [-4.4, -9, 'redonda', 'oliva', 1.1], [6.6, -12, 'larga', 'verde', 1.3], [-4.8, -14.6, 'redonda', 'rosa', 1.25], [5.4, -18.6, 'redonda', 'menta', 1.1], [-6.8, -19.6, 'alta', 'pinho', 1.4], [-5.8, -23, 'larga', 'rosa', 1.3], [-4.7, -27.2, 'redonda', 'verde', 1.15], [5.2, -25, 'larga', 'oliva', 1.25], [5.6, -31.4, 'redonda', 'rosa', 1.2], [-5.2, -33.6, 'larga', 'verde', 1.35], [CASA.x - 3.9, -38.6, 'redonda', 'rosa', 1.35], [CASA.x + 3.7, -39.4, 'alta', 'menta', 1.5], [CASA.x + 2.5, -41.5, 'larga', 'verde', 1.6], [CASA.x - 2.6, -42, 'alta', 'pinho', 1.7]];
     for (const [x, z, forma, tom, s] of fixa) arv.push({ x, z, y: altura(x, z) - 0.04, s, forma, tom, gira: q() * 6.3 });
-    for (let i = 0; i < (baixo ? 90 : 190); i++) { const z = 34 - q() * 116, x = caminhoX(z) + (4.4 + q() ** 1.5 * 52) * (q() > 0.5 ? 1 : -1); if (!livre(x, z, 3.4)) continue; arv.push({ x, z, y: altura(x, z) - 0.05, s: 0.95 + q() * 0.75, gira: q() * 6.3, forma: ['redonda', 'alta', 'larga', 'redonda', 'moita'][Math.floor(q() * 5)], tom: ['verde', 'verde', 'menta', 'rosa', 'oliva', 'pinho', 'verde'][Math.floor(q() * 7)] }); }
+    for (let i = 0; i < (leve ? 60 : baixo ? 90 : 190); i++) { const z = 34 - q() * 116, x = caminhoX(z) + (4.4 + q() ** 1.5 * 52) * (q() > 0.5 ? 1 : -1); if (!livre(x, z, 3.4)) continue; arv.push({ x, z, y: altura(x, z) - 0.05, s: 0.95 + q() * 0.75, gira: q() * 6.3, forma: ['redonda', 'alta', 'larga', 'redonda', 'moita'][Math.floor(q() * 5)], tom: ['verde', 'verde', 'menta', 'rosa', 'oliva', 'pinho', 'verde'][Math.floor(q() * 7)] }); }
     for (let i = 0; i < 46; i++) { const z = 14 - q() * 56, x = caminhoX(z) + (1.5 + q() ** 1.4 * 7) * (q() > 0.5 ? 1 : -1); if (!livre(x, z, 1.4)) continue; arv.push({ x, z, y: altura(x, z) - 0.02, s: 0.6 + q() * 0.7, gira: q() * 6.3, forma: 'moita', tom: ['verde', 'menta', 'rosa', 'oliva'][Math.floor(q() * 4)] }); }
     for (const [dx, dz, tom] of [[-1.55, 0.75, 'verde'], [1.5, 0.85, 'rosa'], [-1.6, -0.3, 'menta'], [1.65, -0.4, 'verde'], [-0.9, 1.0, 'rosa']]) arv.push({ x: CASA.x + dx, z: CASA.z + dz, y: altura(CASA.x + dx, CASA.z + dz) - 0.03, s: 0.62 + q() * 0.25, gira: q() * 6, forma: 'moita', tom });
-    gTerra.add(criarBosque(arv, ceu.U, { baixo })); await respira();
+    gTerra.add(criarBosque(arv, ceu.U, { baixo, leve })); await respira();
     // flores: cada trecho do caminho tem o seu canteiro
     const fl = [[], [], []], poe = (t, x, z, k = 1) => { if (Math.abs(x - caminhoX(z)) < 0.4 || distLago(x, z) < 1.17 || (Math.abs(x - CASA.x) < 1.35 && Math.abs(z - CASA.z) < 1.1)) return; fl[t].push([x, z, (0.1 + q() * 0.07) * (t === 2 ? 1.3 : t === 1 ? 1.15 : 1) * k, t === 0 ? ['#fffaf2', '#fff1f5', '#ffe9b8'][Math.floor(q() * 3)] : t === 1 ? ['#f0708f', '#ffb3c4', '#ffd36b', '#ff9a86'][Math.floor(q() * 4)] : ['#a68be0', '#c3a8f0', '#8f9be8'][Math.floor(q() * 3)], q() * 6.3]); };
-    const nf = baixo ? 0.45 : 1; for (let i = 0; i < 2400 * nf; i++) { const z = 14 - q() * 60, x = caminhoX(z) + (q() > 0.5 ? 1 : -1) * (0.44 + q() ** 2 * 8), g = Math.sin(x * 1.3 + z * 0.9) + Math.sin(z * 1.7 - x * 0.6), t = g > 0.8 ? 0 : g < -0.9 ? 2 : -1; if (t >= 0) poe(t, x, z); }
+    const nf = leve ? 0.3 : baixo ? 0.45 : 1; for (let i = 0; i < 2400 * nf; i++) { const z = 14 - q() * 60, x = caminhoX(z) + (q() > 0.5 ? 1 : -1) * (0.44 + q() ** 2 * 8), g = Math.sin(x * 1.3 + z * 0.9) + Math.sin(z * 1.7 - x * 0.6), t = g > 0.8 ? 0 : g < -0.9 ? 2 : -1; if (t >= 0) poe(t, x, z); }
     for (let i = 0; i < 1500 * nf; i++) { const z = -10.2 - q() * 9, fila = Math.floor(q() * 9), x = caminhoX(z) + (q() > 0.45 ? 1 : -1) * (0.62 + fila * 0.3 + (q() - 0.5) * 0.1); poe(1, x, z, 1.05); } // tulipas do Spitz, em fileiras
     for (let i = 0; i < 520 * nf; i++) { const a = q() * 6.28, d = Math.sqrt(q()) * 2.4, z = -29.6 + Math.sin(a) * d, x = caminhoX(-29.6) + Math.cos(a) * d; if (Math.hypot(x - caminhoX(-30.4) - 0.55, z + 30.5) < 0.62) continue; poe(q() > 0.55 ? 0 : 2, x, z, 1.15); } // jardim da tartaruga
     for (let i = 0; i < 420 * nf; i++) { const z = -32 - q() * 5.4, x = caminhoX(z) + (q() > 0.5 ? 1 : -1) * (0.45 + q() * 1.6); poe(Math.floor(q() * 3), x, z, 1); }
@@ -106,8 +107,10 @@ export async function criarJornada(canvas, { baixo = false, dpr = Math.min(devic
     const mu = OB.muro(MURO.a, MURO.b, MURO.alt, ceu.U); gTerra.add(mu); T.varal = OB.varal(h3(cx(-21.4, -2.9), -21.4), h3(cx(-25.6, -2.7), -25.6), 13, ceu.U); gTerra.add(T.varal.grupo); await respira();
     const cg = (dx, z, s, c) => [cx(z, dx), altura(cx(z, dx), z) - 0.02, z, s, c]; gTerra.add(OB.cogumelos([cg(-0.78, -28.35, 1.15), cg(-1.06, -28.05, 0.75, '#f2b06a'), cg(-0.62, -27.95, 0.55), cg(0.95, -31.2, 1.0, '#f2b06a'), cg(1.2, -30.9, 0.65), cg(-1.5, -27.6, 1.7)], ceu.U), OB.pedras([[cx(-28.4, 0.75), 0, -28.4, 0.13], [cx(-28.2, 0.95), 0, -28.2, 0.08], [cx(-31.2, -0.8), 0, -31.2, 0.15], [cx(-9.6, -0.8), 0, -9.6, 0.12], [cx(-35.3, 0.8), 0, -35.3, 0.12], [cx(-35.1, -0.75), 0, -35.1, 0.1]], ceu.U)); await respira();
     const casa = (T.casa = OB.casinha(ceu.U)); põe(casa.grupo, CASA.x, CASA.z, 0, -0.02); põe(OB.caixaDeCorreio(ceu.U), cx(-36.5, -0.98), -36.5, 0.3, -0.02); await respira();
+    // o que é miúdo no reflexo não entra nele: só árvores, chão, céu e cisne
+    gTerra.children.forEach((o) => { if (o !== agua.malha && o !== ter.grupo && !o.children.some((c) => /^Copa/.test(c.name))) o.traverse((q) => q.layers.set(SO_TELA)); });
     // nuvens do horizonte e fumaça da chaminé
-    const nt = []; for (let i = 0; i < (baixo ? 22 : 40); i++) { const a = q() * 6.283, d = 80 + q() * 90; nt.push({ x: Math.cos(a) * d, y: 9 + q() * 30, z: Math.sin(a) * d - 14, s: 24 + q() * 36, t: Math.floor(q() * 7) }); } T.nuv = criarNuvens(nt, ceu.U); gTerra.add(T.nuv.malha);
+    const nt = []; for (let i = 0; i < (leve ? 14 : baixo ? 22 : 40); i++) { const a = q() * 6.283, d = 80 + q() * 90; nt.push({ x: Math.cos(a) * d, y: 9 + q() * 30, z: Math.sin(a) * d - 14, s: 24 + q() * 36, t: Math.floor(q() * 7) }); } T.nuv = criarNuvens(nt, ceu.U); gTerra.add(T.nuv.malha);
     T.fum = criarNuvens(Array.from({ length: 9 }, (_, i) => ({ x: 0, y: 0, z: 0, s: 0.1, t: [0, 6, 1][i % 3], k: i / 9 })), ceu.U, { perto: [0.2, 0.8], opacidade: 0.55, tufo: true }); T.fum.malha.renderOrder = 22; gTerra.add(T.fum.malha);
     // vaga-lumes
     const nl = baixo ? 40 : 90, lp = new Float32Array(nl * 4); for (let i = 0; i < nl; i++) { const z = -27.5 - q() * 11; lp.set([cx(z) + (q() - 0.5) * 7, 0.15 + q() * 1.5, z, q()], i * 4); } const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nl * 3), 3)); lg.setAttribute('aL', new THREE.BufferAttribute(lp, 4)); T.uL = { uT: ceu.U.uTempo, uK: { value: 0 }, uH: { value: 800 } };
@@ -118,11 +121,11 @@ export async function criarJornada(canvas, { baixo = false, dpr = Math.min(devic
 
   // ===== animais =====
   const bichos = {}, est = {}; let falhou = null;
-  async function trazer(id) { const b = await criarBicho(id, { baixo }); b.grupo.visible = false; cena.add(b.grupo); bichos[id] = b; est[id] = { w: 0, parado: 0, dist: 0 }; if (id === 'swan') b.grupo.scale.setScalar(1.1); await R.compileAsync(b.grupo, cam, cena).catch(() => {}); aoCarregar?.(Object.keys(bichos).length / ORDEM.length, id); return b; }
-  const carregar = (async () => { await trazer('plane'); await montarTerra(); for (const id of ORDEM.slice(1)) await trazer(id).catch((e) => { falhou = e; }); })();
+  async function trazer(id) { const b = await criarBicho(id, { baixo, camadas: leve ? 7 : baixo ? 12 : 0 }); if (baixo) b.raiz.traverse((o) => { if (o.name === 'Pelagem') o.layers.set(SO_TELA); }); b.grupo.visible = false; cena.add(b.grupo); bichos[id] = b; est[id] = { w: 0, parado: 0, dist: 0 }; if (id === 'swan') b.grupo.scale.setScalar(1.1); await R.compileAsync(b.grupo, cam, cena).catch(() => {}); aoCarregar?.(Object.keys(bichos).length / ORDEM.length, id); return b; }
+  const carregar = (async () => { await trazer('plane'); await montarTerra(); for (const id of ORDEM.slice(1)) await folego().then(() => trazer(id)).catch((e) => { falhou = e; }); })();
 
   // ===== quadro =====
-  let W = 0, H = 0, D = dpr, antP = 0; const eye = V3(), alvo = V3(), e2 = V3(), a2 = V3(), tmp = V3(), Q = new THREE.Quaternion(), up = V3(0, 1, 0), foco = V3(); let F = 34, ab = 0.3;
+  let W = 0, H = 0, D = dpr, antP = 0; const eye = V3(), alvo = V3(), e2 = V3(), a2 = V3(), tmp = V3(), Q = new THREE.Quaternion(), up = V3(0, 1, 0), foco = V3(); let F = 34, ab = 0.3, fio = 1; const camadas0 = (id) => (leve ? 7 : baixo ? 12 : bichos[id].ac.pelo?.P.cam || 0); // de longe, menos camadas de pelo
   /** Leva a câmera ao novo enquadramento girando em volta do assunto (nunca atravessa o próprio alvo). `giro` é o lado preferido da volta. */
   const o1 = V3(), o2 = V3(), volta = (d, c) => { d = (d - c) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return d + c; };
   function mist(w, E, A, f, d, giro = 0) {
@@ -142,9 +145,10 @@ export async function criarJornada(canvas, { baixo = false, dpr = Math.min(devic
 
   const S = { R, cena, cam, pos, ceu, T, carta, bichos, U: pos?.U, carregar, ceuPronto: nuvensProntas(), get falhou() { return falhou; }, get dpr() { return D; }, set dpr(x) { D = x; if (W) S.tamanho(W, H); },
     /** 1 = tudo; menos que isso poupa pelo e relva em máquina apertada. */
-    detalhe(k) { for (const id in bichos) bichos[id].ac.detalhe?.(Math.max(5, Math.round((bichos[id].ac.pelo?.P.cam || 0) * k * (baixo ? 0.5 : 1)))); T.ter?.detalhe(k); },
-    tamanho(w, h) { W = w; H = h; R.setSize(Math.round(w * D), Math.round(h * D), false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; pos?.tamanho(Math.round(w * D), Math.round(h * D)); cam.aspect = w / h; if (T.uL) T.uL.uH.value = h * D; T.agua?.lado(...(baixo ? [384, 384] : [Math.min(1024, Math.round(w * D * 0.5)), Math.min(768, Math.round(h * D * 0.5))])); },
+    detalhe(k) { fio = k; T.ter?.detalhe(k); },
+    tamanho(w, h, d) { if (d) D = d; W = w; H = h; R.setSize(Math.round(w * D), Math.round(h * D), false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; pos?.tamanho(Math.round(w * D), Math.round(h * D)); cam.aspect = w / h; if (T.uL) T.uL.uH.value = h * D; T.agua?.lado(...(baixo ? [320, 320] : [Math.min(1024, Math.round(w * D * 0.5)), Math.min(768, Math.round(h * D * 0.5))])); },
     quadro(p, t, dt = 0, peso) {
+      nQ++; if (baixo) { R.shadowMap.needsUpdate = nQ % 2 === 0; if (T.agua) T.agua.espelha = nQ % 2 === 1; }
       p = preso(p); const noCeu = p < BRANCO || !T.pronta, largo = cam.aspect > 1; gCeu.visible = noCeu; gTerra.visible = !noCeu;
       // ---- hora do dia ----
       if (noCeu) { ceu.paleta(PALETAS.amanhecer, PALETAS.tarde, rampa(p, 0.24, 0.42) * 0.75); ceu.solido = 0.72; ceu.sol(lerp(-0.13, -0.3, faixa(p, 0.1, 0.4)), lerp(0.115, 0.26, faixa(p, 0.05, 0.4)), -0.95); ceu.U.uNevoa.value.set(26, 110, 0); cena.environment = ambCeu; }
@@ -182,7 +186,7 @@ export async function criarJornada(canvas, { baixo = false, dpr = Math.min(devic
       else if (carta.grupo.visible) { const v = camFim(1), k = suave(faixa(p, 0.935, 0.972)), c = V3(CASA.x + 0.3, 0.72, -35.4); carta.grupo.position.set(lerp(c.x + 2.2, c.x, k), lerp(2.6, c.y, k) + Math.sin(t * 1.1) * 0.02, lerp(-34.4, c.z, k)); carta.grupo.rotation.set(lerp(0.5, -0.04, k) + Math.sin(t * 0.8) * 0.03, lerp(-3.4, 0.16, k) + Math.sin(t * 0.6) * 0.05, lerp(0.9, 0.03, k)); carta.grupo.scale.setScalar(0.52 * cf); carta.abrir(faixa(p, 0.968, 0.995)); }
       // ---- luzes seguem o assunto ----
       foco.copy(alvo); if (!noCeu && p < 0.475) foco.set(-4, 0, 9); ceu.luz.target.position.copy(foco); ceu.luz.position.copy(foco).addScaledVector(ceu.dir, 24); frente.target.position.copy(alvo); cam.getWorldDirection(tmp); frente.position.copy(eye).addScaledVector(up, 1.6).addScaledVector(tmp, -1); frente.intensity = noCeu ? 1.1 : lerp(0.75, 0.95, rampa(p, 0.8, 0.95)) + 0.75 * janela(p, 0.85, 0.875, 0.905, 0.925) + 1.1 * rampa(p, 0.94, 0.975); frente.color.set(noCeu ? '#fff1e6' : '#fff4e4');
-      for (const id in bichos) { const x = bichos[id]; if (x.grupo.visible) x.ac.contorno(ceu.pal.luz, (noCeu ? 0.8 : 0.7) * (id === 'stork' || id === 'swan' ? 0.5 : 1)), x.ac.U.uDeOnde.value.copy(ceu.dir); }
+      for (const id in bichos) { const x = bichos[id]; if (x.grupo.visible) x.ac.contorno(ceu.pal.luz, (noCeu ? 0.8 : 0.7) * (id === 'stork' || id === 'swan' ? 0.5 : 1)), x.ac.U.uDeOnde.value.copy(ceu.dir), x.ac.detalhe?.(Math.max(4, Math.round(camadas0(id) * fio * preso(3.2 / Math.max(0.1, eye.distanceTo(x.grupo.position)), 0.35, 1)))); }
       if (noCeu) nuvCeu.ordenar(cam); else { T.nuv.ordenar(cam); T.ter.foco(eye.x + (alvo.x - eye.x) * 0.7, eye.z + (alvo.z - eye.z) * 0.7); let i = 0; for (const id of ['horse', 'donkey', 'dog', 'turtle']) { const x = bichos[id]; if (x?.grupo.visible && i < 3) T.ter.pes(i++, x.grupo.position.x, x.grupo.position.z, id === 'turtle' ? 0.26 : 0.32, 1); } while (i < 3) T.ter.pes(i++, 0, 0, 0.1, 0); T.varal.tick(t); const ch = T.casa.chamine; for (const f of T.fum.itens) { const k = (t * 0.09 + f.k) % 1; f.x = CASA.x + ch.x + Math.sin(k * 5 + f.k * 9) * 0.1 * k + k * 0.5; f.y = ch.y + k * 1.5; f.z = CASA.z + ch.z + k * 0.2; f.s = (0.16 + k * 0.85) * Math.sin(Math.min(1, k * 1.05) * PI) ** 0.6; } T.fum.malha.visible = p > 0.88; if (T.fum.malha.visible) T.fum.ordenar(cam, true); }
       const branco = janela(p, 0.408, BRANCO - 0.002, BRANCO + 0.002, 0.452);
       if (pos) { const s = tmp.copy(ceu.dir).multiplyScalar(200).add(cam.position).project(cam), fr = cam.getWorldDirection(e2).dot(ceu.dir); pos.U.sol.value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5); pos.U.raios.value = (noCeu ? 0.5 : 0.4) * rampa(fr, 0.55, 0.9); pos.U.tempo.value = t; pos.U.foco.value = lerp(eye.distanceTo(alvo), eye.distanceTo(carta.grupo.position), noCeu ? 0 : rampa(p, 0.948, 0.968)); pos.U.abertura.value = ab * (largo ? 1 : 0.8); pos.U.lavar.value = branco; pos.U.brilho.value = noCeu ? 0.32 : lerp(0.24, 0.42, rampa(p, 0.8, 0.95)); pos.render(cena, cam); } else R.render(cena, cam);

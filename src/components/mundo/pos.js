@@ -57,11 +57,11 @@ export function criarPos(R, o = {}) {
   const mFoco1 = o.foco && passe(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; ${COC}
     void main() { vec4 s = vec4( 0. ); float cm = 0.; for ( int i = 0; i < 4; i++ ) { vec2 u = vUv + ( vec2( float( i & 1 ), float( i >> 1 ) ) - .5 ) * px * 2.; float c = coc( u ); vec3 k = min( texture2D( t, u ).rgb, vec3( 9. ) ); float w = ( .02 + abs( c ) ) / ( 1. + .25 * max( k.r, max( k.g, k.b ) ) ); s += vec4( k, 1. ) * w; if ( abs( c ) > abs( cm ) ) cm = c; }
       gl_FragColor = vec4( s.rgb / s.a, cm * .5 + .5 ); }`, { t: v(null), px, ...uz });
-  // disco de 36 amostras em espiral: só entra quem está desfocado o bastante para alcançar este ponto
+  // disco de 24 amostras em espiral: só entra quem está desfocado o bastante para alcançar este ponto
   const mFoco2 = o.foco && passe(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float raio;
     void main() { vec4 c0 = texture2D( t, vUv ); float k0 = c0.a * 2. - 1.; vec3 s = c0.rgb; float W = 1., per = max( 0., -k0 );
       float g = fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) ) * 6.28;
-      for ( int i = 1; i < 36; i++ ) { float r = sqrt( float( i ) / 36. ), a = float( i ) * 2.39996 + g; vec4 c = texture2D( t, vUv + vec2( cos( a ), sin( a ) ) * r * raio * px ); float k = c.a * 2. - 1.; float al = k < 0. ? -k : min( abs( k ), max( abs( k0 ), .02 ) + .06 ); float w = smoothstep( r - .16, r + .1, al ); s += c.rgb * w; W += w; per = max( per, k < 0. ? -k * w : 0. ); }
+      for ( int i = 1; i < 24; i++ ) { float r = sqrt( float( i ) / 24. ), a = float( i ) * 2.39996 + g; vec4 c = texture2D( t, vUv + vec2( cos( a ), sin( a ) ) * r * raio * px ); float k = c.a * 2. - 1.; float al = k < 0. ? -k : min( abs( k ), max( abs( k0 ), .02 ) + .06 ); float w = smoothstep( r - .16, r + .1, al ); s += c.rgb * w; W += w; per = max( per, k < 0. ? -k * w : 0. ); }
       gl_FragColor = vec4( s / W, per ); }`, { t: v(null), px, raio: v(13) });
   const mRaio = o.raios && passe(`varying vec2 vUv; uniform sampler2D t; uniform vec2 sol; void main() { vec2 d = ( sol - vUv ) / 30. * .92; vec2 u = vUv + d * fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) ); vec3 s = vec3( 0. ); float p = 1.; for ( int i = 0; i < 30; i++ ) { vec3 c = max( texture2D( t, clamp( u, .002, .998 ) ).rgb - .9, 0. ); c = c / ( 1. + .12 * max( c.r, max( c.g, c.b ) ) ); s += c * p; p *= .955; u += d; } gl_FragColor = vec4( s / 14., 1. ); }`, { t: v(null), sol: U.sol });
   const mFim = passe(`varying vec2 vUv; uniform sampler2D t, tb, tf, tr; uniform vec2 px, sol, irisEm; uniform vec3 corRaio, sombra, ganho, corLavar, irisCor;

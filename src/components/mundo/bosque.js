@@ -32,10 +32,10 @@ const FORMAS = {
 };
 const madeira = new THREE.Color('#8a6248');
 /** arvores: [{ x, y, z, s, forma, tom, gira }] — uma malha instanciada por forma */
-export function criarBosque(lista, ceuU, { baixo = false, sombra = true } = {}) {
+export function criarBosque(lista, ceuU, { baixo = false, leve = false, sombra = true } = {}) {
   const G = new THREE.Group(), O = new THREE.Object3D(), A = new THREE.Color();
   for (const forma of Object.keys(FORMAS)) {
-    const L = lista.filter((a) => (a.forma || 'redonda') === forma); if (!L.length) continue; const F = FORMAS[forma], g = copa(F.b, Math.round(F.n * (baixo ? 0.55 : 1)), F.t * (baixo ? 1.3 : 1), 5 + forma.length);
+    const L = lista.filter((a) => (a.forma || 'redonda') === forma); if (!L.length) continue; const F = FORMAS[forma], g = copa(F.b, Math.round(F.n * (leve ? 0.36 : baixo ? 0.55 : 1)), F.t * (leve ? 1.55 : baixo ? 1.3 : 1), 5 + forma.length);
     const ca = new Float32Array(L.length * 3), cb = new Float32Array(L.length * 3); L.forEach((a, i) => { const T = TONS[a.tom || 'verde']; A.set(T[0]); ca.set([A.r, A.g, A.b], i * 3); A.set(T[1]); cb.set([A.r, A.g, A.b], i * 3); }); g.setAttribute('aEsc', new THREE.InstancedBufferAttribute(ca, 3)); g.setAttribute('aCla', new THREE.InstancedBufferAttribute(cb, 3));
     const m = new THREE.MeshLambertMaterial({ map: texTufo(), alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), VS = `attribute vec4 aCanto; attribute vec2 aInf; attribute vec3 aEsc, aCla; uniform float uTempo; varying vec3 vEsc, vCla; varying float vAo, vVr;\n`, PV = `
         vMapUv = aCanto.zw; vEsc = aEsc; vCla = aCla; vAo = aInf.x; vVr = aInf.y; vec4 mvPosition; { mat4 im = instanceMatrix; vec4 w0 = im * vec4( position, 1. ); float ss = length( im[ 0 ].xyz ), on = sin( uTempo * 1.3 + w0.x * .7 + w0.z * .9 + position.y * 2. ) * .018 + sin( uTempo * 3.1 + aInf.y * 40. ) * .006; w0.xz += vec2( .8, .45 ) * on * ss * ( .3 + position.y ); mvPosition = viewMatrix * modelMatrix * w0; mvPosition.xy += aCanto.xy * ss; mvPosition.z += ss * .06; } gl_Position = projectionMatrix * mvPosition;`;

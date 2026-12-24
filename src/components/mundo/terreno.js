@@ -33,10 +33,10 @@ vec3 corRelva( vec2 p ) { float a = cN2( p * .21 + 3. ), b = cN2( p * .83 + 11. 
 const cor = (h) => new THREE.Color(h);
 export const CORES_RELVA = { dia: ['#86b85a', '#5f9c56', '#c3d274'], tarde: ['#9dba55', '#71994c', '#dccb68'], entardecer: ['#94a05c', '#66794f', '#d6b36a'] };
 
-export function criarTerreno(ceuU, { baixo = false, R: raioPerto = 5.2 } = {}) {
+export function criarTerreno(ceuU, { baixo = false, leve = false, R: raioPerto = 5.2 } = {}) {
   const G = new THREE.Group(), U = { uRelA: { value: cor(CORES_RELVA.dia[0]) }, uRelB: { value: cor(CORES_RELVA.dia[1]) }, uRelC: { value: cor(CORES_RELVA.dia[2]) }, uTerra: { value: cor('#e6cda0') }, uTempo: ceuU.uTempo, uFoco: { value: new THREE.Vector2() }, uSolDir: ceuU.uSolDir, uLuz: ceuU.uLuz, uForca: ceuU.uForca, uPes: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 0)) }, uVento: { value: 1 } };
   // chão: malha densa perto do caminho e larga ao longe
-  const N = baixo ? 150 : 220, g = new THREE.PlaneGeometry(1, 1, N, N), P = g.attributes.position, esp = (u, a, b) => Math.sign(u) * (a * Math.abs(u) + b * Math.abs(u) ** 3.2);
+  const N = leve ? 110 : baixo ? 150 : 220, g = new THREE.PlaneGeometry(1, 1, N, N), P = g.attributes.position, esp = (u, a, b) => Math.sign(u) * (a * Math.abs(u) + b * Math.abs(u) ** 3.2);
   for (let i = 0; i < P.count; i++) { const x = esp(P.getX(i) * 2, 24, 116), z = esp(P.getY(i) * 2, 42, 98) - 20; P.setXYZ(i, x, altura(x, z), z); } { const ix = g.index.array; for (let i = 0; i < ix.length; i += 3) { const a = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = a; } } g.computeVertexNormals();
   const mc = new THREE.MeshLambertMaterial({ color: '#fff' });
   mc.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = 'varying vec3 vCh;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vCh = position;');
@@ -54,6 +54,8 @@ export function criarTerreno(ceuU, { baixo = false, R: raioPerto = 5.2 } = {}) {
     const m = new THREE.MeshLambertMaterial({ color: '#fff', side: THREE.DoubleSide }), u = { ...U, uLado: { value: lado }, uFio: { value: new THREE.Vector4(larg, alt, corte[0], corte[1]) }, uFura: { value: nome === 'perto' ? 0 : lado } };
     m.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = `attribute vec4 aFio, aLugar; attribute vec2 aBase; uniform vec2 uFoco; uniform float uLado, uTempo, uVento; uniform vec4 uFio, uPes[ 3 ]; uniform vec3 uRelA, uRelB, uRelC; varying vec3 vCor; varying float vK;\n` + GLSL_CHAO + s.vertexShader.replace('#include <begin_vertex>', `
         vec2 b0 = aLugar.xy; b0 += uLado * floor( ( uFoco - b0 ) / uLado + .5 ); float cg = cos( aLugar.w ), sg = sin( aLugar.w ); mat2 gi = mat2( cg, sg, -sg, cg ); vec2 raizF = b0 + gi * aBase * ( uFio.y / .13 );
+        // touceira fora da tela: sai antes das contas de relevo e vento (são três em cada quatro)
+        vec4 tl = projectionMatrix * viewMatrix * vec4( b0.x, 0., b0.y, 1. ); if ( tl.w < -.8 || abs( tl.x ) > max( tl.w, 0. ) + .5 * projectionMatrix[ 0 ][ 0 ] + abs( projectionMatrix[ 2 ][ 0 ] ) * .5 || distance( b0, uFoco ) > uFio.w + .3 ) { gl_Position = vec4( 2., 2., 2., 1. ); return; }
         float df = distance( raizF, uFoco ), some = ( 1. - smoothstep( uFio.w * .72, uFio.w, df ) ) * smoothstep( uFio.z, uFio.z * 1.35 + .001, df ), k = aFio.x, md = mascCaminho( raizF ), ml = mascMargem( raizF );
         float viv = .72 + .56 * cN2( raizF * .7 + 5. ), al = uFio.y * aFio.y * viv * some * ( 1. - smoothstep( .05, .6, max( md, ml ) ) ) * ( .8 + .4 * aLugar.z );
         vec2 lado = gi * position.xz, cd = gi * vec2( cos( aFio.w + 1.57 ), sin( aFio.w + 1.57 ) ); float on = sin( uTempo * 1.7 - raizF.x * 1.1 - raizF.y * .7 ) * .5 + .5, rj = cN2( raizF * .45 - vec2( uTempo * .55, uTempo * .3 ) );
@@ -62,7 +64,7 @@ export function criarTerreno(ceuU, { baixo = false, R: raioPerto = 5.2 } = {}) {
         vCor = corRelva( raizF ) * mix( .6, 1.22, k ) * ( .9 + .2 * aLugar.z ); vK = k;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize( vec3( cos( aLugar.w + aFio.w ) * .32, 1., sin( aLugar.w + aFio.w ) * .32 ) );');
       s.fragmentShader = 'varying vec3 vCor; varying float vK; uniform vec3 uLuz; uniform float uForca;\n' + s.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = vCor;').replace('#include <opaque_fragment>', ` { vec3 dv = normalize( vMundoAr - cameraPosition ); float tr = pow( max( dot( dv, uSolDir ), 0. ), 3. ) * vK; outgoingLight += vCor * uLuz * uForca * tr * .34; }\n#include <opaque_fragment>`).replace('vec3 normal = normalize( vNormal );', 'vec3 normal = normalize( vNormal );'); };
     m.customProgramCacheKey = () => 'relva'; comAr(m, ceuU); const k = new THREE.Mesh(q, m); k.frustumCulled = false; k.receiveShadow = true; k.name = 'Relva_' + nome; k.userData.max = n; G.add(k); return k; };
-  const perto = camada('perto', raioPerto * 2, baixo ? 5200 : 15000, baixo ? 5 : 7, 3, 0.0125, 0.125, [0, raioPerto]), longe = camada('longe', 34, baixo ? 7000 : 24000, 5, 2, 0.026, 0.15, [raioPerto * 0.68, 17]);
+  const perto = camada('perto', raioPerto * 2, leve ? 3000 : baixo ? 5200 : 13000, baixo ? 5 : 7, 3, 0.0125, 0.125, [0, raioPerto]), longe = camada('longe', 34, leve ? 4200 : baixo ? 7000 : 18000, leve ? 4 : 5, 2, leve ? 0.034 : 0.026, 0.15, [raioPerto * 0.68, 17]);
   return { grupo: G, U, chao, perto, longe,
     foco(x, z) { U.uFoco.value.set(x, z); },
     /** Animais que abrem a relva ao passar: [x, z, raio, força]. */

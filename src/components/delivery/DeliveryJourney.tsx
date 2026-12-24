@@ -42,7 +42,7 @@ export type DeliveryJourneyHandle = {
   openRead: () => void;
 };
 
-type DeliveryHost = HTMLDivElement & { __openRead?: () => void };
+type DeliveryHost = HTMLDivElement & { __openRead?: () => void; __pintaFolha?: () => void };
 
 function geoKey(n: number) {
   return Number.isFinite(n) ? n.toFixed(5) : "x";
@@ -165,16 +165,15 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
     geoKey(ends.to.lng),
     ends.from.label,
     ends.to.label,
-    // A folha dentro do envelope tem que ser o papel escrito: se o papel ou a 1ª página
-    // mudarem (ex.: cópia local antiga trocada pela do servidor), a cena remonta.
     letter.designId ?? "classico",
-    pageKey(letter.pages?.[0]),
     letter.envelopeId ?? "",
     letter.sealId ?? "",
   ].join("|");
 
   useImperativeHandle(ref, () => ({
     openRead() {
+      const flat = fallbackRef.current?.querySelector(".carta-sem-3d");
+      if (flat) return flat.scrollIntoView({ block: "start" });
       if (openReadRef.current) openReadRef.current();
       else pendingOpen.current = true;
     },
@@ -337,12 +336,39 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
     };
   }, [mountKey]);
 
+  // A folha dentro do envelope é sempre o papel escrito: quando o texto chega (na hora da entrega) ou
+  // muda, só a folha é pintada de novo. A cena continua, sem cortar a chegada do animal.
+  const sheetKey = pageKey(letter.pages?.[0]);
+  useEffect(() => {
+    if (!pagesEl) return;
+    const t = window.setTimeout(() => (pagesEl.closest(".delivery-preview") as DeliveryHost | null)?.__pintaFolha?.(), 60);
+    return () => window.clearTimeout(t);
+  }, [sheetKey, pagesEl]);
+
   const overlay = letterOverlay(letter);
 
   if (mapOnly) {
     return (
       <div ref={fallbackRef} className="delivery-slot" aria-label="Viagem do mensageiro">
         <MapOnlyFallback letter={letter} loadFailed={loadFailed} />
+        {letterProgress(letter).arrived && !letter.sealed ? (
+          <div className="carta-sem-3d">
+            <LetterDocument
+              designId={letter.designId ?? "classico"}
+              fromName={shownFromName(letter, "public")}
+              toName={letter.toName}
+              body={letter.body}
+              pages={letter.pages}
+              kind={letter.kind}
+              drawingDataUrl={letter.drawingDataUrl}
+              date={overlay.date}
+              allowDownload={allowDownload}
+              shareHref={shareUrl(letter.id)}
+              shareText="Uma carta está a caminho. Acompanhe:"
+            />
+            {replyHref ? <ReplyButton href={replyHref} /> : null}
+          </div>
+        ) : null}
       </div>
     );
   }

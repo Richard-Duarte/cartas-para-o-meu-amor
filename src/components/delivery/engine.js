@@ -17,6 +17,7 @@ import { criarPalcoEnvelope } from './palcoEnvelope.js';
 import { criarMapaVivo, distanciaKm } from './liveMap.js';
 import { criarChegada } from './chegadas.js';
 import { TIER } from './tier.js';
+import { criarRitmo, definicao } from '@/lib/qualidade.js';
 import { criarPalpebras, dadosDosOlhos } from '../animals3d/palpebras.js';
 import { acabar } from '../animals3d/acabamento.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -105,7 +106,6 @@ function makeRenderer(canvas) {
   for (const o of opts) {
     try {
       const r = new THREE.WebGLRenderer({ canvas, ...o });
-      r.setPixelRatio(Math.min(devicePixelRatio, TIER.dpr));
       r.outputColorSpace = THREE.SRGBColorSpace;
       return trackRenderer(r);
     } catch (err) {
@@ -120,7 +120,7 @@ function lights(scene) {
 }
 function fit(renderer, camera, el) {
   if (!el || !camera || !renderer || typeof renderer.setSize !== 'function') return;
-  const w = el.clientWidth, h = el.clientHeight; if (w < 2 || h < 2) return; renderer.setSize(w, h, false);
+  const w = el.clientWidth, h = el.clientHeight; if (w < 2 || h < 2) return; renderer.setPixelRatio && renderer.setPixelRatio(definicao(w, h, renderer.escala || 1)); renderer.setSize(w, h, false);
   if (camera.isPerspectiveCamera) camera.aspect = w / h; else { camera.left = -w / 2; camera.right = w / 2; camera.top = h / 2; camera.bottom = -h / 2; }
   camera.updateProjectionMatrix();
 }
@@ -169,7 +169,7 @@ function instance(renderer) {
   const root = skClone(gltf.scene); root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
   // pelo/pena em camadas pedem MSAA; sem ele (GPU fraca) o corte dos fios é seco
   let msaa = true; try { msaa = renderer.getContext().getContextAttributes().antialias !== false; } catch (e) {}
-  const ac = acabar(root, AID, { baixo: TIER.name === 'low', msaa, anisotropia: 8 });
+  const ac = acabar(root, AID, { baixo: TIER.name === 'low', msaa, anisotropia: TIER.name === 'low' ? 4 : 8, camadas: TIER.pelo || undefined });
   const mixer = new THREE.AnimationMixer(root);
   const noopAct = () => ({
     play() { return this; },
@@ -814,7 +814,6 @@ try {
     info: { render: { calls: 0, triangles: 0 }, memory: { geometries: 0, textures: 0 } },
   };
 }
-if (envReady) er.setPixelRatio(Math.min(devicePixelRatio, Math.max(TIER.dpr, 1.5)));
 // Envelope, selo e folha escolhidos por quem escreveu (options.escolha + options.paintSheet).
 const PE = criarPalcoEnvelope({ $, renderer: envReady ? er : null, tween, reduced, vivo: () => alive, options: { ...options, escolha: ESCOLHA } });
 const ecam = PE.cam, env = PE.env; env.visible = false; PE.estado = 'none';
@@ -839,6 +838,7 @@ function openRead() {
   if (options.onOpened) options.onOpened();
 }
 root.__openRead = openRead;
+root.__pintaFolha = () => PE.pintaFolha();
 const fechaCarta = () => { const o = $('letter'); if (!o.classList.contains('open')) return; if (PE.estado === 'open') PE.fechaFolha(); else { o.classList.remove('open'); o.setAttribute('aria-hidden', 'true'); } };
 $('close').onclick = fechaCarta;
 $('letter').addEventListener('click', (e) => { if (e.target.id === 'letter') fechaCarta(); });
@@ -948,11 +948,25 @@ if ((boot.arrived || boot.progress >= 1) && options.firstArrival) {
   vista(true);
 }
 let rafId = 0;
+// Ritmo dos quadros: tira definição quando a máquina aperta. Depois da entrega, com tudo calmo, 30 por segundo bastam.
+let refazTela = false, quietoDesde = 0;
+const mexeu = () => { quietoDesde = 0; };
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove']) root.addEventListener(ev, mexeu, { passive: true });
+const ritmo = criarRitmo({ min: 0.6, aoMudar: (k) => { for (const r of [mr, sr, er]) if (r) r.escala = k; refazTela = true; const n = k > 0.75 ? 1 : 0.65; for (const i of [flyer, perch]) i && i.ac && i.ac.pelo && i.ac.detalhe && i.ac.detalhe(Math.max(5, Math.round((TIER.pelo || i.ac.pelo.P.cam) * n))); } });
+const algoNaTela = () => (onScreen(mapEl) && (!arrived || mapFrames > 0)) || (!$('arrival').classList.contains('hidden') && (onScreen(stageEl) || onScreen(envEl)));
 function loop(now) {
-  const dt = lastNow === null ? 0 : Math.min((now - lastNow) / 1000, 0.05); lastNow = now;
-  if (!paused && !document.hidden && alive) advance(dt);
   rafId = requestAnimationFrame(loop);
+  if (paused || document.hidden || !alive) { ritmo.pausa(); lastNow = null; return; }
+  const ativo = !semNada() || !arrived; if (ativo) quietoDesde = 0; else quietoDesde = quietoDesde || now;
+  const calmo = (quietoDesde > 0 && now - quietoDesde > 2500) || !algoNaTela();
+  if (calmo || simClock < 1.5) ritmo.pausa(); else ritmo.mede(now);
+  if (!ritmo.vez(now, calmo)) return;
+  const dt = lastNow === null ? 0 : Math.min((now - lastNow) / 1000, 0.05); lastNow = now;
+  if (refazTela) { refazTela = false; onMapResize(); }
+  advance(dt);
 }
+/** Nada acontecendo: sem movimento marcado e o animal já entregou. */
+function semNada() { return tweens.length === 0 && stageState !== 'arriving' && stageState !== 'delivering'; }
 function onMapResize() {
   refreshMapLayout();
   fit(mr, mc, mapEl);

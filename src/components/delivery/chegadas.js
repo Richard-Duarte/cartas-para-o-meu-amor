@@ -3,8 +3,16 @@
 // Uma chegada para cada mensageiro. Cada função recebe o palco (`p`) e agenda o que é só dela: a câmera de
 // entrada, o rastro e o gesto final. Tudo anda no relógio do palco, então pausa e aba oculta não atrapalham.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI, sai = (k) => 1 - (1 - k) ** 3, vai = (k) => k * k * (3 - 2 * k), R = (a, b) => a + Math.random() * (b - a);
 const mola = (k) => k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(9 * k);
+// Flor numa peça só (pétalas e miolo juntos, cor por vértice): são dezenas em cena de uma vez.
+const geoTalo = () => new THREE.CylinderGeometry(0.004, 0.005, 0.13, 5);
+function geoFlor(cor) {
+  const tinge = (g, c) => { const k = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); return g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }, ps = [];
+  for (let i = 0; i < 6; i++) ps.push(tinge(new THREE.SphereGeometry(0.021, 8, 6).scale(0.8, 0.28, 1.25).rotateY(i * PI / 3).translate(Math.sin(i * PI / 3) * 0.025, 0, Math.cos(i * PI / 3) * 0.025), cor));
+  ps.push(tinge(new THREE.SphereGeometry(0.014, 8, 6).translate(0, 0.006, 0), 0xe8b04c)); return mergeGeometries(ps);
+}
 const pintado = {};
 function tex(nome, f) { if (pintado[nome]) return pintado[nome]; const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); f(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return (pintado[nome] = t); }
 const luz = () => tex('luz', (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, '#fff'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
@@ -35,8 +43,8 @@ export function criarChegada(p) {
   /** Chama `f` a cada `cm` andados até `fim` segundos. */
   const rastro = (passo, fim, f) => { let ult = null, n = 0; segue(() => { if (passou() > fim) return false; const q = raiz(); if (!ult) ult = q.clone(); if (Math.hypot(q.x - ult.x, q.z - ult.z) >= passo) { f(q, Math.atan2(q.x - ult.x, q.z - ult.z), n++); ult.copy(q); } }); };
   const flor = (x, z, y, s, cor, espera) => at(espera, () => {
-    const g = new THREE.Group(), verde = new THREE.MeshStandardMaterial({ color: 0x7c9a55, roughness: 0.8 }), pt = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.6 }), mi = new THREE.MeshStandardMaterial({ color: 0xe8b04c, roughness: 0.7 });
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.005, 0.13, 6), verde); h.position.y = 0.065; g.add(h); const c = new THREE.Group(); c.position.y = 0.13; c.rotation.x = 0.35; g.add(c); for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.021, 10, 8), pt); m.scale.set(0.8, 0.28, 1.25); m.position.set(Math.sin(i * PI / 3) * 0.025, 0, Math.cos(i * PI / 3) * 0.025); m.rotation.y = i * PI / 3; c.add(m); } const b = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), mi); b.position.y = 0.006; c.add(b);
+    const g = new THREE.Group(), h = new THREE.Mesh(geoTalo(), new THREE.MeshStandardMaterial({ color: 0x7c9a55, roughness: 0.8 })); h.position.y = 0.065; g.add(h);
+    const c = new THREE.Mesh(geoFlor(cor), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62 })); c.position.y = 0.13; c.rotation.x = 0.35; g.add(c);
     g.position.set(x, y, z); g.rotation.y = R(-0.6, 1.2); g.traverse((o) => (o.castShadow = true)); g.scale.setScalar(0.001); cena.add(g); let i = 0; const f = R(0, 6);
     segue((dt) => { i += dt; g.scale.setScalar(Math.max(0.001, s * mola(Math.min(1, i / 1.1)))); c.rotation.z = Math.sin(i * 1.4 + f) * 0.1; });
   });

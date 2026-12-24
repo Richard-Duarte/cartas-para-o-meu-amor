@@ -8,7 +8,7 @@ import { GLSL_CHAO, LAGO } from './terreno.js';
 
 /** Objetos na camada 1 (relva, flores) não entram no reflexo. */
 export const SO_TELA = 1;
-export function criarAgua(ceuU, { lado = 768 } = {}) {
+export function criarAgua(ceuU, { lado = 768, baixo = false } = {}) {
   const g = new THREE.CircleGeometry(1, 72); g.scale(LAGO.rx * 1.22, LAGO.rz * 1.22, 1);
   const U = { ...ceuU, uAgua: { value: new THREE.Color('#5fb3b4') }, uFundo: { value: new THREE.Color('#2f7f8c') }, uOnda: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uEsp: { value: 1 }, uTerra: { value: new THREE.Color('#e6cda0') }, uRelA: { value: new THREE.Color() }, uRelB: { value: new THREE.Color() }, uRelC: { value: new THREE.Color() } };
   const shader = { name: 'Agua', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
@@ -27,11 +27,12 @@ export function criarAgua(ceuU, { lado = 768 } = {}) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` };
-  const a = new Reflector(g, { textureWidth: lado, textureHeight: lado, clipBias: 0.002, shader, multisample: 4 }); a.material.transparent = true; Object.assign(a.material.uniforms, U); a.rotation.x = -Math.PI / 2; a.position.set(LAGO.x, LAGO.nivel, LAGO.z); a.name = 'Agua'; a.renderOrder = 1; a.layers.set(0);
-  a.getRenderTarget().texture.type = THREE.HalfFloatType; const espelhar = a.onBeforeRender; a.onBeforeRender = (...x) => { if (U.uEsp.value > 0.01) espelhar.apply(a, x); };
+  const a = new Reflector(g, { textureWidth: lado, textureHeight: lado, clipBias: 0.002, shader, multisample: baixo ? 0 : 4 }); a.material.transparent = true; Object.assign(a.material.uniforms, U); a.rotation.x = -Math.PI / 2; a.position.set(LAGO.x, LAGO.nivel, LAGO.z); a.name = 'Agua'; a.renderOrder = 1; a.layers.set(0);
+  a.getRenderTarget().texture.type = THREE.HalfFloatType; const espelhar = a.onBeforeRender; a.onBeforeRender = (...x) => { if (U.uEsp.value > 0.01 && S.espelha) espelhar.apply(a, x); };
   let k = 0; const ondas = U.uOnda.value;
-  return { malha: a, U, lado: (w, h) => a.getRenderTarget().setSize(w, h),
+  const S = { espelha: true, malha: a, U, lado: (w, h) => a.getRenderTarget().setSize(w, h),
     /** Anéis como função do tempo desde o toque: [x, z, idade(s), força]. */
     aneis(l) { for (let i = 0; i < 6; i++) { const o = l[i]; if (!o || o[2] <= 0) { ondas[i].w = 0; continue; } ondas[i].set(o[0], o[1], 0.12 + o[2] * 0.62, o[3] * Math.exp(-o[2] * 0.9)); } },
     dispose() { a.dispose(); g.dispose(); } };
+  return S;
 }

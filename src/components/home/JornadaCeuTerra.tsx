@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { MagneticButton } from "@/components/ui/MagneticButton";
 import { bilhete, Selo, type IdCapitulo } from "@/components/home/Bilhetes";
 import { getMessenger } from "@/lib/messengers";
+import { criarRitmo, definicao, qualidade, rebaixa, semPlaca } from "@/lib/qualidade.js";
 import { CAPITULOS } from "@/components/mundo/capitulos.js";
 
 type Capitulo = { id: IdCapitulo; de: number; ate: number; texto: "esq" | "dir" | "centro" };
@@ -23,9 +24,8 @@ const nomeParada = (id: IdCapitulo) => (id === "inicio" ? "Começo" : id === "fi
 type Cena = {
   R: { domElement: HTMLCanvasElement };
   quadro: (p: number, t: number, dt: number) => void;
-  tamanho: (w: number, h: number) => void;
+  tamanho: (w: number, h: number, dpr: number) => void;
   detalhe: (k: number) => void;
-  dpr: number;
   carregar: Promise<void>;
   ceuPronto: Promise<unknown>;
   bichos: Record<string, unknown>;
@@ -38,20 +38,7 @@ function podeTresD() {
   if (new URLSearchParams(window.location.search).get("cena") === "3d") return true;
   const rede = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
   if (rede?.saveData || /(^|-)2g$/.test(rede?.effectiveType || "")) return false;
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    if (!gl) return false;
-    const info = gl.getExtension("WEBGL_debug_renderer_info");
-    const nome = String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return !/swiftshader|llvmpipe|software|basic render/i.test(nome);
-  } catch {
-    return false;
-  }
-}
-function aparelhoLeve() {
-  const n = navigator as Navigator & { deviceMemory?: number };
-  return window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 820 || (n.hardwareConcurrency || 8) <= 4 || (n.deviceMemory || 8) <= 4;
+  return !semPlaca();
 }
 
 /**
@@ -105,9 +92,7 @@ export function JornadaCeuTerra() {
     let antes = 0;
     let relogio = 0;
     let atual: IdCapitulo = "inicio";
-    let nivel = 0;
-    let soma = 0;
-    let amostras = 0;
+    let quieto = 0;
     let tudoPronto = false;
     let pulando = false;
     let primeira = true;
@@ -175,49 +160,65 @@ export function JornadaCeuTerra() {
       canvas = null;
     };
 
-    const tamanho = () => cena?.tamanho(folha.clientWidth, folha.clientHeight);
-
-    // Mede o ritmo dos quadros e, se a máquina aperta, tira definição e fios de pelo antes de desistir.
-    const ajustar = (dt: number) => {
-      if (!cena || !tudoPronto || new URLSearchParams(window.location.search).get("cena") === "3d") return;
-      soma += Math.min(dt, 0.4);
-      if (++amostras < (soma > 6 ? 8 : 50)) return;
-      const media = soma / amostras;
-      soma = amostras = 0;
-      if (media > 0.2 && nivel >= 3) return desistir();
-      if (media < 0.0245 || nivel >= 4) return;
-      nivel += media > 0.05 ? 2 : 1;
-      const passos: Array<[number, number]> = [[1, 1], [1, 0.85], [1, 0.6], [0.85, 0.45], [0.7, 0.35]];
-      const [d, k] = passos[Math.min(nivel, 4)];
-      cena.dpr = Math.min(cena.dpr, d);
-      cena.detalhe(k);
+    // Mede o ritmo dos quadros: se a máquina aperta, tira definição, depois fios de pelo e relva, e só então desiste.
+    const fixo = new URLSearchParams(window.location.search).get("cena") === "3d";
+    const ritmo = criarRitmo({
+      min: 0.58,
+      aoMudar: (k: number) => {
+        tamanho();
+        cena?.detalhe(k > 0.75 ? 1 : k > 0.62 ? 0.7 : 0.5);
+      },
+      aoDesistir: () => {
+        rebaixa();
+        desistir();
+      },
+    });
+    // Mudar o tamanho apaga a tela, então isso só acontece colado ao próximo quadro.
+    let refazer = false;
+    const tamanho = () => {
+      refazer = true;
+    };
+    const dimensiona = () => {
+      if (!cena) return;
+      const w = folha.clientWidth;
+      const h = folha.clientHeight;
+      if (w < 2 || h < 2) return;
+      cena.tamanho(w, h, definicao(w, h, ritmo.escala));
+      refazer = false;
     };
 
     const laco = (agora: number) => {
       raf = 0;
       if (!vivo || !naTela || document.hidden) {
         antes = 0;
+        ritmo.pausa();
         return;
       }
+      raf = window.requestAnimationFrame(laco);
+      const alvo = medir();
+      const parado = Math.abs(alvo - p) < 0.00004;
+      quieto = parado ? quieto || agora : 0;
+      const calmo = parado && agora - quieto > 350;
+      if (!cena || !tudoPronto || fixo || calmo) ritmo.pausa();
+      else ritmo.mede(agora);
+      if (!ritmo.vez(agora, calmo)) return;
       const cru = antes ? (agora - antes) / 1000 : 0;
       antes = agora;
       const dt = Math.min(cru, 0.05);
       relogio += dt;
-      const alvo = medir();
       p = primeira ? alvo : p + (alvo - p) * (1 - Math.exp(-Math.min(cru, 0.5) * 8));
       if (Math.abs(alvo - p) < 0.00004) p = alvo;
+      if (primeira || !calmo) textos();
       primeira = false;
-      textos();
       if (cena && canvas) {
+        if (refazer) dimensiona();
         cena.quadro(p, relogio, dt);
         const mostra = pronto(CAPS.find((c) => p >= c.de && p < c.ate) ?? CAPS[CAPS.length - 1]);
         if (mostra !== visivel) {
           visivel = mostra;
           canvas.style.opacity = mostra ? "1" : "0";
         }
-        ajustar(cru);
       }
-      raf = window.requestAnimationFrame(laco);
     };
     const acorda = () => {
       if (!raf && vivo) raf = window.requestAnimationFrame(laco);
@@ -233,12 +234,12 @@ export function JornadaCeuTerra() {
     document.addEventListener("visibilitychange", acorda);
     acorda();
 
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const abrir = async () => {
       if (!vivo || !podeTresD()) return;
       try {
         const { criarJornada } = await import("@/components/mundo/jornada.js");
         if (!vivo) return;
-        const leve = aparelhoLeve();
         canvas = document.createElement("canvas");
         canvas.className = "jornada-canvas";
         canvas.setAttribute("aria-hidden", "true");
@@ -247,7 +248,12 @@ export function JornadaCeuTerra() {
           desistir();
         });
         folha.appendChild(canvas);
-        const nova = (await criarJornada(canvas, { baixo: leve, dpr: Math.min(window.devicePixelRatio || 1, leve ? 1.3 : 1.6) })) as unknown as Cena;
+        const nova = (await criarJornada(canvas, {
+          nivel: qualidade(),
+          // Monta a cena aos pedaços, só quando o navegador está livre: a rolagem não engasga enquanto carrega.
+          folego: () =>
+            new Promise((ok) => (w.requestIdleCallback ? w.requestIdleCallback(() => ok(0), { timeout: 400 }) : window.setTimeout(() => ok(0), 24))),
+        })) as unknown as Cena;
         await nova.ceuPronto;
         if (!vivo || !canvas) return nova.dispose();
         cena = nova;
@@ -255,8 +261,7 @@ export function JornadaCeuTerra() {
         nova.carregar.then(
           () => {
             if (!vivo || !cena) return;
-            const { dpr } = cena; // escrever o mesmo valor refaz o tamanho da tela
-            cena.dpr = dpr;
+            tamanho();
             window.setTimeout(() => (tudoPronto = true), 1200);
           },
           () => {},
@@ -266,7 +271,6 @@ export function JornadaCeuTerra() {
         desistir();
       }
     };
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
     const espera = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(() => void abrir(), { timeout: 900 }) : void abrir()), 120);
 
     return () => {

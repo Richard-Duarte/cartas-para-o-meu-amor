@@ -904,3 +904,6 @@
   .delivery-preview .is-vivo .btn { flex: 1 1 auto; min-height: 44px; padding: 8px 14px; }
   .delivery-preview .is-vivo .vistas button { padding: 0 13px; }
 }
+
+/* Sem 3D neste aparelho: a carta entregue aparece aqui, para ler, baixar e responder. */
+.carta-sem-3d { display: grid; justify-items: center; gap: 1rem; padding: 1.25rem 0; }

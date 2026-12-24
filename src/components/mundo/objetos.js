@@ -15,8 +15,11 @@ export function feltro(ceuU, o = {}) { const m = new THREE.MeshStandardMaterial(
 export function pintar(g, cor, varia = 0, r) { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, c = new Float32Array(n * 3), k = K(cor), P = g.attributes.position; if (varia && r) k.offsetHSL(0, 0, (r() - 0.5) * varia); g.computeBoundingBox(); const y0 = g.boundingBox.min.y, h = Math.max(1e-4, g.boundingBox.max.y - y0); for (let i = 0; i < n; i++) { const s = 0.88 + 0.14 * ((P.getY(i) - y0) / h); c[i * 3] = k.r * s; c[i * 3 + 1] = k.g * s; c[i * 3 + 2] = k.b * s; } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.deleteAttribute('uv'); if (g.attributes.uv1) g.deleteAttribute('uv1'); return g; }
 const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), E3 = new THREE.Euler();
 export const por = (g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1) => g.applyMatrix4(M4.compose(V(x, y, z), Q4.setFromEuler(E3.set(rx, ry, rz)), typeof s === 'number' ? V(s, s, s) : V(...s)));
-export const caixa = (w, h, d, r = 0.02, seg = 3) => new RoundedBoxGeometry(w, h, d, seg, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
-const cil = (a, b, h, s = 16) => new THREE.CylinderGeometry(a, b, h, s), bola = (r, s = 14) => new THREE.SphereGeometry(r, s, Math.round(s * 0.7));
+/** 0 = tudo; 1 e 2 = menos lados nas curvas (a silhueta é a mesma, com um terço dos triângulos). */
+let poupa = 0; export const economia = (n) => { poupa = n; };
+const menos = (s, piso) => (poupa ? Math.max(piso, Math.round(s * (poupa > 1 ? 0.5 : 0.65))) : s);
+export const caixa = (w, h, d, r = 0.02, seg = 3) => new RoundedBoxGeometry(w, h, d, poupa ? 1 : seg, Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4));
+const cil = (a, b, h, s = 16) => new THREE.CylinderGeometry(a, b, h, menos(s, 6)), bola = (r, s = 14) => new THREE.SphereGeometry(r, menos(s, 6), Math.round(menos(s, 6) * 0.7));
 const cora = (s, p = 0.03) => new THREE.ExtrudeGeometry(formaCoracao(s), { depth: p, bevelEnabled: true, bevelSize: s * 0.05, bevelThickness: s * 0.05, bevelSegments: 3, curveSegments: 12 });
 const junta = (l) => mergeGeometries(l.map((g) => { for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(n)) g.deleteAttribute(n); return g.index ? g.toNonIndexed() : g; }));
 const malha = (g, m, sombra = true) => { const o = new THREE.Mesh(g, m); o.castShadow = sombra; o.receiveShadow = true; return o; };

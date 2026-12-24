@@ -3,6 +3,7 @@
 // Envelope 3D só da carta (sem mapa e sem mensageiro). A folha em si entra em #letterPages.
 import * as THREE from "three";
 import { criarPalcoEnvelope } from "./palcoEnvelope.js";
+import { criarRitmo, definicao } from "@/lib/qualidade.js";
 
 const SHELL = (semCamada) => `
 <section class="card envelope-only">
@@ -38,7 +39,6 @@ export function mountEnvelope(root, options = {}) {
     avisaFechou();
     return { dispose() { root.replaceChildren(); }, open() {}, close() {}, troca() {}, folha() {}, ver() {} };
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const tweens = [];
@@ -55,10 +55,13 @@ export function mountEnvelope(root, options = {}) {
   const fechaSozinho = options.intro === "open-then-close";
   const P = criarPalcoEnvelope({ $, renderer, tween, reduced, vivo: () => vivo, options, aoFechar: () => { options.onLacrado && options.onLacrado(); if (fechaSozinho) avisaFechou(); } });
 
+  let refaz = false, mexeu = 0;
+  const ritmo = criarRitmo({ min: 0.7, aoMudar: () => { refaz = true; } });
   const el = $("envc").parentElement;
   const fit = () => {
     const w = el.clientWidth, h = el.clientHeight;
     if (w < 2 || h < 2) return;
+    renderer.setPixelRatio(definicao(w, h, ritmo.escala));
     renderer.setSize(w, h, false);
     P.cam.aspect = w / h;
     // em telas estreitas afasta um pouco: o envelope cabe inteiro na largura
@@ -100,12 +103,18 @@ export function mountEnvelope(root, options = {}) {
   fit();
   function loop(now) {
     if (!vivo) return;
+    raf = requestAnimationFrame(loop);
+    if (!naTela || document.hidden) { ritmo.pausa(); if (!tweens.length) { last = 0; return; } }
+    if (tweens.length || Math.abs(giraAlvo - gira) > 0.002) mexeu = now;
+    const calmo = now - mexeu > 900;
+    if (calmo) ritmo.pausa(); else ritmo.mede(now);
+    if (!ritmo.vez(now, calmo)) return;
+    if (refaz) { refaz = false; fit(); }
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 0;
     last = now; simMs += dt * 1000;
     runTweens(); P.flutua(simMs / 1000);
     gira += (giraAlvo - gira) * (1 - Math.exp(-dt * 7)); P.E.grupo.rotation.y = gira;
     if (naTela && !document.hidden) renderer.render(P.cena, P.cam);
-    raf = requestAnimationFrame(loop);
   }
   raf = requestAnimationFrame(loop);
 
