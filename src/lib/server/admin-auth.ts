@@ -31,6 +31,7 @@ const OLD_DEFAULT = "1234";
 const MIN_PASSWORD = 10;
 const SESSION_DAYS = 7;
 const MAX_TRIES = 6;
+const MAX_TRIES_ALL = 60;
 
 function envPassword() {
   const p = process.env.ADMIN_PASSWORD?.trim() ?? "";
@@ -161,11 +162,14 @@ export const adminLogin = createServerFn({ method: "POST" })
   .validator(z.object({ username: z.string().max(80), password: z.string().max(200) }))
   .handler(async ({ data }) => {
     const sql = await ensureAdminRow();
-    // Freio de tentativas: conta geral, no banco (vale para todas as instâncias do servidor).
-    await sql`create table if not exists admin_login_failures (at timestamptz not null default now())`;
+    // Freio de tentativas no banco (vale para todas as instâncias): por endereço e, com folga, no total.
+    await sql`create table if not exists admin_login_failures (at timestamptz not null default now(), ip text)`;
+    await sql`alter table admin_login_failures add column if not exists ip text`;
+    const { requestContext } = await import("@/lib/server/attribution");
+    const ip = (await requestContext()).ip ?? "?";
     await sql`delete from admin_login_failures where at < now() - interval '15 minutes'`;
-    const tries = await sql<{ n: number }>`select count(*)::int as n from admin_login_failures`;
-    if ((tries[0]?.n ?? 0) >= MAX_TRIES) {
+    const tries = await sql<{ mine: number; all: number }>`select count(*) filter (where ip = ${ip})::int as mine, count(*)::int as all from admin_login_failures`;
+    if ((tries[0]?.mine ?? 0) >= MAX_TRIES || (tries[0]?.all ?? 0) >= MAX_TRIES_ALL) {
       return { ok: false as const, message: "Muitas tentativas. Espere 15 minutos ou entre com o Google da marca." };
     }
     // Banco antigo, ainda com a senha pública: ADMIN_PASSWORD toma o lugar e derruba as sessões abertas.
@@ -181,7 +185,7 @@ export const adminLogin = createServerFn({ method: "POST" })
     `;
     const row = rows[0];
     if (!row || !(await verifyPassword(data.password, row.password_hash))) {
-      await sql`insert into admin_login_failures default values`;
+      await sql`insert into admin_login_failures (ip) values (${ip})`;
       return { ok: false as const, message: "Usuário ou senha inválidos" };
     }
     const { randomBytes } = await import("node:crypto");
@@ -223,6 +227,8 @@ export const changeAdminPassword = createServerFn({ method: "POST" })
       set password_hash = ${await hashPassword(data.next)}, updated_at = now()
       where username = 'admin'
     `;
+    // Trocou a senha: as outras sessões caem, só esta continua.
+    await sql`delete from admin_sessions where token <> ${await readToken()}`;
     return { ok: true as const };
   });
 

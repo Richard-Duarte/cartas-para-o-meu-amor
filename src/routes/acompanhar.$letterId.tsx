@@ -97,7 +97,7 @@ function TrackPage() {
     }
     // Sem login (fase de testes): visão pública de quem só visualiza pelo link.
     if (!refresh) setResolved(false);
-    const open = user ? openSharedLetter({ data: letterId }) : openPublicLetter({ data: { id: letterId, mine: sentHere(letterId) } });
+    const open = user ? openSharedLetter({ data: { id: letterId, again: refresh > 0 } }) : openPublicLetter({ data: { id: letterId, mine: sentHere(letterId), again: refresh > 0 } });
     void open
       .then((r) => {
         // Carta fora do ar (conta de quem enviou bloqueada): some daqui e do cache, sem mostrar nada dela.

@@ -1,5 +1,6 @@
 "use client";
 
+import { quando } from "@/lib/quando";
 import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
@@ -40,7 +41,7 @@ function usePresence(open: boolean, ms = 340) {
 }
 
 function whenLabel(iso: string) {
-  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  const mins = Math.round((Date.now() - quando(iso).getTime()) / 60000);
   if (!Number.isFinite(mins) || mins < 1) return "agora";
   if (mins < 60) return `há ${mins} min`;
   const hours = Math.round(mins / 60);

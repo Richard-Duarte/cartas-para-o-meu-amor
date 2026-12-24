@@ -7,7 +7,7 @@ import { ehCopiador } from "@/lib/robos.mjs";
  * consegue impedir isso por completo. Só vale no site publicado: a prévia de desenvolvimento usa curl.
  */
 const guarda = createMiddleware().server(async ({ next, request, pathname }) => {
-  if (import.meta.env.PROD && !pathname.startsWith("/api/") && ehCopiador(request.headers.get("user-agent"))) {
+  if (import.meta.env.PROD && !/^\/(api\/|robots\.txt$)/.test(pathname) && ehCopiador(request.headers.get("user-agent"))) {
     throw new Response("Cópia automática não autorizada. Veja /termos.", {
       status: 403,
       headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },

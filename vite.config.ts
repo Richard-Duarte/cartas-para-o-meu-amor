@@ -202,7 +202,7 @@ export default defineConfig(({ command, isPreview }) => ({
               config: {
                 version: 3,
                 routes: [
-                  { src: "/(?!api/)(.*)", has: [{ type: "header", key: "user-agent", value: PADRAO_VERCEL }], status: 403 },
+                  { src: "/(?!api/|robots\\.txt$)(.*)", has: [{ type: "header", key: "user-agent", value: PADRAO_VERCEL }], status: 403 },
                   { src: PASTAS_ARTE, has: [{ type: "header", key: "sec-fetch-site", value: "cross-site" }], status: 403 },
                   {
                     src: PASTAS_ARTE,

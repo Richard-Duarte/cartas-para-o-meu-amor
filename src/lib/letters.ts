@@ -1,3 +1,4 @@
+import { quando } from "@/lib/quando";
 import { type Address } from "./address";
 import { type DesignId } from "./designs";
 import {
@@ -144,18 +145,18 @@ export function letterFromRecord(row: LetterRecord): Letter {
     affiliateCode: row.affiliate_code ?? undefined,
     anonymous: Boolean(row.anonymous),
     scheduled: Boolean(row.scheduled),
-    departAt: row.depart_at ? new Date(row.depart_at).getTime() : undefined,
-    arriveAt: row.arrive_at ? new Date(row.arrive_at).getTime() : undefined,
+    departAt: row.depart_at ? quando(row.depart_at).getTime() : undefined,
+    arriveAt: row.arrive_at ? quando(row.arrive_at).getTime() : undefined,
     recipientPhone: row.recipient_phone ?? undefined,
     recipientEmail: row.recipient_email ?? undefined,
     senderPhone: row.sender_phone ?? undefined,
-    startedAt: new Date(row.started_at).getTime() || Date.now(),
+    startedAt: quando(row.started_at).getTime() || Date.now(),
     demoDurationMs: row.demo_duration_ms || 20000,
     senderUserId: row.user_id || undefined,
     recipientUserId: row.recipient_user_id,
     addressless: Boolean(row.addressless ?? row.anonymous),
     replyToLetterId: row.reply_to_letter_id ?? null,
-    linkViewedAt: row.link_viewed_at ? new Date(row.link_viewed_at).getTime() : null,
+    linkViewedAt: row.link_viewed_at ? quando(row.link_viewed_at).getTime() : null,
     linkViewCount: row.link_view_count ?? 0,
     threadId: row.thread_id ?? null,
     envelopeId: row.envelope_id ?? undefined,

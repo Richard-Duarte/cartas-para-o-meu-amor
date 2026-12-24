@@ -51,17 +51,21 @@ export function definicao(w, h, escala = 1, n = qualidade()) {
 }
 
 /**
- * Compasso dos quadros. Nunca passa de 60 por segundo (tela de 120 Hz não dobra o trabalho); parado, cai para 30.
+ * Compasso dos quadros. Tela de 120 Hz ou mais fica em torno de 60 (não dobra o trabalho); parado, cai para 30.
  * @param {{ aoMudar: (escala: number) => void, min?: number, aoDesistir?: () => void }} o
  */
 export function criarRitmo({ aoMudar, min = 0.6, aoDesistir }) {
-  let ultimo = 0, antes = 0, soma = 0, n = 0, escala = 1, folga = 0, teto = 1, cortes = 0, media0 = 0, travado = false, noChao = 0;
+  let ultimo = 0, visto = 0, tela = 16.7, antes = 0, soma = 0, n = 0, escala = 1, folga = 0, teto = 1, cortes = 0, media0 = 0, travado = false, noChao = 0;
   const zera = () => { soma = n = 0; };
   return {
     get escala() { return escala; },
     /** Desenha agora? `parado`: nada na tela depende de rapidez. */
     vez(agora, parado = false) {
-      const passo = parado ? 31 : 14.5; if (agora - ultimo < passo) return false; ultimo = agora; return true;
+      // `tela` = intervalo real do monitor. Até ~105 Hz desenha todos os quadros; acima disso, mira 60 sem perder o resto do tempo.
+      const cru = agora - visto; visto = agora; if (cru > 3 && cru < 60) tela += (cru - tela) * 0.08;
+      if (!parado && tela > 9.5) { ultimo = agora; return true; }
+      const passo = parado ? 1000 / 30 : 1000 / 60, d = agora - ultimo; if (d < passo - 2) return false;
+      ultimo = d > passo * 3 ? agora : agora - Math.min(d - passo > 0 ? d % passo : 0, passo / 2); return true;
     },
     pausa() { antes = 0; zera(); },
     /** Chamar em todo quadro do navegador, com o relógio dele. */

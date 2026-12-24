@@ -16,6 +16,7 @@ import {
   mp,
   paymentEnv,
   precheck,
+  releaseHeldCredit,
   serverCartTotal,
   isTestPayer,
   type IntentRow,
@@ -66,6 +67,7 @@ export const startPayment = createServerFn({ method: "POST" })
     await assertNotBlocked(sql, context.userId);
     await ensurePaymentTables(sql);
     const { checkout, payment } = data;
+    if (checkout.useCredit) await releaseHeldCredit(sql, context.userId);
     const { total, creditBrl } = await serverCartTotal(sql, context.userId, checkout);
     if (total <= 0) throw new Error("Carrinho grátis: use o envio sem pagamento.");
     if (Math.abs(total - checkout.paidBrl) > 0.01 && !(await isTestPayer(sql, context.userId))) throw new Error("O valor mudou. Atualize a página e confira o total.");

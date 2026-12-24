@@ -66,7 +66,8 @@ async function ensureProfile(
 }
 
 export const pingVisit = createServerFn({ method: "POST" })
-  .validator((path: string) => path.slice(0, 180))
+  // O código da carta não entra na contagem de visitas.
+  .validator((path: string) => path.slice(0, 180).replace(/^\/acompanhar\/(?!demo\/?$)[^/]+/, "/acompanhar/:id"))
   .handler(async ({ data: path }) => {
     const sql = await getSql();
     await sql`insert into visits (path) values (${path})`;
@@ -313,6 +314,8 @@ export const checkoutSchema = z.object({
       recipientEmail: z.string().optional(),
       senderPhone: z.string().optional(),
       origin: z.string().optional(),
+      /** Uma por tentativa de envio: repetir o mesmo pedido devolve a mesma carta. */
+      sendKey: z.string().max(64).optional(),
       /** Resposta: o destino (endereço, conta e contato) vem do servidor, nunca do navegador. */
       replyToLetterId: z.string().max(16).optional(),
       /** Origem do anúncio (UTM/fbclid/ttclid). Opcional: clientes antigos não mandam. */
@@ -506,6 +509,7 @@ export async function placeLetter(
     `;
     return {
       id,
+      repeated: true,
       linkSent: false,
       notice: (plan.instant ? "instant" : "queued") as NoticeState,
       addressless,
@@ -577,11 +581,11 @@ export async function placeLetter(
       if (at.getTime() <= Date.now()) notice = await dispatchLetterNotice(id);
     }
   }
-  return { id, linkSent, notice, addressless, toName, arriveAt: plan.arriveAt.getTime(), departAt: plan.departAt.getTime() };
+  return { id, repeated: false, linkSent, notice, addressless, toName, arriveAt: plan.arriveAt.getTime(), departAt: plan.departAt.getTime() };
 }
 
 /** Gasta o crédito ANTES de criar a carta (dois envios juntos não usam o mesmo) e devolve se ela não nascer. */
-async function withCredit<T>(sql: Awaited<ReturnType<typeof getSql>>, userId: string, creditBrl: number, place: () => Promise<T>): Promise<T> {
+async function withCredit<T extends { repeated: boolean }>(sql: Awaited<ReturnType<typeof getSql>>, userId: string, creditBrl: number, place: () => Promise<T>): Promise<T> {
   const spend = Math.ceil(creditBrl); // o saldo é em reais inteiros
   if (spend <= 0) return place();
   const took = await sql<{ user_id: string }>`
@@ -589,10 +593,13 @@ async function withCredit<T>(sql: Awaited<ReturnType<typeof getSql>>, userId: st
     where user_id = ${userId} and credit_brl >= ${spend} returning user_id
   `;
   if (!took.length) throw new Error("O seu crédito mudou. Atualize a página e confira o total.");
+  const giveBack = () => sql`update profiles set credit_brl = credit_brl + ${spend} where user_id = ${userId}`.catch(() => undefined);
   try {
-    return await place();
+    const r = await place();
+    if (r.repeated) await giveBack(); // a carta já tinha saído (e gastado o crédito) na 1ª tentativa
+    return r;
   } catch (err) {
-    await sql`update profiles set credit_brl = credit_brl + ${spend} where user_id = ${userId}`.catch(() => undefined);
+    await giveBack();
     throw err;
   }
 }
@@ -606,6 +613,14 @@ export const checkoutLetter = createServerFn({ method: "POST" })
     if (data.anonymous && !data.replyToLetterId && !anonymousAllowedOnServer()) {
       throw new Error("A carta anônima chega em breve. Por enquanto, envie com o seu nome.");
     }
+    // Mesma pessoa, mesma tentativa, mesma carta = mesmo id: conexão que cai não vira carta em dobro.
+    let letterId: string | undefined;
+    if (data.sendKey) {
+      const bytes = new TextEncoder().encode([context.userId, data.sendKey, data.pagesJson, data.messengerId, data.toName].join("\n"));
+      letterId = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].slice(0, 6).map((b) => b.toString(16).padStart(2, "0")).join("");
+      const done = await sql<{ id: string }>`select id from letters where id = ${letterId} and user_id = ${context.userId} limit 1`;
+      if (done.length) return placeLetter(sql, context.userId, data, { letterId });
+    }
     if (paymentsMode() === "mercadopago") {
       // Pagamento real ligado: este atalho só serve para carrinho que sai grátis (cupom/crédito).
       const { serverCartTotal } = await import("@/lib/server/payments.server");
@@ -615,14 +630,14 @@ export const checkoutLetter = createServerFn({ method: "POST" })
         const { bypassAllowed } = await import("@/lib/server/payments.server");
         if (!(await bypassAllowed(sql, context.userId))) throw new Error("Pagamento necessário.");
         // Envio de teste: sem receita, sem comissão de afiliado e sem Purchase.
-        return placeLetter(sql, context.userId, { ...data, paidBrl: 0, method: "bypass", affiliateCode: undefined });
+        return placeLetter(sql, context.userId, { ...data, paidBrl: 0, method: "bypass", affiliateCode: undefined }, { letterId });
       }
-      return withCredit(sql, context.userId, creditBrl, () => placeLetter(sql, context.userId, { ...data, paidBrl: 0 }));
+      return withCredit(sql, context.userId, creditBrl, () => placeLetter(sql, context.userId, { ...data, paidBrl: 0 }, { letterId }));
     }
     // Modo teste: o valor também é o do servidor (o navegador só sugere).
     const { serverCartTotal } = await import("@/lib/server/payments.server");
     const { total, creditBrl } = await serverCartTotal(sql, context.userId, data);
-    return withCredit(sql, context.userId, creditBrl, () => placeLetter(sql, context.userId, { ...data, paidBrl: total }));
+    return withCredit(sql, context.userId, creditBrl, () => placeLetter(sql, context.userId, { ...data, paidBrl: total }, { letterId }));
   });
 
 export const adminDashboard = createServerFn({ method: "GET" })
@@ -1110,6 +1125,7 @@ export function publicLetterRow(row: LetterRow, role: LetterRole, opts: { peek?:
   out.link_view_count = null;
   out.user_id = "";
   out.sender_phone = null;
+  out.paid_brl = 0;
   out.coupon_code = null;
   out.affiliate_code = null;
   if (row.anonymous) out.from_name = "";
@@ -1197,8 +1213,12 @@ export const myMailbox = createServerFn({ method: "GET" })
 
 export const openSharedLetter = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
-  .validator((id: string) => id.slice(0, 16))
-  .handler(async ({ context, data: id }) => {
+  .validator((input: string | { id: string; again?: boolean }) =>
+    typeof input === "string"
+      ? { id: input.slice(0, 16), again: false }
+      : { id: String(input?.id ?? "").slice(0, 16), again: input?.again === true },
+  )
+  .handler(async ({ context, data: { id, again } }) => {
     const sql = await getSql();
     await ensureLetterInbox(sql);
     await ensureDeliveryColumns(sql);
@@ -1251,7 +1271,7 @@ export const openSharedLetter = createServerFn({ method: "POST" })
         /* a próxima abertura tenta de novo se viewed_at ficou vazio */
       }
     }
-    if (role !== "sender") await recordLinkView(sql, row.id, row.user_id, context.userId);
+    if (role !== "sender" && !again) await recordLinkView(sql, row.id, row.user_id, context.userId);
     const tester = await isTestLogin(sql, context.userId);
     return { letter: publicLetterRow(row, role, { peek: tester }), role, tester };
   });
@@ -1329,12 +1349,12 @@ async function isTestLogin(sql: Awaited<ReturnType<typeof getSql>>, userId: stri
  * quem enviou (`mine`). Com a chave desligada, recusa (volta a exigir login).
  */
 export const openPublicLetter = createServerFn({ method: "POST" })
-  .validator((input: string | { id: string; mine?: boolean }) =>
+  .validator((input: string | { id: string; mine?: boolean; /** nova leitura da mesma visita: não conta outra vez */ again?: boolean }) =>
     typeof input === "string"
-      ? { id: input.slice(0, 16), mine: false }
-      : { id: String(input?.id ?? "").slice(0, 16), mine: input?.mine === true },
+      ? { id: input.slice(0, 16), mine: false, again: false }
+      : { id: String(input?.id ?? "").slice(0, 16), mine: input?.mine === true, again: input?.again === true },
   )
-  .handler(async ({ data: { id, mine } }) => {
+  .handler(async ({ data: { id, mine, again } }) => {
     if (!PUBLIC_TRACKING) throw new Error("Entre para acompanhar esta carta.");
     const { assertSameSiteRequest } = await import("@/lib/auth/isolation.server");
     assertSameSiteRequest();
@@ -1356,7 +1376,7 @@ export const openPublicLetter = createServerFn({ method: "POST" })
     if (await senderBlocked(sql, row.user_id)) {
       return { letter: null as LetterRow | null, role: "none" as const, unavailable: true as const };
     }
-    if (!mine) await recordLinkView(sql, row.id, row.user_id, null);
+    if (!mine && !again) await recordLinkView(sql, row.id, row.user_id, null);
     return { letter: publicLetterRow(row, "viewer"), role: "viewer" as const };
   });
 

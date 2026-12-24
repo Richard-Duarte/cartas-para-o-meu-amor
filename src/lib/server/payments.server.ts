@@ -81,12 +81,41 @@ export async function serverCartTotal(
   let creditBrl = 0;
   if (data.useCredit) {
     const p = await sql<{ credit_brl: number }>`select credit_brl from profiles where user_id = ${userId} limit 1`;
-    creditBrl = round2(Math.min(Math.max(0, total), Number(p[0]?.credit_brl ?? 0)));
+    creditBrl = round2(Math.min(Math.max(0, total), Math.max(0, Number(p[0]?.credit_brl ?? 0) - (await heldCredit(sql, userId)))));
     total = round2(total - creditBrl);
   }
   // Logins de teste (PAYMENT_BYPASS_EMAILS verificado/social ou admin Google): sempre R$ 1,00 no Mercado Pago.
   if (await isTestPayer(sql, userId)) return { total: TEST_CHARGE_BRL, creditBrl: 0 };
   return { total: round2(Math.max(0, total)), creditBrl: round2(creditBrl) };
+}
+
+/** Crédito já prometido a um pagamento que ainda pode ser aprovado: não vale de novo em outro. */
+async function heldCredit(sql: Sql, userId: string) {
+  await ensurePaymentTables(sql);
+  const r = await sql<{ held: number }>`
+    select coalesce(sum(ceil(credit_brl)), 0)::int as held from payment_intents
+    where user_id = ${userId} and credit_brl > 0 and placed_at is null
+      and status in ('created', 'pending', 'in_process', 'authorized') and created_at > now() - interval '35 minutes'
+  `;
+  return Number(r[0]?.held ?? 0);
+}
+
+/** Novo pagamento com crédito: cancela no Mercado Pago o PIX aberto antes dele. O que não der para cancelar segue reservado. */
+export async function releaseHeldCredit(sql: Sql, userId: string) {
+  await ensurePaymentTables(sql);
+  const open = await sql<{ id: string; mp_payment_id: string }>`
+    select id, mp_payment_id from payment_intents
+    where user_id = ${userId} and credit_brl > 0 and placed_at is null and mp_payment_id is not null
+      and status in ('pending', 'in_process', 'authorized') and created_at > now() - interval '35 minutes'
+  `;
+  for (const i of open) {
+    try {
+      const pay = await mp<MpPayment>(`/v1/payments/${encodeURIComponent(i.mp_payment_id)}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }), idempotencyKey: `cancel-${i.id}` });
+      if (pay.status === "cancelled") await sql`update payment_intents set status = 'cancelled', updated_at = now() where id = ${i.id}`;
+    } catch {
+      /* já pago ou em análise: continua reservado */
+    }
+  }
 }
 
 export const TEST_CHARGE_BRL = 1;

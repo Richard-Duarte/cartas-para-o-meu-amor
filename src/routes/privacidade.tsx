@@ -73,7 +73,7 @@ function PrivacyPage() {
               <td>Execução de contrato (V)</td>
             </tr>
             <tr>
-              <td>E-mail e celular de quem envia e, se informados, de quem recebe.</td>
+              <td>E-mail e celular de quem envia e, depois que entra na própria conta, de quem recebe.</td>
               <td>Avisar que a carta está perto ou chegou.</td>
               <td>Execução de contrato (V); para quem recebe, legítimo interesse (IX)</td>
             </tr>

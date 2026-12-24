@@ -1,5 +1,6 @@
 "use client";
 
+import { quando } from "@/lib/quando";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatBrl } from "@/lib/cart";
 import { CHANNEL_LABEL, PLATFORM_LABEL } from "@/lib/acquisition";
@@ -29,7 +30,7 @@ type Req = Awaited<ReturnType<typeof adminUnblockRequests>>[number];
 
 function fmtDate(iso: string | null | undefined, withTime = true) {
   if (!iso) return "—";
-  const d = new Date(iso);
+  const d = quando(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return d.toLocaleString("pt-BR", {
     day: "2-digit",
@@ -54,8 +55,8 @@ function slug(v: string) {
 
 function letterStatus(l: { started_at: string; depart_at: string | null; arrive_at: string | null; demo_duration_ms: number; viewed_at?: string | null }) {
   const now = Date.now();
-  const depart = l.depart_at ? new Date(l.depart_at).getTime() : new Date(l.started_at).getTime();
-  const arrive = l.arrive_at ? new Date(l.arrive_at).getTime() : depart + (l.demo_duration_ms || 0);
+  const depart = l.depart_at ? quando(l.depart_at).getTime() : quando(l.started_at).getTime();
+  const arrive = l.arrive_at ? quando(l.arrive_at).getTime() : depart + (l.demo_duration_ms || 0);
   if (now < depart) return "Agendada";
   if (now < arrive) return "A caminho";
   return l.viewed_at ? "Entregue · lida" : "Entregue";

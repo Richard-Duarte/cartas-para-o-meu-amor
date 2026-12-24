@@ -1,6 +1,6 @@
 import { formatDateBr } from "@/lib/dates";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CartSummary } from "@/components/cart/CartSummary";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { MercadoPagoCheckout, type BrickPayment } from "@/components/cart/MercadoPagoCheckout";
@@ -49,6 +49,8 @@ function PayPage() {
   const [credit, setCredit] = useState(0);
   const [useCredit, setUseCredit] = useState(true);
   const [error, setError] = useState("");
+  /** Uma por visita a esta tela: se a conexão cair e a pessoa tentar de novo, a carta não sai em dobro. */
+  const sendKey = useRef("");
   const [sent, setSent] = useState<Letter | null>(null);
   /** "test" = fluxo atual (sem cobrança); "mercadopago" = PIX/cartão reais. Vem do servidor (PAYMENTS_MODE). */
   const [payMode, setPayMode] = useState<"test" | "mercadopago" | null>(null);
@@ -103,7 +105,9 @@ function PayPage() {
   function checkoutData(method: string) {
     if (!draft || !cart) throw new Error("Carrinho vazio");
     const addressless = draftAddressless(draft);
+    sendKey.current ||= crypto.randomUUID();
     return {
+      sendKey: sendKey.current,
       fromName: draft.fromName,
       toName: draft.toName,
       pagesJson: JSON.stringify(draft.pages),
@@ -265,6 +269,11 @@ function PayPage() {
         setError(message);
         return;
       }
+      if (message === "checkout-timeout" || message.includes("crédito")) {
+        setBusy(false);
+        setError(message === "checkout-timeout" ? "A confirmação demorou. Tente de novo: se a carta já saiu, ela não vai em dobro." : message);
+        return;
+      }
       if (message.includes("Pagamento necessário") || payMode === "mercadopago") {
         // Pagamento real ligado: nunca cria carta sem o pagamento aprovado.
         setBusy(false);
@@ -279,11 +288,9 @@ function PayPage() {
       // Nunca finge que foi: sem confirmação do servidor, o rascunho fica e a pessoa sabe.
       setBusy(false);
       setError(
-        message === "checkout-timeout"
-          ? "A confirmação demorou. Veja em Minhas cartas se ela já saiu antes de tentar de novo. O texto está guardado."
-          : message.includes("responder") || message.includes("crédito")
-            ? message
-            : "Não deu para enviar agora. O texto está guardado. Tente de novo.",
+        message.includes("responder")
+          ? message
+          : "Não deu para enviar agora. O texto está guardado. Tente de novo.",
       );
       return;
     }

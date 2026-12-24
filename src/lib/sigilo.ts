@@ -1,8 +1,9 @@
 // O que não pode vazar: a carta antes da hora e o endereço das páginas particulares.
 
+import { quando } from "./quando.ts";
 /** Ainda está viajando? Carta antiga, sem hora de chegada, conta como entregue. */
 export function letterSealed(arriveAt: string | null | undefined, now = Date.now()) {
-  const at = arriveAt ? new Date(arriveAt).getTime() : NaN;
+  const at = arriveAt ? quando(arriveAt).getTime() : NaN;
   return Number.isFinite(at) && now < at;
 }
 

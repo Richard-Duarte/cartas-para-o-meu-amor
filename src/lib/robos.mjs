@@ -14,4 +14,4 @@ const PADRAO = new RegExp([...ROBOS_IA, ...COPIADORES].join("|"), "i");
 /** @param {string | null | undefined} agente */
 export const ehCopiador = (agente) => Boolean(agente && PADRAO.test(agente));
 /** Pastas com arte e modelos: só o próprio site pode pedir. */
-export const PASTAS_ARTE = "/(models|snd|envelopes|selos|messengers|jornada|env|assets)/(.*)";
+export const PASTAS_ARTE = "/(models|snd|envelopes|selos|messengers|jornada|env|assets|designs|stickers|efeitos|envelope|media)/(.*)";
