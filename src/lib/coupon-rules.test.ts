@@ -53,7 +53,7 @@ describe("valores com centavos", () => {
 describe("tabela de preços (fallback do app = migração 0014)", () => {
   const m = Object.fromEntries(MESSENGERS.map((x) => [x.id, x.basePriceBrl]));
   it("mensageiros", () => {
-    assert.deepEqual(m, { plane: 19.9, pigeon: 6.9, stork: 12.9, swan: 14.9, horse: 9.9, donkey: 5.9, turtle: 4.9 });
+    assert.deepEqual(m, { plane: 19.9, pigeon: 6.9, stork: 12.9, swan: 14.9, horse: 9.9, dog: 8.9, cat: 7.9, donkey: 5.9, turtle: 4.9 });
   });
   it("papéis pagos e grátis", () => {
     const d = Object.fromEntries(DESIGNS.map((x) => [x.id, x.paid ? x.priceBrl : 0]));

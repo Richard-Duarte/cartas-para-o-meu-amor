@@ -29,7 +29,7 @@ function TermsPage() {
         <li>
           O Carta para o meu amor permite escrever uma carta digital (texto, desenho e papel escolhido) e enviá-la a
           outra pessoa por um <strong>mensageiro virtual</strong>, como pombo-correio, cegonha, cisne, cavalo, jegue,
-          tartaruga ou avião.
+          cachorro, gato, tartaruga ou avião.
         </li>
         <li>
           Os mensageiros são personagens animados. <strong>Nenhum animal, objeto ou papel físico é enviado</strong>, e a

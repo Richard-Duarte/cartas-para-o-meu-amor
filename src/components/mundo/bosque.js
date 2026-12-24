@@ -1,0 +1,49 @@
+/* eslint-disable */
+// @ts-nocheck
+// Árvores e arbustos fofos: a copa é um volume de tufos com normal de esfera, que pega luz como lã.
+import * as THREE from 'three';
+import { comAr } from './ceu.js';
+import { semente, lerp } from './util.js';
+
+let tufo = null;
+function texTufo() { // tufo de folhinhas redondas: R = luz da folha, A = recorte
+  if (tufo) return tufo; const N = 256, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), r = semente(12);
+  for (let i = 0; i < 74; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * N * 0.37, px = N / 2 + Math.cos(a) * d, py = N / 2 + Math.sin(a) * d, l = 15 + r() * 13, w = l * 0.6, k = Math.round(120 + (i / 74) * 105 + r() * 25); x.save(); x.translate(px, py); x.rotate(a + (r() - 0.5) * 1.5); const g = x.createLinearGradient(-l, 0, l, 0); g.addColorStop(0, `rgb(${k * 0.72},0,0)`); g.addColorStop(1, `rgb(${k},0,0)`); x.fillStyle = g; x.beginPath(); x.ellipse(0, 0, l, w, 0, 0, 6.283); x.fill(); x.restore(); }
+  tufo = new THREE.CanvasTexture(c); tufo.colorSpace = THREE.NoColorSpace; tufo.anisotropy = 4; return tufo;
+}
+/** bolas: [x, y, z, raio]; devolve geometria de tufos (4 vértices por tufo) */
+function copa(bolas, n, tam, sem) {
+  const r = semente(sem), pos = [], nor = [], can = [], inf = [], ix = [], C = new THREE.Vector3(), tot = bolas.reduce((s, b) => s + b[3] ** 2, 0), cen = bolas.reduce((s, b) => s.add(new THREE.Vector3(b[0], b[1], b[2]).multiplyScalar(b[3] ** 2 / tot)), new THREE.Vector3()), yy = bolas.map((b) => [b[1] - b[3], b[1] + b[3]]), y0 = Math.min(...yy.map((q) => q[0])), y1 = Math.max(...yy.map((q) => q[1])); let q = 0;
+  for (const b of bolas) { const k = Math.round((n * b[3] ** 2) / tot); for (let i = 0; i < k; i++) { const u = 1 - (2 * (i + 0.5)) / k, a = i * 2.39996 + r() * 0.5, s = Math.sqrt(1 - u * u), fundo = 0.86 + 0.16 * r(); C.set(Math.cos(a) * s, u, Math.sin(a) * s); const px = b[0] + C.x * b[3] * fundo, py = b[1] + C.y * b[3] * fundo * 0.94, pz = b[2] + C.z * b[3] * fundo; let dentro = false; for (const o of bolas) if (o !== b && (px - o[0]) ** 2 + (py - o[1]) ** 2 + (pz - o[2]) ** 2 < (o[3] * 0.72) ** 2) dentro = true; if (dentro) continue;
+      const g = new THREE.Vector3(px - cen.x, (py - cen.y) * 0.9, pz - cen.z).normalize().multiplyScalar(0.55).addScaledVector(C, 0.6).normalize(), t = tam * (0.75 + r() * 0.5), ao = 0.5 + 0.5 * Math.min(1, (py - y0) / (y1 - y0) * 1.25), gi = r() * 6.283, vr = r();
+      for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { pos.push(px, py, pz); nor.push(g.x, g.y, g.z); can.push((e * Math.cos(gi) - f * Math.sin(gi)) * t, (e * Math.sin(gi) + f * Math.cos(gi)) * t, e * 0.5 + 0.5, f * 0.5 + 0.5); inf.push(ao, vr); } ix.push(q, q + 1, q + 2, q, q + 2, q + 3); q += 4; } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aCanto', new THREE.Float32BufferAttribute(can, 4)); g.setAttribute('aInf', new THREE.Float32BufferAttribute(inf, 2)); g.setIndex(ix); return g;
+}
+function tronco(h, r0, r1, galhos, sem) { const r = semente(sem), pt = []; const tubo = (pts, a, b, seg) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, 1, 7, false); const junta = []; const add = (pts, a, b, seg = 8) => { const g = tubo(pts, a, b, seg), p = g.attributes.position, cv = new THREE.CatmullRomCurve3(pts), o = new THREE.Vector3(); for (let i = 0; i < p.count; i++) { const k = Math.floor(i / 8) / seg; cv.getPointAt(Math.min(1, k), o); const w = lerp(a, b, k) * (k < 0.12 && a > 0.05 ? 1 + (0.12 - k) * 4.5 : 1); p.setXYZ(i, o.x + (p.getX(i) - o.x) * w, o.y + (p.getY(i) - o.y) * w, o.z + (p.getZ(i) - o.z) * w); } g.computeVertexNormals(); junta.push(g); };
+  add([new THREE.Vector3(0, -0.12, 0), new THREE.Vector3(0.03, h * 0.35, 0.01), new THREE.Vector3(-0.03, h * 0.7, 0.02), new THREE.Vector3(0.02, h, 0)], r0, r1); for (let i = 0; i < galhos; i++) { const a = (i / galhos) * 6.283 + r(), y = h * (0.6 + 0.28 * r()); add([new THREE.Vector3(0, y, 0), new THREE.Vector3(Math.cos(a) * h * 0.13, y + h * 0.14, Math.sin(a) * h * 0.13), new THREE.Vector3(Math.cos(a) * h * 0.27, y + h * 0.36, Math.sin(a) * h * 0.27)], r1 * 0.8, r1 * 0.35, 5); } return juntar(junta); }
+export function juntar(gs) { const p = [], n = [], ix = []; let q = 0; for (const g of gs) { p.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); const i = g.index ? g.index.array : Array.from({ length: g.attributes.position.count }, (_, k) => k); for (const k of i) ix.push(k + q); q += g.attributes.position.count; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(ix); return g; }
+
+export const TONS = { verde: ['#4f8f4a', '#a9cf6c'], menta: ['#4c9075', '#a6dcb0'], rosa: ['#d9708f', '#ffd0dc'], oliva: ['#74863f', '#ccd07c'], ouro: ['#d08a35', '#ffd77e'], pinho: ['#3f7560', '#8cc0a0'] };
+const FORMAS = {
+  redonda: { b: [[0, 1.5, 0, 0.62], [0.46, 1.22, 0.12, 0.42], [-0.44, 1.26, 0.1, 0.44], [0.08, 1.2, 0.46, 0.4], [-0.06, 1.24, -0.45, 0.42], [0.22, 1.86, 0.06, 0.4], [-0.22, 1.8, -0.08, 0.38]], n: 620, t: 0.2, h: 1.05, r: [0.095, 0.06], g: 4 },
+  alta: { b: [[0, 1.2, 0, 0.46], [0.1, 1.62, 0.04, 0.44], [-0.06, 2.02, 0, 0.36], [0.03, 2.36, 0.02, 0.24], [0.26, 1.18, 0.1, 0.32], [-0.26, 1.24, -0.08, 0.33]], n: 560, t: 0.18, h: 0.95, r: [0.08, 0.05], g: 3 },
+  larga: { b: [[0, 1.5, 0, 0.56], [0.68, 1.38, 0.08, 0.46], [-0.68, 1.4, -0.06, 0.47], [0.32, 1.66, 0.36, 0.42], [-0.34, 1.7, -0.34, 0.42], [1.02, 1.24, 0, 0.3], [-1.0, 1.26, 0.06, 0.3], [0, 1.34, -0.52, 0.38], [0.02, 1.32, 0.56, 0.36]], n: 720, t: 0.2, h: 1.1, r: [0.12, 0.07], g: 5 },
+  moita: { b: [[0, 0.2, 0, 0.3], [0.27, 0.16, 0.06, 0.23], [-0.27, 0.17, 0.02, 0.24], [0.06, 0.15, 0.25, 0.21], [-0.08, 0.15, -0.24, 0.21], [0.08, 0.36, 0, 0.2]], n: 250, t: 0.115, h: 0, r: [0, 0], g: 0 },
+};
+const madeira = new THREE.Color('#8a6248');
+/** arvores: [{ x, y, z, s, forma, tom, gira }] — uma malha instanciada por forma */
+export function criarBosque(lista, ceuU, { baixo = false, sombra = true } = {}) {
+  const G = new THREE.Group(), O = new THREE.Object3D(), A = new THREE.Color();
+  for (const forma of Object.keys(FORMAS)) {
+    const L = lista.filter((a) => (a.forma || 'redonda') === forma); if (!L.length) continue; const F = FORMAS[forma], g = copa(F.b, Math.round(F.n * (baixo ? 0.55 : 1)), F.t * (baixo ? 1.3 : 1), 5 + forma.length);
+    const ca = new Float32Array(L.length * 3), cb = new Float32Array(L.length * 3); L.forEach((a, i) => { const T = TONS[a.tom || 'verde']; A.set(T[0]); ca.set([A.r, A.g, A.b], i * 3); A.set(T[1]); cb.set([A.r, A.g, A.b], i * 3); }); g.setAttribute('aEsc', new THREE.InstancedBufferAttribute(ca, 3)); g.setAttribute('aCla', new THREE.InstancedBufferAttribute(cb, 3));
+    const m = new THREE.MeshLambertMaterial({ map: texTufo(), alphaTest: 0.42, alphaToCoverage: true, side: THREE.DoubleSide }), VS = `attribute vec4 aCanto; attribute vec2 aInf; attribute vec3 aEsc, aCla; uniform float uTempo; varying vec3 vEsc, vCla; varying float vAo, vVr;\n`, PV = `
+        vMapUv = aCanto.zw; vEsc = aEsc; vCla = aCla; vAo = aInf.x; vVr = aInf.y; vec4 mvPosition; { mat4 im = instanceMatrix; vec4 w0 = im * vec4( position, 1. ); float ss = length( im[ 0 ].xyz ), on = sin( uTempo * 1.3 + w0.x * .7 + w0.z * .9 + position.y * 2. ) * .018 + sin( uTempo * 3.1 + aInf.y * 40. ) * .006; w0.xz += vec2( .8, .45 ) * on * ss * ( .3 + position.y ); mvPosition = viewMatrix * modelMatrix * w0; mvPosition.xy += aCanto.xy * ss; mvPosition.z += ss * .06; } gl_Position = projectionMatrix * mvPosition;`;
+    m.onBeforeCompile = (s) => { Object.assign(s.uniforms, { uTempo: ceuU.uTempo, uSolDir: ceuU.uSolDir, uLuz: ceuU.uLuz, uForca: ceuU.uForca }); s.vertexShader = VS + s.vertexShader.replace('#include <uv_vertex>', '').replace('#include <project_vertex>', PV);
+      s.fragmentShader = 'varying vec3 vEsc, vCla; varying float vAo, vVr; uniform vec3 uLuz; uniform float uForca;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec4 tf = texture2D( map, vMapUv ); diffuseColor.a = tf.a; float cl = clamp( tf.r * 1.05 * vAo + ( vVr - .5 ) * .22, 0., 1. ); diffuseColor.rgb = mix( vEsc * .62, vCla, smoothstep( .18, .95, cl ) );').replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize( vNormal );').replace('#include <opaque_fragment>', '{ vec3 dv = normalize( vMundoAr - cameraPosition ); outgoingLight += diffuseColor.rgb * uLuz * uForca * pow( max( dot( dv, uSolDir ), 0. ), 3. ) * .2 * tf.r; }\n#include <opaque_fragment>'); };
+    m.customProgramCacheKey = () => 'copa'; comAr(m, ceuU); const k = new THREE.InstancedMesh(g, m, L.length); L.forEach((a, i) => { O.position.set(a.x, a.y, a.z); O.rotation.set(0, a.gira || 0, 0); O.scale.setScalar(a.s || 1); O.scale.y *= a.alto || 1; O.updateMatrix(); k.setMatrixAt(i, O.matrix); }); k.frustumCulled = false; k.castShadow = sombra; k.receiveShadow = false; k.name = 'Copa_' + forma;
+    k.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: texTufo(), alphaTest: 0.5, side: THREE.DoubleSide }); k.customDepthMaterial.onBeforeCompile = (s) => { s.uniforms.uTempo = ceuU.uTempo; s.vertexShader = VS + s.vertexShader.replace('#include <uv_vertex>', '').replace('#include <project_vertex>', PV); }; G.add(k);
+    if (F.h) { const tm = new THREE.MeshLambertMaterial({ color: madeira }); comAr(tm, ceuU); const t = new THREE.InstancedMesh(tronco(F.h, F.r[0], F.r[1], F.g, 4), tm, L.length); for (let i = 0; i < L.length; i++) { k.getMatrixAt(i, O.matrix); t.setMatrixAt(i, O.matrix); } t.frustumCulled = false; t.castShadow = sombra; t.receiveShadow = true; G.add(t); }
+  }
+  return G;
+}

@@ -1,0 +1,2 @@
+import { createRequire } from 'node:module'; const sharp = createRequire(import.meta.url)('sharp');
+for (const id of ['plane','pigeon','stork','swan','horse','dog','cat','donkey','turtle']) { const b = await sharp(`public/messengers/cutout/${id}.webp`).trim({ threshold: 8 }).resize(232, 232, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp({ quality: 82, alphaQuality: 88, effort: 6 }).toFile(`public/messengers/selo/${id}.webp`); console.log(id, b.size); }

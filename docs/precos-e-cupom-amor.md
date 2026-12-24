@@ -10,6 +10,8 @@ e não mudam (a migração 0014 só troca o tipo para `numeric(10,2)`: 14 vira 1
 | Tartaruga | R$ 4,90 |
 | Jegue | R$ 5,90 |
 | Pombo-correio | R$ 6,90 |
+| Gato frajola | R$ 7,90 |
+| Spitz Alemão | R$ 8,90 |
 | Cavalo | R$ 9,90 |
 | Cegonha | R$ 12,90 |
 | Cisne | R$ 14,90 |

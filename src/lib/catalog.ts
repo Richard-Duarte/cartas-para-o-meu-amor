@@ -1,6 +1,6 @@
 import { replaceDesigns, type Design } from "./designs";
 import { setAnonymousFee, setScheduleFee } from "./delivery";
-import { FLIES, replaceMessengers, type Messenger } from "./messengers";
+import { FLIES, MESSENGERS, replaceMessengers, type Messenger } from "./messengers";
 import { listCatalog } from "./server/shop";
 
 export async function bootCatalog() {
@@ -17,6 +17,7 @@ export async function bootCatalog() {
       ink: t.ink === "light" ? "light" : "dark",
       fontFamily: t.font_family,
     }));
+    const seed = new Map(MESSENGERS.map((m) => [m.id, m]));
     const messengers: Messenger[] = data.messengers.map((m) => ({
       id: m.id,
       name: m.name,
@@ -25,9 +26,9 @@ export async function bootCatalog() {
       speedKmh: Number(m.speed_kmh),
       basePriceBrl: Number(m.price_brl) || 0,
       token: m.token,
-      arrival: "land-flap",
-      arrivalCopy: "",
-      etaHint: "",
+      arrival: seed.get(m.id)?.arrival ?? "land-flap",
+      arrivalCopy: seed.get(m.id)?.arrivalCopy ?? "",
+      etaHint: seed.get(m.id)?.etaHint ?? "",
       photoSrc: m.photo_src || undefined,
       previewSrc: m.preview_src || undefined,
       mapSrc: m.map_src || undefined,

@@ -1,0 +1,7 @@
+import { createRequire } from 'node:module'; const r = createRequire(import.meta.url);
+const { NodeIO } = r('@gltf-transform/core'); const { ALL_EXTENSIONS } = r('@gltf-transform/extensions'); const { MeshoptDecoder } = r('meshoptimizer'); const draco = r('draco3dgltf'); await MeshoptDecoder.ready;
+const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'draco3d.decoder': await draco.createDecoderModule() }); const d = await io.read(process.argv[2]);
+const C = Object.fromEntries(d.getRoot().listAnimations().map((a) => [a.getName(), a])), rot = (c, n) => { const ch = C[c].listChannels().find((x) => x.getTargetNode().getName() === n && x.getTargetPath() === 'rotation'); return ch && [ch.getSampler().getInput().getArray(), ch.getSampler().getOutput()]; };
+const q = (s, i) => s[1].getElement(i, []), ang = (a, b) => (2 * Math.acos(Math.min(1, Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]))) * 180) / Math.PI;
+const L = ['bone_12','tripo::0_Right_Limb_0','tripo::0_Right_Limb_1','tripo::0_Right_Limb_2','bone_16','bone_22','tripo::0_Left_Limb_0','tripo::0_Left_Limb_1','bone_25'];
+for (const c in C) console.log(c.padEnd(10), L.map((n) => { const s = rot(c, n), id = q(rot('Idle_Wait', n), 0), T = s[0].length; return n.replace('tripo::0_','') + '(' + T + ')' + [...new Set([0, 0.2, 0.4, 0.6, 0.8, 1].map((k) => Math.round(ang(q(s, Math.round(k * (T - 1))), id))))].join('/'); }).join('  '));

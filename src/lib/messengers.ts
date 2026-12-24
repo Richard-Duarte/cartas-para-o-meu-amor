@@ -7,7 +7,9 @@ export type ArrivalFx =
   | "nest-drop"
   | "glide-fold"
   | "stretch-yawn"
-  | "touchdown";
+  | "touchdown"
+  | "cat-pounce"
+  | "dog-zoomies";
 
 export type Messenger = {
   id: MessengerId;
@@ -37,7 +39,7 @@ export const MESSENGERS: Messenger[] = [
     name: "Avião",
     tagline: "Cruzeiro direto.",
     flavor: "A carta atravessa o céu em linha quase reta.",
-    speedKmh: 750,
+    speedKmh: 850,
     basePriceBrl: 19.9,
     token: "plane",
     arrival: "touchdown",
@@ -50,7 +52,7 @@ export const MESSENGERS: Messenger[] = [
     name: "Pombo-correio",
     tagline: "O clássico alado.",
     flavor: "Rápido, fiel, um pouco dramático no pouso.",
-    speedKmh: 70,
+    speedKmh: 80,
     basePriceBrl: 6.9,
     token: "pigeon",
     arrival: "land-flap",
@@ -76,12 +78,12 @@ export const MESSENGERS: Messenger[] = [
     name: "Cisne",
     tagline: "Elegante demais.",
     flavor: "Desliza como se o mapa fosse um lago.",
-    speedKmh: 32,
+    speedKmh: 63,
     basePriceBrl: 14.9,
     token: "swan",
     arrival: "glide-fold",
     arrivalCopy: "O cisne recolhe as asas e a carta flutua até você.",
-    etaHint: "1–2 dias",
+    etaHint: "horas",
   },
   {
     id: "horse",
@@ -89,7 +91,7 @@ export const MESSENGERS: Messenger[] = [
     name: "Cavalo",
     tagline: "Galope constante.",
     flavor: "Estrada, poeira dourada, chegada altiva.",
-    speedKmh: 28,
+    speedKmh: 20,
     basePriceBrl: 9.9,
     token: "horse",
     arrival: "rear-up",
@@ -97,12 +99,38 @@ export const MESSENGERS: Messenger[] = [
     etaHint: "1–3 dias",
   },
   {
+    id: "dog",
+    mode: "terra",
+    name: "Spitz Alemão",
+    tagline: "Pequeno, peludo, apressado.",
+    flavor: "Leva a carta na boca e o rabo não para um segundo.",
+    speedKmh: 5,
+    basePriceBrl: 8.9,
+    token: "dog",
+    arrival: "dog-zoomies",
+    arrivalCopy: "O Spitz passa do ponto, derrapa, gira atrás do rabo e só então entrega.",
+    etaHint: "alguns dias",
+  },
+  {
+    id: "cat",
+    mode: "terra",
+    name: "Gato frajola",
+    tagline: "Vem quando quer. E veio.",
+    flavor: "Pisa macio, com a carta nas costas e o sino no pescoço.",
+    speedKmh: 4,
+    basePriceBrl: 7.9,
+    token: "cat",
+    arrival: "cat-pounce",
+    arrivalCopy: "O gato se abaixa, rebola e salta até você.",
+    etaHint: "alguns dias",
+  },
+  {
     id: "donkey",
     mode: "terra",
     name: "Jegue",
     tagline: "Devagar e teimoso.",
     flavor: "Não tem pressa. A espera faz parte da carta.",
-    speedKmh: 8,
+    speedKmh: 6,
     basePriceBrl: 5.9,
     token: "donkey",
     arrival: "bow",
@@ -115,19 +143,19 @@ export const MESSENGERS: Messenger[] = [
     name: "Tartaruga",
     tagline: "A mais lenta. A mais lembrada.",
     flavor: "Quem escolhe a tartaruga quer que a saudade dure.",
-    speedKmh: 1.2,
+    speedKmh: 0.3,
     basePriceBrl: 4.9,
     token: "turtle",
     arrival: "stretch-yawn",
     arrivalCopy: "A tartaruga chega, estica o pescoço, entrega sem pressa.",
-    etaHint: "semanas",
+    etaHint: "semanas ou meses",
   },
 ];
 
 /**
- * Velocidade MÁXIMA real de cada animal, só para exibir ("até 95 km/h"). Não entra na conta da
- * viagem: a previsão continua usando `speedKmh` (ritmo de cruzeiro), e a anônima segue em 2h.
- * Fontes em /workspace/marca/velocidades.md (Guinness, Nature, etc.).
+ * Velocidade MÁXIMA de cada animal, só para exibir ("até 95 km/h"). A viagem usa `speedKmh`,
+ * o ritmo de locomoção que o animal sustenta; carta sem endereço segue em 2h.
+ * Números e fontes: docs/velocidades.md.
  */
 export const MAX_SPEED_KMH: Record<string, number> = {
   plane: 900,
@@ -136,6 +164,8 @@ export const MAX_SPEED_KMH: Record<string, number> = {
   swan: 88,
   horse: 70,
   donkey: 40,
+  dog: 32,
+  cat: 48,
   turtle: 1,
 };
 
@@ -207,8 +237,8 @@ export function estimateDelivery(opts: {
 
 /** Preview-only compressed duration so journeys are watchable. */
 export function demoDurationMs(speedKmh: number) {
-  const fastest = 750;
-  const slowest = 1.2;
+  const fastest = 850;
+  const slowest = 0.3;
   const t = Math.log(fastest / speedKmh) / Math.log(fastest / slowest);
   return Math.round((12 + t * 68) * 1000);
 }
@@ -261,6 +291,8 @@ export const FLIES: Record<string, boolean> = {
   plane: true,
   horse: false,
   donkey: false,
+  dog: false,
+  cat: false,
   turtle: false,
 };
 

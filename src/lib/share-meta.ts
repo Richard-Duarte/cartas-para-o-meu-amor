@@ -38,7 +38,7 @@ export function shareMeta({
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: `${SITE_NAME}: envelope com coração e os mensageiros (pombo, cavalo, tartaruga, cegonha, cisne e burrinho). ${SITE_TAGLINE}`,
+      content: `${SITE_NAME}: envelope com coração e os mensageiros (pombo, cavalo, tartaruga, cegonha, cisne, burrinho, gato e cachorro). ${SITE_TAGLINE}`,
     },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },

@@ -27,6 +27,18 @@ if (!databaseUrl) {
   process.exit(0);
 }
 
+// Prévia não migra: na Vercel e na Netlify ela pode herdar o DATABASE_URL de produção, e uma branch ainda
+// não publicada mudaria o banco do site no ar. Prévia com banco próprio: MIGRATE_PREVIEW=1.
+const { VERCEL_ENV, NETLIFY, CONTEXT, MIGRATE_PREVIEW } = process.env;
+const isPreview =
+  (VERCEL_ENV && VERCEL_ENV !== "production") || (NETLIFY && CONTEXT && CONTEXT !== "production");
+if (isPreview && MIGRATE_PREVIEW !== "1") {
+  console.log(
+    "[migrate] prévia: o banco não foi alterado (use MIGRATE_PREVIEW=1 se ela tiver banco próprio).",
+  );
+  process.exit(0);
+}
+
 const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
 
 async function main() {

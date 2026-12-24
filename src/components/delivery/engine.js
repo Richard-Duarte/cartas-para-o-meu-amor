@@ -1,7 +1,8 @@
 /* eslint-disable */
 // @ts-nocheck
 // Prévia 3D da entrega. Os GLB ficam em public/models e podem ser trocados arquivo por arquivo
-// (pigeon, plane, stork, swan, horse, donkey, turtle + *_eyes.json e *_gait.json).
+// (pigeon, plane, stork, swan, horse, donkey, dog, cat, turtle + *_eyes.json e *_gait.json).
+// O acabamento (pelo, pena, olhos, contraluz) vem de animals3d/acabamento.js.
 // Só o animal desta carta é baixado.
 import 'leaflet/dist/leaflet.css';
 import { mountJourneyScene } from './journeyScene.js';
@@ -12,6 +13,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { buildScene, softTex } from './scenes.js';
 import { TIER } from './tier.js';
+import { criarPalpebras, dadosDosOlhos } from '../animals3d/palpebras.js';
+import { acabar } from '../animals3d/acabamento.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
@@ -28,7 +31,7 @@ const SHELL = `
 
 export async function mountDeliveryPreview(root, options) {
 /** Versão dos .glb (troque quando um modelo mudar) para não usar a cópia antiga do cache. */
-const MODEL_VERSION = 2;
+const MODEL_VERSION = 3;
 /** Reduz texturas acima de `max` px (mantém proporção) antes de subir para a GPU. */
 function capTextures(obj, max) {
   const seen = new Set();
@@ -128,6 +131,8 @@ const ANIMALS = {
   swan: { n: 'O cisne', v: 'voa', land: 'O cisne pousou', fly: true, sp: 0.95 },
   horse: { n: 'O cavalo', v: 'trota', land: 'O cavalo chegou', fly: false, sp: 0.85 },
   donkey: { n: 'O burrinho', v: 'caminha', land: 'O burrinho chegou', fly: false, sp: 0.75 },
+  dog: { n: 'O Spitz', v: 'corre', land: 'O Spitz chegou', fly: false, sp: 1 },
+  cat: { n: 'O gato', v: 'caminha', land: 'O gato chegou', fly: false, sp: 0.9 },
   turtle: { n: 'A tartaruga', v: 'caminha devagar', land: 'A tartaruga chegou', fly: false, sp: 0.5 },
 };
 const rawId = String(options.animalId || '').toLowerCase().trim();
@@ -152,8 +157,11 @@ for (const cl of gltf.animations) for (const tr of cl.tracks) { const v = tr.val
   for (let k = 0; k < c; k++) v[k] = 2 * v[c + k] - v[2 * c + k];
   if (c === 4 && /quaternion/.test(tr.name)) { const l = Math.hypot(v[0], v[1], v[2], v[3]) || 1; for (let k = 0; k < 4; k++) v[k] /= l; } }
 const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
-function instance() {
+function instance(renderer) {
   const root = skClone(gltf.scene); root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
+  // pelo/pena em camadas pedem MSAA; sem ele (GPU fraca) o corte dos fios é seco
+  let msaa = true; try { msaa = renderer.getContext().getContextAttributes().antialias !== false; } catch (e) {}
+  const ac = acabar(root, AID, { baixo: TIER.name === 'low', msaa, anisotropia: 8 });
   const mixer = new THREE.AnimationMixer(root);
   const noopAct = () => ({
     play() { return this; },
@@ -177,7 +185,7 @@ function instance() {
     if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     return a;
   };
-  return { root, mixer, act, branch: root.getObjectByName('Branch'), envelope: root.getObjectByName('Envelope'), bundleMesh: root.getObjectByName('Bundle') };
+  return { root, mixer, act, ac, branch: root.getObjectByName('Branch'), envelope: root.getObjectByName('Envelope'), bundleMesh: root.getObjectByName('Bundle') };
 }
 
 // ---------- sound ----------
@@ -298,7 +306,7 @@ try {
   mc = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 5000);
   const tilt = THREE.MathUtils.degToRad(40); mc.position.set(0, 1500 * Math.cos(tilt), 1500 * Math.sin(tilt)); mc.lookAt(0, 0, 0);
   fit(mr, mc, mapEl);
-  flyer = instance(); if (flyer.branch) flyer.branch.visible = false;
+  flyer = instance(mr); if (flyer.branch) flyer.branch.visible = false;
   yawG = new THREE.Group(); bankG = new THREE.Group(); yawG.add(bankG); bankG.add(flyer.root); ms.add(yawG);
   flyer.root.scale.setScalar(window.innerWidth < 700 ? 95 : 130); /* see FLY_SCALE */ flyer.root.position.y = -20;
   aTravel = flyer.act('Travel') || flyer.act('Idle');
@@ -311,7 +319,7 @@ try {
   loseAllRenderers();
   mr = { render() {}, setSize() {}, dispose() {}, forceContextLoss() {}, info: { render: { calls: 0 } } };
   ms = null; mc = null;
-  flyer = { mixer: { update() {} }, root: { scale: { setScalar() {} } }, act: () => null, branch: null, envelope: null, bundleMesh: null };
+  flyer = { mixer: { update() {} }, ac: { tick() {}, detalhe() {}, contorno() {} }, root: { scale: { setScalar() {} } }, act: () => null, branch: null, envelope: null, bundleMesh: null };
   yawG = { visible: true, position: { copy() {}, x: 0, y: 0, z: 0 }, rotation: { y: 0 }, updateMatrixWorld() {}, add() {} };
   bankG = { rotation: { z: 0 }, position: { y: 0 }, add() {} };
   aTravel = null; aGlide = null;
@@ -377,9 +385,9 @@ try {
 }
 const ss = new THREE.Scene();
 if (stageReady) {
-  sr.shadowMap.enabled = true; sr.shadowMap.type = TIER.softShadow ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; sr.toneMapping = THREE.ACESFilmicToneMapping; sr.toneMappingExposure = 0.95;
+  sr.shadowMap.enabled = true; sr.shadowMap.type = THREE.PCFShadowMap; sr.toneMapping = THREE.ACESFilmicToneMapping; sr.toneMappingExposure = 0.95;
 }
-const HGT = { plane: 0.5, pigeon: 0.62, stork: 0.8, swan: 0.62, horse: 0.62, donkey: 0.62, turtle: 0.4 }[AID];
+const HGT = { plane: 0.5, pigeon: 0.62, stork: 0.8, swan: 0.62, horse: 0.62, donkey: 0.62, dog: 0.62, cat: 0.62, turtle: 0.4 }[AID];
 const kit = null;
 const SET = buildScene(AID, kit, HGT); ss.add(SET.root);
 if (SET.fog) ss.fog = new THREE.Fog(...SET.fog);
@@ -394,7 +402,7 @@ if (stageReady) {
 ss.add(new THREE.HemisphereLight(0xfff1dc, 0xb3a487, 0.85));
 const sun = new THREE.DirectionalLight(0xffdfb8, 2.0); sun.position.set(2.5, 4.5, 2.2); sun.castShadow = stageReady; if (stageReady) sun.shadow.mapSize.set(TIER.shadow, TIER.shadow);
 if (stageReady) Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.5, far: 16 }); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3; ss.add(sun); ss.add(sun.target);
-const perch = instance(); ss.add(perch.root);
+const perch = instance(sr); ss.add(perch.root);
 if (perch.branch) perch.branch.visible = false;
 perch.root.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; } });
 if (SET.sink) perch.root.position.y = SET.sink;
@@ -408,200 +416,12 @@ const rootBone = boneBy(/^(tripo)?:*Root$|Root/), headBone = boneBy(/Head_1$/) |
 const cblob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex('soft'), color: 0x2a2010, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 cblob.material.map.colorSpace = THREE.NoColorSpace; cblob.rotation.x = -Math.PI / 2; cblob.renderOrder = 2;
 if (SET.groundY !== null && AID !== 'pigeon' && AID !== 'stork') ss.add(cblob);
-// ----- eyelids: clay lids that follow the head curvature, built from eye data found on the texture -----
-const EYES = await fetch(`/models/${AID}_eyes.json`).then((r) => r.ok ? r.json() : null).catch(() => null);
-const lids = [];
-/* R7n turtle: modelled eyelids (Lid_0/Lid_1, skinned to the head, morphs Blink25..Blink100) replace the runtime lids */
-const TLIDS = []; if (AID === 'turtle') perch.root.traverse((o) => { if (o.isMesh && /^Lid_/.test(o.name) && o.morphTargetInfluences) { o.frustumCulled = false; o.visible = false; o.userData.mlid = true; TLIDS.push(o); } });
-if (EYES && !TLIDS.length) {
-  perch.root.updateMatrixWorld(true);
-  const bn = EYES.bone.replace(/[\[\]\.:\/]/g, '').replace(/\s/g, '_'); let hb = null; perch.root.traverse((o) => { if (!hb && o.isBone && o.name === bn) hb = o; });
-  if (!hb) hb = perch.root.getObjectByName(bn) || headBone;
-  // rigid (bone-parented) model (the plane): read the eye domes straight from the loaded 'Eye' material meshes
-  { let sk = false; perch.root.traverse((o) => { if (o.isSkinnedMesh) sk = true; });
-    if (!sk) { const pts = []; const v = new THREE.Vector3(); perch.root.traverse((o) => { if (o.isMesh && /^Eye/.test(o.material.name)) { const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i++) pts.push(v.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld).clone()); } });
-      if (pts.length) { const cx = pts.reduce((a, p) => a + p.x, 0) / pts.length; EYES.eyes = [1, -1].map((sg) => { const q = pts.filter((p) => (p.x - cx) * sg > 0); const bb = new THREE.Box3().setFromPoints(q); const c = bb.getCenter(new THREE.Vector3()); const sz = bb.getSize(new THREE.Vector3()); const r = Math.max(sz.x, sz.y) / 2; const n = new THREE.Vector3(0, 0, 1); const base = c.clone(); base.z = bb.min.z + 0.002; const apex = base.clone().addScaledVector(n, Math.max(sz.z, r * 0.5));
-        const k = 1.25 * r; const P = { xp: base.clone().add(new THREE.Vector3(k, 0, 0)), xm: base.clone().add(new THREE.Vector3(-k, 0, 0)), yp: base.clone().add(new THREE.Vector3(0, k, 0)), ym: base.clone().add(new THREE.Vector3(0, -k, 0)) };
-        return { c: apex.toArray(), n: [0, 0, 1], rw: r, rh: r, skin: [0.11, 0.13, 0.27], P: Object.fromEntries(Object.entries(P).map(([kk, vv]) => [kk, vv.toArray()])) }; }); } } }
-  // R6: refine every eye against the real texture: centre on the dark painted eye, size from its spread,
-  // and lid colour = median skin colour in a ring just around the eye
-  let LB = null; perch.root.traverse((o) => { if (o.isSkinnedMesh && !/Envelope|Satchel/.test(o.name) && (!LB || o.geometry.attributes.position.count > LB.geometry.attributes.position.count)) LB = o; });
-  const TS = (() => { const img = LB && LB.material && LB.material.map && LB.material.map.image; if (!img || !img.width) return null; const w = Math.min(512, img.width), h = Math.min(512, img.height); const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0, w, h); const d = cx.getImageData(0, 0, w, h).data; return (u, v) => { const x = Math.min(w - 1, Math.max(0, Math.floor((u - Math.floor(u)) * w))), y = Math.min(h - 1, Math.max(0, Math.floor((v - Math.floor(v)) * h))); const i = (y * w + x) * 4; return [d[i] / 255, d[i + 1] / 255, d[i + 2] / 255]; }; })();
-  // R7j+: refine against geometry-space positions when meshopt remapped the body (Q folded into boneInverses)
-  let geoInv = null;
-  if (LB && LB.isSkinnedMesh && LB.skeleton) {
-    perch.root.updateMatrixWorld(true); LB.updateMatrixWorld(true);
-    const hi0 = Math.max(0, LB.skeleton.bones.findIndex((b) => b.name === bn || b.name.endsWith(bn)));
-    geoInv = new THREE.Matrix4().multiplyMatrices(new THREE.Matrix4().multiplyMatrices(LB.skeleton.bones[hi0].matrixWorld, LB.skeleton.boneInverses[hi0]), LB.bindMatrix).premultiply(LB.bindMatrixInverse).premultiply(LB.matrixWorld).invert().multiply(perch.root.matrixWorld);
-  }
-  if (TS && LB.geometry.attributes.uv) for (const e of EYES.eyes) {
-    const P = LB.geometry.attributes.position, UV = LB.geometry.attributes.uv, NN = LB.geometry.attributes.normal; const c0 = new THREE.Vector3(...e.c); if (geoInv) c0.applyMatrix4(geoInv); let n0 = new THREE.Vector3(...e.n).normalize(); const R0 = Math.max(e.rw, e.rh) * 2.2; const v = new THREE.Vector3(), nv = new THREE.Vector3();
-    const dark = [], ring = [], darkN = [];
-    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i); const d = v.distanceTo(c0); if (d > R0 * 1.25) continue; if (NN) { nv.fromBufferAttribute(NN, i); if (nv.dot(n0) < 0.2) continue; } const col = TS(UV.getX(i), UV.getY(i)); const lum = 0.3 * col[0] + 0.59 * col[1] + 0.11 * col[2]; if (lum < 0.2 && d < R0) { dark.push(v.clone()); if (NN) darkN.push(nv.clone()); } else if (d > R0 * 0.75) ring.push(col); }
-    if (AID !== 'turtle' && dark.length >= 4) { const cd = dark.reduce((a, b) => a.add(b), new THREE.Vector3()).multiplyScalar(1 / dark.length); const sh = cd.clone().sub(c0); sh.addScaledVector(n0, -sh.dot(n0)); if (sh.length() < Math.max(e.rw, e.rh) * 1.2) { let shM = sh.clone(); if (geoInv) { const invG = geoInv.clone().invert(); const a = c0.clone().applyMatrix4(invG), b = c0.clone().add(sh).applyMatrix4(invG); shM = b.sub(a); } for (const k of Object.keys(e.P)) e.P[k] = new THREE.Vector3(...e.P[k]).add(shM).toArray(); e.c = new THREE.Vector3(...e.c).add(shM).toArray(); } e.refined = dark.length; }
-    if (ring.length >= 6) { const bright = ring.filter((c) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2] > 0.28); const src = bright.length >= 4 ? bright : ring; const med = [0, 1, 2].map((k) => { const a = src.map((c) => c[k]).sort((x, y) => x - y); return a[a.length >> 1]; }); e.skin = med; }
-  }
-  if (AID === 'turtle') for (const e of EYES.eyes) {
-    // eyes.json centers from eyes2; chibi eyes face +Z — build shutter axes in model space (not lateral hit normals)
-    e.rw = Math.max(e.rw * 1.9, 0.03); e.rh = Math.max(e.rh * 2.5, 0.028);
-    const c = new THREE.Vector3(...e.c);
-    const n = new THREE.Vector3(Math.sign(c.x || 1) * 0.15, 0.05, 1).normalize(); // slight outward
-    e.n = n.toArray();
-    const up = new THREE.Vector3(0, 1, 0), rt = new THREE.Vector3().crossVectors(up, n).normalize();
-    up.copy(new THREE.Vector3().crossVectors(n, rt).normalize()); // re-orthonormalize
-    const k = 1.45;
-    e.P = { xp: c.clone().addScaledVector(rt, e.rw * k).toArray(), xm: c.clone().addScaledVector(rt, -e.rw * k).toArray(),
-            yp: c.clone().addScaledVector(up, e.rh * k).toArray(), ym: c.clone().addScaledVector(up, -e.rh * k).toArray() };
-    e.refined = e.refined || 1;
-  }
-  if (AID === 'donkey') for (const e of EYES.eyes) {
-    // R7o3: face-matched tan-grey (blend ring sample toward clean muzzle grey); forward normal
-    e.rw = Math.max(e.rw, 0.026); e.rh = Math.max(e.rh, 0.026);
-    const n = new THREE.Vector3(...e.n).normalize();
-    n.z = Math.max(n.z, 0.82); n.normalize(); e.n = n.toArray();
-    const face = [0.78, 0.72, 0.64];
-    if (e.skin) { const lum = 0.3 * e.skin[0] + 0.59 * e.skin[1] + 0.11 * e.skin[2];
-      e.skin = e.skin.map((x, i) => Math.min(0.9, (lum > 0.4 ? x * 0.55 + face[i] * 0.45 : face[i]))); }
-    else e.skin = face;
-  }
-  for (const e of EYES.eyes) {
-    if (AID === 'plane') continue; // r7p: no lids
-    const c = new THREE.Vector3(...e.c); let n = new THREE.Vector3(...e.n).normalize(); if (n.z < 0.2) n.z = 0.2; n.normalize();
-    const up0 = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), rt0 = new THREE.Vector3().crossVectors(up0, n).normalize();
-    if (AID === 'donkey') {
-      /* R7o4/r7p: shader spherical-cap lid — donkey only (plane: no blink). */
-      const re = Math.max(e.rw, e.rh);
-      const R = re * 1.22;
-      const skCol = e.skin || [0.78, 0.72, 0.64];
-      const skC = new THREE.Color().setRGB(...skCol, THREE.SRGBColorSpace);
-      const geo = new THREE.SphereGeometry(R, 64, 48);
-      const mat = new THREE.MeshStandardMaterial({
-        color: skC, roughness: 0.58, metalness: 0.03,
-        side: THREE.FrontSide, transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      });
-      const uClose = { value: 0 }, uArch = { value: 0.16 }, uCrease = { value: 0.82 };
-      mat.userData.uClose = uClose; // shared object — setLids mutates .value
-      mat.onBeforeCompile = (shader) => {
-        shader.uniforms.uClose = uClose;
-        shader.uniforms.uArch = uArch;
-        shader.uniforms.uCrease = uCrease;
-        // derivatives for smooth rim AA
-        mat.userData.shader = shader;
-        shader.vertexShader = 'varying vec3 vLidDir;\n' + shader.vertexShader;
-        shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidDir = normalize(transformed);\n');
-        shader.fragmentShader = 'varying vec3 vLidDir;\nuniform float uClose;\nuniform float uArch;\nuniform float uCrease;\n' + shader.fragmentShader;
-        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', [
-          '#include <map_fragment>',
-          '  if (vLidDir.z < -0.05) discard;',
-          '  float elev = asin(clamp(vLidDir.y, -1.0, 1.0));',
-          '  float azim = atan(vLidDir.x, max(0.05, vLidDir.z));',
-          '  float arch = uArch * (azim * azim) * (1.0 + 0.5 * uClose);',
-          '  float edge = 1.57079632679 - uClose * 3.14159265 - arch;',
-          '  float aa = max(0.06, fwidth(elev) * 3.0);',
-          '  float keep = smoothstep(edge - aa, edge + aa * 0.5, elev);',
-          '  if (keep < 0.01) discard;',
-          '  diffuseColor.rgb *= mix(uCrease, 1.0, keep);',
-          '  float crown = pow(max(0.0, vLidDir.z), 1.2) * max(0.0, 0.2 + vLidDir.y);',
-          '  diffuseColor.rgb += crown * 0.14;',
-          '  diffuseColor.a *= keep;',
-        ].join('\n'));
-      };
-      mat.customProgramCacheKey = () => 'shaderLid_' + AID;
-      const m = new THREE.Mesh(geo, mat);
-      m.visible = false; m.frustumCulled = false; m.userData.shaderLid = true; m.userData.steps = null;
-      // Orient: local +Y=up0, +Z=n, +X=rt0; place at eye centre (slightly along n so shell clears cornea)
-      const basis = new THREE.Matrix4().makeBasis(rt0, up0, n);
-      const q = new THREE.Quaternion().setFromRotationMatrix(basis);
-      const pos = c.clone().addScaledVector(n, re * 0.04);
-      lids.push(m);
-      perch.root.updateMatrixWorld(true);
-      if (hb) {
-        hb.updateWorldMatrix(true, false);
-        const posW = pos.clone(); perch.root.localToWorld(posW);
-        const qWorld = q.clone();
-        const qParent = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(hb.matrixWorld));
-        const scl = new THREE.Vector3(); hb.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), scl);
-        const sAvg = Math.max(1e-6, (Math.abs(scl.x) + Math.abs(scl.y) + Math.abs(scl.z)) / 3);
-        hb.add(m);
-        hb.worldToLocal(posW); m.position.copy(posW);
-        m.quaternion.copy(qParent.clone().invert().multiply(qWorld));
-        m.scale.setScalar(1 / sAvg); // Body/bone scale must not shrink the spherical shell
-      } else {
-        m.position.copy(pos); m.quaternion.copy(q); perch.root.add(m);
-      }
-      continue;
-    }
-    const steps = [];
-    let Rh;
-    const up = up0, rt = rt0;
-    const rw = e.rw * (AID === 'turtle' ? 2.1 : 1.6), rh = e.rh * (AID === 'turtle' ? 2.3 : 1.55); Rh = Math.max(rw, rh) * 2.4; const eps = Math.max(rw, rh) * (AID === 'turtle' ? 0.32 : 0.12);
-    const PV = (k) => new THREE.Vector3(...e.P[k]); const sc_ = AID === 'turtle' ? 1.2 : 0.9;
-    const QX = PV('xp').sub(PV('xm')).multiplyScalar(0.5 * sc_), QY = PV('yp').sub(PV('ym')).multiplyScalar(0.5 * sc_);
-    const QXX = PV('xp').add(PV('xm')).multiplyScalar(0.5).sub(c).multiplyScalar(sc_ * sc_), QYY = PV('yp').add(PV('ym')).multiplyScalar(0.5).sub(c).multiplyScalar(sc_ * sc_);
-    n.crossVectors(QX, QY).normalize(); if (n.z < 0) n.negate();
-    for (let s = 1; s <= 8; s++) {
-      const k = s / 8, pos = [], idx = [], NA = 14, NB = 8;
-      for (let j = 0; j <= NB; j++) for (let i = 0; i <= NA; i++) {
-        const u = i / NA * 2 - 1; const top = 1.0; const closeK = AID === 'horse' ? 2.25 : 2.12; const low = 1 - closeK * k + 0.2 * k * u * u; const v = j / NB; const vv = top + (low - top) * v;
-        const span = Math.pow(Math.max(0.0005, 1 - Math.pow(Math.abs(vv) / 1.02, 2.3)), 1 / 2.3); const uu = u * span;
-        const p = c.clone().addScaledVector(QX, uu).addScaledVector(QY, vv).addScaledVector(QXX, uu * uu).addScaledVector(QYY, vv * vv).addScaledVector(n, eps * (1 - 0.35 * Math.abs(uu)) * (1 - 0.2 * vv * vv)); pos.push(p.x, p.y, p.z);
-        if (i < NA && j < NB) { const q = j * (NA + 1) + i; idx.push(q, q + NA + 1, q + 1, q + 1, q + NA + 1, q + NA + 2); }
-      }
-      const cols = []; const sk = new THREE.Color().setRGB(...e.skin, THREE.SRGBColorSpace);
-      { const lum = 0.3 * sk.r + 0.59 * sk.g + 0.11 * sk.b; if (lum < 0.38) { const lift = (0.42 - lum) / Math.max(lum, 1e-3); sk.r = Math.min(1, sk.r * (1 + lift * 0.55)); sk.g = Math.min(1, sk.g * (1 + lift * 0.55)); sk.b = Math.min(1, sk.b * (1 + lift * 0.55)); } }
-      const lash = sk.clone().multiplyScalar(AID === 'horse' ? 0.62 : 0.38);
-      for (let j = 0; j <= NB; j++) for (let i = 0; i <= NA; i++) { const cc = j >= NB - 1 && k > 0.6 ? lash : j === NB - 2 && k > 0.6 ? sk.clone().lerp(lash, 0.45) : sk; cols.push(cc.r, cc.g, cc.b); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx); g.computeVertexNormals(); steps.push(g);
-    }
-    const sk0 = e.skin || [0.7, 0.67, 0.64];
-    const m = new THREE.Mesh(steps[0], new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-    m.visible = false; m.userData.steps = steps; lids.push(m);
-    let body = null; perch.root.traverse((o) => { if (o.isSkinnedMesh && !/Envelope/.test(o.name) && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
-    if (body) {
-      /* Meshopt (pigeon/swan/horse/turtle/stork) folds dequant Q into boneInverses -> geometry != model space.
-         Q = boneWorld(rest)*boneInverse ≈ I when uncompressed, so this inv is safe for every skinned animal. */
-      const inv = new THREE.Matrix4();
-      const bp = body.geometry.attributes.position, si = body.geometry.attributes.skinIndex, sw = body.geometry.attributes.skinWeight;
-      perch.root.updateMatrixWorld(true); body.updateMatrixWorld(true);
-      const hi = Math.max(0, body.skeleton.bones.findIndex((b) => b.name === bn || b.name.endsWith(bn)));
-      inv.multiplyMatrices(new THREE.Matrix4().multiplyMatrices(body.skeleton.bones[hi].matrixWorld, body.skeleton.boneInverses[hi]), body.bindMatrix).premultiply(body.bindMatrixInverse).premultiply(body.matrixWorld).invert().multiply(perch.root.matrixWorld);
-      const cl = c.clone().applyMatrix4(inv), near = []; const tv = new THREE.Vector3(); const lim = (Rh * (AID === 'turtle' ? 1.35 : 0.9)) ** 2;
-      const headIdx = hi;
-      for (let i = 0; i < bp.count; i++) {
-        tv.fromBufferAttribute(bp, i); if (tv.distanceToSquared(cl) > lim) continue;
-        let hw = 0; for (let k = 0; k < 4; k++) if (si.getComponent(i, k) === headIdx) hw += sw.getComponent(i, k);
-        if (AID === 'turtle' && hw < 0.35) continue;
-        near.push(i);
-      }
-      if (near.length < 8) { for (let i = 0; i < bp.count; i++) { tv.fromBufferAttribute(bp, i); if (tv.distanceToSquared(cl) < lim) near.push(i); } }
-      for (const g of steps) {
-        const gp = g.attributes.position, SI = new Uint16Array(gp.count * 4), SW = new Float32Array(gp.count * 4);
-        for (let v = 0; v < gp.count; v++) { tv.fromBufferAttribute(gp, v).applyMatrix4(inv); gp.setXYZ(v, tv.x, tv.y, tv.z); let best = near[0] ?? 0, bd = 1e9; for (const i of near) { const d = (bp.getX(i) - tv.x) ** 2 + (bp.getY(i) - tv.y) ** 2 + (bp.getZ(i) - tv.z) ** 2; if (d < bd) { bd = d; best = i; } } for (let k = 0; k < 4; k++) { SI[v * 4 + k] = si.getComponent(best, k); SW[v * 4 + k] = sw.getComponent(best, k); } }
-        g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); g.computeVertexNormals();
-      }
-      const sm = new THREE.SkinnedMesh(steps[0], m.material); sm.visible = false; sm.frustumCulled = false; sm.userData.steps = steps; body.parent.add(sm); sm.position.copy(body.position); sm.quaternion.copy(body.quaternion); sm.scale.copy(body.scale); sm.bind(body.skeleton, body.bindMatrix); lids[lids.length - 1] = sm;
-    } else { perch.root.add(m); hb.attach(m); }
-  }
-}
-
+// ----- pálpebras (animals3d/palpebras.js) -----
+const setLids = criarPalpebras(perch.root, AID, await dadosDosOlhos(AID), headBone);
+const lids = setLids.lista, TLIDS = setLids.doModelo;
 
 var PET_SMILE = false;
 let blinkK = 0, blinkT = 2 + Math.random() * 3, blinkPh = -1, blinkDouble = false, forceLid = null;
-function setLids(k) {
-  for (const l of TLIDS) { if (k <= 0.02) { l.visible = false; continue; } l.visible = true; const x = Math.min(4, k * 4), i = Math.min(3, Math.floor(x)), fr = x - i, mi = l.morphTargetInfluences; mi.fill(0); if (x >= 4) mi[3] = 1; else { if (i > 0) mi[i - 1] = 1 - fr; mi[i] = fr; } }
-  for (const l of lids) {
-    if (l.userData.shaderLid) {
-      const u = l.material && l.material.userData && l.material.userData.uClose;
-      if (u) u.value = k;
-      if (k <= 0.02) { l.visible = false; continue; }
-      l.visible = true;
-      continue;
-    }
-    if (k <= 0.02) { l.visible = false; continue; }
-    l.visible = true;
-    l.geometry = l.userData.steps[Math.min(7, Math.max(0, Math.round(k * 8) - 1))];
-  }
-}
 function updBlink(dt) {
   if (AID === 'plane') { setLids(0); return; } // r7p: plane never blinks — keep original eyes
   const petting = petA && petA.isRunning() && petA.getEffectiveWeight() > 0.3;
@@ -726,7 +546,7 @@ const beakCache = new Map();
 function beakTip(out, inst = perch) {
   let beakInfo = beakCache.get(inst);
   if (!beakInfo) {
-    let body = null; inst.root.traverse((o) => { if (o.isSkinnedMesh && o.name !== 'Envelope' && o.name !== 'Satchel' && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
+    let body = null; inst.root.traverse((o) => { if (o.isSkinnedMesh && o.name !== 'Envelope' && o.name !== 'Satchel' && o.name !== 'Pelagem' && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
     if (!body || !BEAKBONE) { beakInfo = { none: true }; }
     else {
       const bi = body.skeleton.bones.findIndex((b) => BEAKBONE.test(b.name)); const P = body.geometry.attributes.position, sw = body.geometry.attributes.skinWeight, si = body.geometry.attributes.skinIndex;
@@ -795,10 +615,10 @@ const fwd = new THREE.Vector3(0, 0, 1);
 function deliverEnvelope(D) {
   const p = new THREE.Vector3(); const land = new THREE.Vector3();
   const show = () => { if (perch.envelope) perch.envelope.visible = false; carryPos(p); penv.position.copy(p); penv.visible = true; };
-  const rel = { pigeon: 0.34, stork: 0.6, swan: 0.4, plane: 0.4, horse: 0.6, donkey: 0.55, turtle: 0.5 }[AID] * D;
-  const sndAt = { donkey: 0.6 }[AID] ?? (rel / D);
+  const rel = { pigeon: 0.34, stork: 0.6, swan: 0.4, plane: 0.4, horse: 0.6, donkey: 0.55, dog: 0.38, cat: 0.33, turtle: 0.5 }[AID] * D;
+  const sndAt = { donkey: 0.6, dog: 0.62, cat: 0.12 }[AID] ?? (rel / D);
   at(sndAt * D, () => play('deliver'));
-  const sideCam = { horse: [1.9, 0.7, 1.3], donkey: [1.2, 0.6, 2.0], pigeon: [1.0, 0.5, 2.2], stork: [1.0, 0.1, 2.2], swan: [1.3, 0.5, 2.1], plane: [1.6, -0.2, 1.9], turtle: [0.9, 0.45, 1.5] }[AID];
+  const sideCam = { horse: [1.9, 0.7, 1.3], donkey: [1.2, 0.6, 2.0], pigeon: [1.0, 0.5, 2.2], stork: [1.0, 0.1, 2.2], swan: [1.3, 0.5, 2.1], plane: [1.6, -0.2, 1.9], turtle: [0.9, 0.45, 1.5], dog: [1.15, 0.42, 1.75], cat: [0.75, 0.5, 2.0] }[AID];
   if (AID !== 'stork') camMove(new THREE.Vector3(...sideCam), new THREE.Vector3(T0.x, T0.y * (AID === 'plane' ? -1 : 0.8), T0.z + 0.15), 1300);
   const settle = (ms) => at(ms / 1000, () => flyEnvelope());
   if (AID === 'pigeon') {
@@ -829,6 +649,21 @@ function deliverEnvelope(D) {
     const hi = AID === 'donkey' ? 0.55 : 0.32, spins = AID === 'donkey' ? 2 : 1;
     at(rel, () => { show(); const s = p.clone(); land.set(AID === 'horse' ? 0.15 : 0.1, 0.012, 0.5); emit('star', s, 8, { speed: 0.5, life: 0.8, size: 0.05 }); let t = 0; const dur = AID === 'donkey' ? 0.95 : 0.8;
       fol.push((dt) => { t += dt; const u = Math.min(1, t / dur); penv.position.lerpVectors(s, land, u); penv.position.y += Math.sin(u * Math.PI) * hi; penv.rotation.set(-Math.PI / 2 * u, spins * Math.PI * 2 * u, 0); if (u >= 1 && !penv.userData.l) { penv.userData.l = 1; emit('dust', land, 6, { spread: 0.15, speed: 0.3, up: 0.4, life: 0.9, size: 0.06, op: 0.6 }); emit('heart', land, 4, { speed: 0.2, up: 0.9, life: 1.1, size: 0.05 }); } return u < 1; }); settle(1900); });
+  } else if (AID === 'cat') {
+    // a carta escorrega das costas e a patinha empurra até você
+    at(rel, () => { show(); const s = p.clone(), ro = perch.root.rotation.y; const lado = new THREE.Vector3(0.3, 0.012 + (SET.tapete || 0), 0.3); land.set(0.1, 0.012 + (SET.tapete || 0), 0.56); let t = 0; const tE = 1.62 - rel, tF = 2.1 - rel;
+      fol.push((dt) => { t += dt; const a = Math.min(1, t / 0.42), b = THREE.MathUtils.smoothstep(t, tE, tF);
+        penv.position.lerpVectors(s, lado, a); penv.position.y = a < 1 ? s.y + (lado.y - s.y) * a * a + Math.sin(a * Math.PI) * 0.05 : lado.y; penv.position.x += (land.x - lado.x) * b; penv.position.z += (land.z - lado.z) * b;
+        penv.rotation.set(-Math.PI / 2 * Math.min(1, a * 1.1), ro + 0.5 - 0.5 * b, 0); penv.rotation.z = 0.35 * a - 0.45 * b;
+        if (a >= 1 && !penv.userData.l) { penv.userData.l = 1; emit('dust', lado, 4, { spread: 0.12, speed: 0.2, up: 0.3, life: 0.7, size: 0.045, op: 0.45 }); }
+        if (b >= 1 && !penv.userData.m) { penv.userData.m = 1; emit('heart', land, 6, { speed: 0.2, up: 0.9, life: 1.2, size: 0.045 }); }
+        return b < 1; }); settle((2.1 - rel) * 1000 + 750); });
+  } else if (AID === 'dog') {
+    // reverência: a carta sai da boca, pousa no chão e ele recua abanando
+    at(rel, () => { show(); const s = p.clone(); land.set(s.x + 0.02, 0.012, s.z + 0.12); let t = 0;
+      fol.push((dt) => { t += dt; const u = Math.min(1, t / 0.34), e = u * u; penv.position.lerpVectors(s, land, e); penv.position.y = s.y + (land.y - s.y) * e; penv.rotation.set(-Math.PI / 2 * e, 0.12 * u, 0);
+        if (u >= 1 && !penv.userData.l) { penv.userData.l = 1; emit('dust', land, 5, { spread: 0.15, speed: 0.25, up: 0.3, life: 0.8, size: 0.05, op: 0.5 }); emit('heart', land, 6, { speed: 0.22, up: 0.9, life: 1.2, size: 0.045 }); }
+        return u < 1; }); settle(1900); });
   } else { // turtle
     at(rel, () => { show(); const s = p.clone(); s.y = 0.012; land.set(0, 0.012, 0.5); penv.rotation.set(-Math.PI / 2, 0, 0); let t = 0; fol.push((dt) => { t += dt; const u = Math.min(1, t / (0.45 * D)); const e = u * u * (3 - 2 * u); penv.position.lerpVectors(s, land, e); penv.position.y = 0.012 + Math.sin(u * Math.PI) * 0.01; if (u >= 1 && !penv.userData.l) { penv.userData.l = 1; emit('heart', land, 6, { speed: 0.2, up: 0.9, life: 1.3, size: 0.04 }); } return u < 1; }); settle(0.45 * D * 1000 + 800); });
   }
@@ -921,7 +756,7 @@ let idleFx = 0;
 function stageTick(dt, t) {
   if (!stageReady) return;
   updFidget(dt); perch.mixer.update(dt); updBlink(dt); SET.tick(t, dt);
-  perch.root.updateMatrixWorld(true);
+  perch.root.updateMatrixWorld(true); perch.ac.tick(t, dt);
   if (MB) { perch.bundleMesh.visible = bundleCarried; if (bundleCarried) bundle.visible = false; }
   else if (bundleCarried && stageState !== 'idle') { const k = HGT / 0.62; beakTip(bundle.position); bundle.position.y -= 0.17 * k * 0.8; bundle.scale.setScalar(k * 0.8); bundle.rotation.set(0, 0.6 + Math.sin(t * 1.3) * 0.08, Math.sin(t * 2.1) * 0.05); bundle.visible = !(mapBundle && mapBundle.visible && yawG.visible); } // R7: never two bundles at once
   for (let i = fol.length - 1; i >= 0; i--) if (fol[i](dt) === false) fol.splice(i, 1);
@@ -1219,7 +1054,7 @@ function advance(dt) {
       // walkers: walk-cycle rate follows the real ground speed (no foot sliding)
       if (!AN.fly) { if (havePrev && dt > 0) { const v = wa.distanceTo(prevPos) / dt; const natural = (GAIT ? GAIT.speed : 0.3) * FLY_SCALE; const matched = THREE.MathUtils.clamp(v / Math.max(1, natural), 0.05, 2.5); const want = v < 12 ? 0.9 : matched; tScale += (want - tScale) * (1 - Math.exp(-dt * 6)); aTravel.setEffectiveTimeScale(tScale); } prevPos.copy(wa); havePrev = true; }
       updateFlightMode(dt);
-      flyer.mixer.update(dt);
+      flyer.mixer.update(dt); flyer.ac.tick(t, 0);
       if (mapBundle) { yawG.updateMatrixWorld(true); beakTip(mapBundle.position, flyer); mapBundle.position.y -= 0.17 * (HGT / 0.62) * FLY_SCALE; mapBundle.rotation.set(0, yawS + Math.sin(t * 1.7) * 0.15, bank * 0.5 + Math.sin(t * 2.3) * 0.06); mapBundle.visible = yawG.visible; }
     }
     if (progress >= 1) {
