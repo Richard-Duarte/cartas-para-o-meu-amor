@@ -1,5 +1,7 @@
 import { toPng } from "html-to-image";
 
+const isSafari = () => /^((?!chrome|android|crios|fxios).)*(safari|applewebkit)/i.test(navigator.userAgent);
+
 function slug(value: string) {
   const s = value
     .normalize("NFD")
@@ -34,13 +36,12 @@ export async function downloadLetterPng(root: HTMLElement, toName: string) {
   const pages = [...root.querySelectorAll<HTMLElement>("[data-letter-page]")];
   const nodes = pages.length ? pages : [root];
   const pngs = await Promise.all(
-    nodes.map((node) =>
-      toPng(node, {
-        pixelRatio: 2,
-        cacheBust: true,
-        backgroundColor: "#fbf6f0",
-      }),
-    ),
+    nodes.map(async (node) => {
+      const o = { pixelRatio: 2, cacheBust: true, backgroundColor: "#fbf6f0" };
+      // No Safari o primeiro desenho pode sair sem fotos e fontes: um ensaio pequeno carrega tudo antes.
+      if (isSafari()) await toPng(node, { ...o, pixelRatio: 0.25 }).catch(() => "");
+      return toPng(node, o);
+    }),
   );
   const filename = `carta-para-${slug(toName)}`;
   if (pngs.length === 1) {
