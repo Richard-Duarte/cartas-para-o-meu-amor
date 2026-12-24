@@ -69,7 +69,7 @@ export async function serverCartTotal(
     /* padrão */
   }
   if (data.anonymous) total += settings.get("anonymous_fee") ?? ANONYMOUS_FEE_BRL;
-  if (data.cartScheduled ?? data.scheduled) total += settings.get("schedule_fee") ?? SCHEDULE_FEE_BRL;
+  if (data.cartScheduled || data.scheduled) total += settings.get("schedule_fee") ?? SCHEDULE_FEE_BRL;
   total += extrasTotal(data, extraPrices);
   total = round2(total);
   if (data.couponCode) {
@@ -175,7 +175,7 @@ export async function applyPayment(sql: Sql, intent: IntentRow, pay: MpPayment):
   `;
   if (first.length) {
     if (Number(intent.credit_brl) > 0) {
-      await sql`update profiles set credit_brl = greatest(credit_brl - ${Number(intent.credit_brl)}, 0) where user_id = ${intent.user_id}`;
+      await sql`update profiles set credit_brl = greatest(credit_brl - ${Math.ceil(Number(intent.credit_brl))}, 0) where user_id = ${intent.user_id}`;
     }
     try {
       const authUser = await sql<{ email: string }>`select email from "user" where id = ${intent.user_id} limit 1`;

@@ -313,8 +313,8 @@ export type AddressWording = {
 export function addressWording(id: MessengerId): AddressWording {
   if (messengerMode(id) === "terra") {
     return {
-      heading: "De onde entrega. De onde sai.",
-      to: { label: "De onde entrega", hint: "Onde a carta é entregue" },
+      heading: "Onde entrega. De onde sai.",
+      to: { label: "Onde entrega", hint: "Onde a carta é entregue" },
       from: { label: "De onde sai", hint: "De onde o mensageiro parte" },
     };
   }

@@ -21,5 +21,7 @@ Depois de cada login, se o usuário tem conta Google, `user.image` passa a ser a
 ## Admin pelo Google
 - Quem está em `ADMIN_EMAILS` vira admin do `/admin` quando entra com o Google.
 - Exige e-mail verificado, conta Google ligada e nenhuma senha local. Isso é conferido no servidor (`requireAdminSession`).
-- O login antigo do `/admin` (usuário/senha) continua funcionando.
+- O login por usuário e senha do `/admin` só existe com `ADMIN_PASSWORD` no ambiente (10 caracteres ou mais). Usuário: `admin`.
+- A antiga senha padrão foi desligada. Se o banco ainda estiver com ela, o login troca pela `ADMIN_PASSWORD` e derruba as sessões abertas.
+- São no máximo 6 senhas erradas a cada 15 minutos, e a sessão vence em 7 dias.
 - Admin não libera pagar sem pagamento. Para isso, o e-mail precisa estar em `PAYMENT_BYPASS_EMAILS`.

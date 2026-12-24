@@ -8,6 +8,7 @@
  * - Nada disso roda, é guardado ou sai para o servidor sem o "Aceitar" do aviso de cookies (consent.ts).
  * Ver docs/tracking.md.
  */
+import { privateUrl } from "@/lib/sigilo";
 import { adsAllowed, onConsentChange } from "@/lib/consent";
 
 const META_ID = String(import.meta.env.VITE_META_PIXEL_ID ?? "").trim();
@@ -61,13 +62,15 @@ function cookie(name: string) {
   }
 }
 
+const onPrivatePage = () => privateUrl(window.location.pathname, window.location.search);
+
 /** Chegada desta visita, só em memória: vira registro apenas se a pessoa aceitar depois. */
 let entry: { search: string; path: string; referrer: string } | null = null;
 
 /** Guarda UTMs / click ids da URL de entrada. Último toque vence; o 1º caminho/referrer fica. */
 export function captureAttribution() {
   if (typeof window === "undefined") return;
-  entry ??= { search: window.location.search, path: window.location.pathname.slice(0, 200), referrer: document.referrer.slice(0, 300) };
+  entry ??= { search: window.location.search, path: window.location.pathname.replace(/^(\/acompanhar\/).+/, "$1").slice(0, 200), referrer: document.referrer.slice(0, 300) };
   if (!adsAllowed()) return;
   const store = safeStorage("local");
   if (!store) return;
@@ -153,7 +156,8 @@ function loadMeta(w: W) {
   /* Snippet oficial do Meta Pixel (sem o PageView: ele sai em trackPageView, a cada rota). */
   inline(
     `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');` +
-      `fbq('init',${JSON.stringify(META_ID)});`,
+      // Só os eventos que mandamos: sem PageView automático ao trocar de rota nem leitura de cliques.
+      `fbq.disablePushState=true;fbq('set','autoConfig',false,${JSON.stringify(META_ID)});fbq('init',${JSON.stringify(META_ID)});`,
   );
 }
 
@@ -195,7 +199,12 @@ function forgetTracking() {
     /* ignore */
   }
   for (const k of [ATTR_KEY, FIRST_KEY]) safeStorage("local")?.removeItem(k);
-  safeStorage("session")?.removeItem(PENDING_KEY);
+  // Tudo o que é nosso de medição (trk:*), como diz a Política de Cookies.
+  for (const kind of ["local", "session"] as const) {
+    const s = safeStorage(kind);
+    if (!s) continue;
+    for (const k of Object.keys(s)) if (k.startsWith("trk:")) s.removeItem(k);
+  }
   const host = window.location.hostname.split(".");
   const domains = ["", ...host.map((_, i) => host.slice(i).join(".")).filter((d) => d.includes("."))];
   for (const name of ["_fbp", "_fbc", "_ttp", "_tt_enable_cookie"])
@@ -203,7 +212,7 @@ function forgetTracking() {
 }
 
 function startPixels() {
-  if (!TRACKING_ENABLED) return;
+  if (!TRACKING_ENABLED || onPrivatePage()) return;
   const w = window as W;
   try {
     w.fbq?.("consent", "grant");
@@ -253,6 +262,16 @@ function serverCopy(event: "PageView" | "InitiateCheckout", eventId: string, pro
 export function trackPageView() {
   if (!TRACKING_ENABLED || !adsAllowed() || typeof window === "undefined") return;
   const w = window as W;
+  if (onPrivatePage()) {
+    try {
+      w.fbq?.("consent", "revoke");
+      (w.ttq as { revokeConsent?: () => void } | undefined)?.revokeConsent?.();
+    } catch {
+      /* ignore */
+    }
+    return;
+  }
+  startPixels();
   try {
     const eventId = newEventId("pv");
     if (w.fbq) w.fbq("track", "PageView", {}, { eventID: eventId });
@@ -289,7 +308,7 @@ function productParams(p: Product, extra?: Params) {
 }
 
 export function track(event: keyof typeof TIKTOK_NAME, product?: Product, opts?: { eventId?: string; extra?: Params }) {
-  if (!TRACKING_ENABLED || !adsAllowed() || typeof window === "undefined") return;
+  if (!TRACKING_ENABLED || !adsAllowed() || typeof window === "undefined" || onPrivatePage()) return;
   const w = window as W;
   const p = product ? productParams(product, opts?.extra) : { meta: { ...opts?.extra }, tiktok: {} };
   // InitiateCheckout também vai pelo servidor (CAPI) com o mesmo event_id.

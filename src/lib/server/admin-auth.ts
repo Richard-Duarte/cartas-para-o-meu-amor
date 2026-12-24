@@ -26,6 +26,27 @@ async function verifyPassword(password: string, stored: string) {
   return timingSafeEqual(a, key);
 }
 
+/** A senha que versões antigas criavam sozinhas. É pública: nunca mais abre o painel. */
+const OLD_DEFAULT = "1234";
+const MIN_PASSWORD = 10;
+const SESSION_DAYS = 7;
+const MAX_TRIES = 6;
+
+function envPassword() {
+  const p = process.env.ADMIN_PASSWORD?.trim() ?? "";
+  return p.length >= MIN_PASSWORD ? p : "";
+}
+
+/** Token de sessão válido (as sessões do banco também vencem, não só o cookie). */
+async function validSession(sql: Awaited<ReturnType<typeof getSql>>, token: string) {
+  if (!token) return false;
+  const rows = await sql<{ token: string }>`
+    select token from admin_sessions
+    where token = ${token} and created_at > now() - make_interval(days => ${SESSION_DAYS}) limit 1
+  `;
+  return rows.length > 0;
+}
+
 async function ensureAdminRow() {
   const sql = await getSql();
   await sql`
@@ -56,10 +77,13 @@ async function ensureAdminRow() {
   try { await sql`alter table affiliate_events add column if not exists commission_brl integer not null default 0`; } catch { /* skip */ }
   const rows = await sql<{ id: string }>`select id from admin_users limit 1`;
   if (rows.length) return sql;
-  await sql`
-    insert into admin_users (id, username, password_hash)
-    values ('root', 'admin', ${await hashPassword("1234")})
-  `;
+  // Sem senha padrão: o acesso por usuário e senha só nasce com ADMIN_PASSWORD no ambiente.
+  const first = envPassword();
+  if (first)
+    await sql`
+      insert into admin_users (id, username, password_hash)
+      values ('root', 'admin', ${await hashPassword(first)}) on conflict do nothing
+    `;
   return sql;
 }
 
@@ -74,7 +98,7 @@ async function writeToken(token: string, maxAge: number) {
     path: "/",
     httpOnly: true,
     sameSite: "lax",
-    secure: false,
+    secure: process.env.NODE_ENV === "production",
     maxAge,
   });
 }
@@ -116,12 +140,7 @@ export function adminEmailList() {
 export async function requireAdmin(): Promise<{ sql: Awaited<ReturnType<typeof getSql>>; admin: string }> {
   const sql = await ensureAdminRow();
   const token = await readToken();
-  if (token) {
-    const rows = await sql<{ token: string }>`
-      select token from admin_sessions where token = ${token} limit 1
-    `;
-    if (rows.length) return { sql, admin: "admin (usuário e senha)" };
-  }
+  if (await validSession(sql, token)) return { sql, admin: "admin (usuário e senha)" };
   const googleId = await googleAdminUserId(sql);
   if (googleId) {
     const u = await sql<{ email: string }>`select email from "user" where id = ${googleId} limit 1`;
@@ -133,31 +152,42 @@ export async function requireAdmin(): Promise<{ sql: Awaited<ReturnType<typeof g
 export async function requireAdminSession() {
   const sql = await ensureAdminRow();
   const token = await readToken();
-  if (token) {
-    const rows = await sql<{ token: string }>`
-      select token from admin_sessions where token = ${token} limit 1
-    `;
-    if (rows.length) return sql;
-  }
+  if (await validSession(sql, token)) return sql;
   if (await googleAdminUserId(sql)) return sql;
   throw new Error("Forbidden");
 }
 
 export const adminLogin = createServerFn({ method: "POST" })
-  .validator(z.object({ username: z.string(), password: z.string() }))
+  .validator(z.object({ username: z.string().max(80), password: z.string().max(200) }))
   .handler(async ({ data }) => {
     const sql = await ensureAdminRow();
+    // Freio de tentativas: conta geral, no banco (vale para todas as instâncias do servidor).
+    await sql`create table if not exists admin_login_failures (at timestamptz not null default now())`;
+    await sql`delete from admin_login_failures where at < now() - interval '15 minutes'`;
+    const tries = await sql<{ n: number }>`select count(*)::int as n from admin_login_failures`;
+    if ((tries[0]?.n ?? 0) >= MAX_TRIES) {
+      return { ok: false as const, message: "Muitas tentativas. Espere 15 minutos ou entre com o Google da marca." };
+    }
+    // Banco antigo, ainda com a senha pública: ADMIN_PASSWORD toma o lugar e derruba as sessões abertas.
+    const root = await sql<{ password_hash: string }>`select password_hash from admin_users where id = 'root' limit 1`;
+    if (root[0] && (await verifyPassword(OLD_DEFAULT, root[0].password_hash))) {
+      await sql`delete from admin_sessions`;
+      const next = envPassword();
+      if (!next) return { ok: false as const, message: "A senha padrão foi desligada. Entre com o Google da marca ou defina ADMIN_PASSWORD." };
+      await sql`update admin_users set password_hash = ${await hashPassword(next)}, updated_at = now() where id = 'root'`;
+    }
     const rows = await sql<{ username: string; password_hash: string }>`
       select username, password_hash from admin_users where username = ${data.username.trim()} limit 1
     `;
     const row = rows[0];
     if (!row || !(await verifyPassword(data.password, row.password_hash))) {
+      await sql`insert into admin_login_failures default values`;
       return { ok: false as const, message: "Usuário ou senha inválidos" };
     }
     const { randomBytes } = await import("node:crypto");
     const token = randomBytes(24).toString("hex");
     await sql`insert into admin_sessions (token) values (${token})`;
-    await writeToken(token, 60 * 60 * 24 * 7);
+    await writeToken(token, 60 * 60 * 24 * SESSION_DAYS);
     return { ok: true as const };
   });
 
@@ -179,7 +209,7 @@ export const adminSession = createServerFn({ method: "GET" }).handler(async () =
 });
 
 export const changeAdminPassword = createServerFn({ method: "POST" })
-  .validator(z.object({ current: z.string(), next: z.string().min(4) }))
+  .validator(z.object({ current: z.string(), next: z.string().min(MIN_PASSWORD).max(200) }))
   .handler(async ({ data }) => {
     const sql = await requireAdminSession();
     const rows = await sql<{ password_hash: string }>`

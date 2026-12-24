@@ -5,7 +5,7 @@
 ## Modo
 - `PAYMENTS_MODE=test` (ou vazio): o fluxo antigo, sem cobrança.
 - `PAYMENTS_MODE=mercadopago` + `MERCADOPAGO_ACCESS_TOKEN`: PIX e cartão reais para todo mundo.
-- `PAYMENT_BYPASS_EMAILS=richard.duarte.silva@gmail.com`: só essas contas veem "Avançar sem pagamento (teste)".
+- `PAYMENT_BYPASS_EMAILS=voce@exemplo.com`: só essas contas veem "Avançar sem pagamento (teste)".
   - O servidor confere o e-mail do usuário logado e só libera se o e-mail for verificado ou vier de login Google/X, para ninguém criar uma conta com e-mail/senha usando o e-mail do dono.
   - O `checkoutLetter` confere o e-mail da sessão **no servidor**. Os demais recebem "Pagamento necessário".
   - Envio por bypass grava `paid_brl=0` e `method=bypass`, sem comissão de afiliado e **sem Purchase**.

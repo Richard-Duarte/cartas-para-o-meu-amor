@@ -737,7 +737,7 @@ function WritePage() {
                         <dd>{addressLine(fromAddress) || "o endereço onde a carta chegou para você"}</dd>
                       </div>
                       <div>
-                        <dt>De onde entrega:</dt>
+                        <dt>Onde entrega:</dt>
                         <dd>
                           {replyTo.toLabel}
                           {replyTo.toCity ? `, ${replyTo.toCity}` : ""} · endereço protegido

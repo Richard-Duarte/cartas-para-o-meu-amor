@@ -14,6 +14,8 @@ import { publicOrigin } from "./site-url";
 export type LetterKind = "text" | "drawing";
 
 export type Letter = {
+  /** Ainda viajando: o servidor não manda o texto antes da hora. */
+  sealed?: boolean;
   id: string;
   fromName: string;
   toName: string;
@@ -67,6 +69,7 @@ export type LetterRecord = {
   from_name: string;
   to_name: string;
   pages_json: string;
+  sealed?: boolean;
   template_id: string;
   messenger_id: string;
   from_address_json: string;
@@ -125,7 +128,8 @@ export function letterFromRecord(row: LetterRecord): Letter {
     id: row.id,
     fromName: row.from_name,
     toName: row.to_name,
-    body: pagesPlainText(pages) || "…",
+    body: row.sealed ? "Esta carta ainda está viajando." : pagesPlainText(pages) || "…",
+    sealed: Boolean(row.sealed),
     pages,
     designId: (row.template_id as DesignId) || "classico",
     messengerId: row.messenger_id,

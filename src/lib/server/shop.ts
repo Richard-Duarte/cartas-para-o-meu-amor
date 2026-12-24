@@ -16,6 +16,7 @@ import {
   SCHEDULE_FEE_BRL,
   whatsAppNumber,
 } from "@/lib/delivery";
+import { letterSealed } from "@/lib/sigilo";
 import { requireAdminSession } from "@/lib/server/admin-auth";
 import { attributionSchema } from "@/lib/attribution-schema";
 import { saveAttribution } from "@/lib/server/attribution";
@@ -567,9 +568,6 @@ export async function placeLetter(
       `;
     }
   }
-  if (data.paidBrl === 0) {
-    await sql`update profiles set credit_brl = greatest(credit_brl - 0, credit_brl) where user_id = ${userId}`;
-  }
   const linkSent = false;
   let notice: NoticeState = plan.instant ? "instant" : "queued";
   if (!plan.instant) {
@@ -580,6 +578,23 @@ export async function placeLetter(
     }
   }
   return { id, linkSent, notice, addressless, toName, arriveAt: plan.arriveAt.getTime(), departAt: plan.departAt.getTime() };
+}
+
+/** Gasta o crédito ANTES de criar a carta (dois envios juntos não usam o mesmo) e devolve se ela não nascer. */
+async function withCredit<T>(sql: Awaited<ReturnType<typeof getSql>>, userId: string, creditBrl: number, place: () => Promise<T>): Promise<T> {
+  const spend = Math.ceil(creditBrl); // o saldo é em reais inteiros
+  if (spend <= 0) return place();
+  const took = await sql<{ user_id: string }>`
+    update profiles set credit_brl = credit_brl - ${spend}
+    where user_id = ${userId} and credit_brl >= ${spend} returning user_id
+  `;
+  if (!took.length) throw new Error("O seu crédito mudou. Atualize a página e confira o total.");
+  try {
+    return await place();
+  } catch (err) {
+    await sql`update profiles set credit_brl = credit_brl + ${spend} where user_id = ${userId}`.catch(() => undefined);
+    throw err;
+  }
 }
 
 export const checkoutLetter = createServerFn({ method: "POST" })
@@ -594,7 +609,7 @@ export const checkoutLetter = createServerFn({ method: "POST" })
     if (paymentsMode() === "mercadopago") {
       // Pagamento real ligado: este atalho só serve para carrinho que sai grátis (cupom/crédito).
       const { serverCartTotal } = await import("@/lib/server/payments.server");
-      const { total } = await serverCartTotal(sql, context.userId, data);
+      const { total, creditBrl } = await serverCartTotal(sql, context.userId, data);
       if (total > 0) {
         // Só as contas de PAYMENT_BYPASS_EMAILS (checado aqui, no servidor) enviam sem pagar.
         const { bypassAllowed } = await import("@/lib/server/payments.server");
@@ -602,12 +617,12 @@ export const checkoutLetter = createServerFn({ method: "POST" })
         // Envio de teste: sem receita, sem comissão de afiliado e sem Purchase.
         return placeLetter(sql, context.userId, { ...data, paidBrl: 0, method: "bypass", affiliateCode: undefined });
       }
-      return placeLetter(sql, context.userId, { ...data, paidBrl: 0 });
+      return withCredit(sql, context.userId, creditBrl, () => placeLetter(sql, context.userId, { ...data, paidBrl: 0 }));
     }
     // Modo teste: o valor também é o do servidor (o navegador só sugere).
     const { serverCartTotal } = await import("@/lib/server/payments.server");
-    const { total } = await serverCartTotal(sql, context.userId, data);
-    return placeLetter(sql, context.userId, { ...data, paidBrl: total });
+    const { total, creditBrl } = await serverCartTotal(sql, context.userId, data);
+    return withCredit(sql, context.userId, creditBrl, () => placeLetter(sql, context.userId, { ...data, paidBrl: total }));
   });
 
 export const adminDashboard = createServerFn({ method: "GET" })
@@ -829,18 +844,6 @@ export const listAffiliates = createServerFn({ method: "GET" })
       where p.affiliate_code is not null
       order by p.payable_brl desc, p.credit_brl desc
     `;
-  });
-
-export const spendCredit = createServerFn({ method: "POST" })
-  .middleware([authMiddleware])
-  .validator((amount: number) => Math.max(0, Math.round(amount)))
-  .handler(async ({ context, data: amount }) => {
-    const sql = await getSql();
-    await sql`
-      update profiles set credit_brl = greatest(credit_brl - ${amount}, 0)
-      where user_id = ${context.userId}
-    `;
-    return { ok: true };
   });
 
 export const MIN_PAYOUT_BRL = 50;
@@ -1070,6 +1073,8 @@ function cityOnlyJson(raw: string) {
   }
 }
 
+export { letterSealed };
+
 export type LetterRole = "sender" | "recipient" | "viewer";
 
 /**
@@ -1077,9 +1082,14 @@ export type LetterRole = "sender" | "recipient" | "viewer";
  * endereço ou coordenada de quem enviou; anônima também esconde o nome. Sem endereço:
  * nenhuma coordenada sai do servidor.
  */
-export function publicLetterRow(row: LetterRow, role: LetterRole): LetterRow & { addressless: boolean } {
+export function publicLetterRow(row: LetterRow, role: LetterRole, opts: { peek?: boolean } = {}): LetterRow & { addressless: boolean; sealed?: boolean } {
   const addressless = Boolean(row.anonymous) || !parseGeo(row.to_geo_json);
-  const out: LetterRow & { addressless: boolean } = { ...row, addressless };
+  const out: LetterRow & { addressless: boolean; sealed?: boolean } = { ...row, addressless };
+  // Lacrada: até a hora da chegada o texto não sai do servidor (nem na aba Rede, nem na impressão).
+  if (role !== "sender" && !opts.peek && letterSealed(row.arrive_at)) {
+    out.pages_json = "[]";
+    out.sealed = true;
+  }
   if (addressless) {
     out.from_geo_json = "";
     out.to_geo_json = "";
@@ -1242,7 +1252,8 @@ export const openSharedLetter = createServerFn({ method: "POST" })
       }
     }
     if (role !== "sender") await recordLinkView(sql, row.id, row.user_id, context.userId);
-    return { letter: publicLetterRow(row, role), role, tester: await isTestLogin(sql, context.userId) };
+    const tester = await isTestLogin(sql, context.userId);
+    return { letter: publicLetterRow(row, role, { peek: tester }), role, tester };
   });
 
 /**

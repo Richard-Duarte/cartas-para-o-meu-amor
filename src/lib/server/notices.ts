@@ -6,7 +6,7 @@ import {
   formatArrival,
   whatsAppNumber,
 } from "@/lib/delivery";
-import { addressLine, type Address } from "@/lib/address";
+import { type Address } from "@/lib/address";
 import { getMessenger } from "@/lib/messengers";
 import { env } from "@/lib/env.server";
 import { publicOrigin, SITE_URL } from "@/lib/site-url";
@@ -88,7 +88,8 @@ type NoticeRow = {
 function placeOf(raw: string) {
   try {
     const address = JSON.parse(raw) as Address;
-    return address.city ? addressLine(address) : "";
+    // Só a cidade: numa resposta, o endereço gravado é o da outra pessoa.
+    return [address.city, address.state].filter(Boolean).join(", ");
   } catch {
     return "";
   }

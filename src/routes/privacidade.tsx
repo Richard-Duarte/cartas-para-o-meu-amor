@@ -110,8 +110,8 @@ function PrivacyPage() {
 
       <h2>3. Se você recebeu uma carta</h2>
       <p>
-        Quem escreveu nos informou seu nome e, às vezes, seu endereço, e-mail ou celular. Usamos isso só para entregar a
-        carta e avisar da chegada. Não mandamos propaganda para esses contatos. Se não quiser mais avisos ou quiser que a
+        Quem escreveu nos informou seu nome e, às vezes, seu endereço. Seu e-mail e celular vêm da sua própria conta, se
+        você entrar nela para abrir a carta. Usamos isso só para entregar a carta e avisar da chegada. Não mandamos propaganda para esses contatos. Se não quiser mais avisos ou quiser que a
         gente apague seus dados, escreva para <a href={mailto("Recebi uma carta e quero sair dos avisos")}>{CONTACT_EMAIL}</a>.
       </p>
       <p>

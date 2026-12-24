@@ -26,7 +26,7 @@ import { getMessenger, demoDurationMs, messengerPhoto } from "@/lib/messengers";
 import { pagesPlainText } from "@/lib/pages";
 import { prefetchTracking } from "@/lib/prefetch-tracking";
 import { readAttribution, track, trackPurchase } from "@/lib/tracking";
-import { applyCoupon as checkCoupon, checkoutLetter, myProfile, secondSendPromo, spendCredit } from "@/lib/server/shop";
+import { applyCoupon as checkCoupon, checkoutLetter, myProfile, secondSendPromo } from "@/lib/server/shop";
 import { AmorNextNudge, AmorPromoBanner } from "@/components/promo/AmorPromo";
 import { COUPON_MESSAGES, SECOND_SEND_CODE, SECOND_SEND_RULE } from "@/lib/coupon-rules";
 import { paymentsConfig, paymentStatus, startPayment } from "@/lib/server/payments";
@@ -62,7 +62,7 @@ function PayPage() {
         setPayMode(c.mode);
         setCanSkip(c.bypass);
       })
-      .catch(() => setPayMode("test"));
+      .catch(() => setError("Não deu para abrir o pagamento agora. Recarregue a página e tente de novo."));
   }, [user]);
 
   useEffect(() => {
@@ -255,8 +255,6 @@ function PayPage() {
       linkSent = saved.linkSent;
       notice = saved.notice;
       serverPlan = { departAt: saved.departAt, arriveAt: saved.arriveAt, toName: saved.toName };
-      const spent = cart.lines.find((l) => l.id === "credit");
-      if (spent && spent.priceBrl < 0) await spendCredit({ data: Math.abs(spent.priceBrl) });
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
       if ((Object.values(COUPON_MESSAGES) as string[]).includes(message)) {
@@ -278,12 +276,16 @@ function PayPage() {
         setError("Esse mensageiro não chega na data escolhida.");
         return;
       }
-      if (draft.replyTo) {
-        // Resposta sem servidor não tem para onde ir: não finge que foi.
-        setBusy(false);
-        setError(message.includes("responder") ? message : "Não deu para enviar a resposta agora. Tente de novo.");
-        return;
-      }
+      // Nunca finge que foi: sem confirmação do servidor, o rascunho fica e a pessoa sabe.
+      setBusy(false);
+      setError(
+        message === "checkout-timeout"
+          ? "A confirmação demorou. Veja em Minhas cartas se ela já saiu antes de tentar de novo. O texto está guardado."
+          : message.includes("responder") || message.includes("crédito")
+            ? message
+            : "Não deu para enviar agora. O texto está guardado. Tente de novo.",
+      );
+      return;
     }
     const letter = saveLetter({
       id,
@@ -391,7 +393,7 @@ function PayPage() {
               <dd>{addressLine(draft.fromAddress) || "falta o endereço"}</dd>
             </div>
             <div>
-              <dt>De onde entrega:</dt>
+              <dt>Onde entrega:</dt>
               <dd>
                 {draft.replyTo
                   ? `${draft.replyTo.toLabel} · Endereço protegido${draft.replyTo.toCity ? ` · ${draft.replyTo.toCity}` : ""}`
@@ -405,7 +407,7 @@ function PayPage() {
             {draft.anonymous ? "O nome não vai na carta." : "O nome vai na carta."}{" "}
             {arrival.instant
               ? "Viagem curta: sem aviso de chegada."
-              : "Quando estiver perto, o aviso sai por e-mail e WhatsApp, para você e para quem recebe."}
+              : "Quando estiver perto, avisamos você. Quem recebe é avisado depois de abrir o link e entrar na conta."}
           </p>
           <div className="mt-8 checkout-letter">
             <EnvelopeLetter

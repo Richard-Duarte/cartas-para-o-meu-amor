@@ -31,6 +31,24 @@ function TrackPage() {
   const [unavailable, setUnavailable] = useState(false);
   /** O servidor já disse quem é esta pessoa para esta carta (remetente/destinatária/visualiza). */
   const [resolved, setResolved] = useState(false);
+  /** Sobe na hora da chegada: busca de novo a carta, agora com o texto (antes disso ela vem lacrada). */
+  const [refresh, setRefresh] = useState(0);
+  const arriveAt = letter?.sealed ? letter.arriveAt : undefined;
+  useEffect(() => {
+    if (!arriveAt) return;
+    let tries = 0;
+    let t = 0;
+    const plan = (ms: number) => {
+      t = window.setTimeout(() => {
+        const left = arriveAt - Date.now();
+        if (left > 0) return plan(Math.min(left + 300, 60 * 60 * 1000));
+        setRefresh((n) => n + 1);
+        plan(Math.min(60_000, 3000 * 2 ** tries++));
+      }, ms);
+    };
+    plan(Math.min(Math.max(300, arriveAt - Date.now() + 300), 60 * 60 * 1000));
+    return () => window.clearTimeout(t);
+  }, [arriveAt]);
 
   useEffect(() => {
     if (letterId === "demo") {
@@ -78,7 +96,7 @@ function TrackPage() {
       return;
     }
     // Sem login (fase de testes): visão pública de quem só visualiza pelo link.
-    setResolved(false);
+    if (!refresh) setResolved(false);
     const open = user ? openSharedLetter({ data: letterId }) : openPublicLetter({ data: { id: letterId, mine: sentHere(letterId) } });
     void open
       .then((r) => {
@@ -96,7 +114,9 @@ function TrackPage() {
         setTester("tester" in r && r.tester === true);
         setResolved(true);
         if (r.letter) {
-          const mapped = letterFromRecord(r.letter);
+          let mapped = letterFromRecord(r.letter);
+          // Aparelho de quem escreveu, sem login: o texto que já está aqui continua valendo.
+          if (mapped.sealed && local && !local.sealed && local.pages?.length) mapped = { ...mapped, sealed: false, pages: local.pages, body: local.body };
           rememberLetter(mapped);
           setLetter(mapped);
         } else if (!local) setLetter(null);
@@ -105,7 +125,7 @@ function TrackPage() {
         setResolved(true);
         if (!local) setLetter(null);
       });
-  }, [letterId, user, isPending]);
+  }, [letterId, user, isPending, refresh]);
 
   if (isPending) {
     return (
@@ -297,7 +317,7 @@ function TrackView({
   }
 
   async function download() {
-    const node = document.querySelector<HTMLElement>(".delivery-preview .letter-pack");
+    const node = document.querySelector<HTMLElement>(".track-main .letter-pack");
     if (!node || !canDownload) return;
     setDownloadError("");
     setDownloading(true);
@@ -369,7 +389,7 @@ function TrackView({
             </li>
             <li className="track-route-stop is-to">
               <span className="track-route-mark" aria-hidden="true" />
-              <span className="track-route-label">De onde entrega</span>
+              <span className="track-route-label">Onde entrega</span>
               <span className="track-route-addr">{meta.to}</span>
             </li>
           </ol>

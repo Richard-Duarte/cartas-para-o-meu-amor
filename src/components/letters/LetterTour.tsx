@@ -54,6 +54,7 @@ export function LetterTour({ step, isNew }: { step: number; isNew: boolean }) {
   const ring = useRef<HTMLDivElement>(null);
   const tips = TIPS[step] ?? [];
   const tip = tips[i];
+  const back = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setI(-1);
@@ -67,17 +68,31 @@ export function LetterTour({ step, isNew }: { step: number; isNew: boolean }) {
     };
   }, [step, isNew]);
 
+  /** Fecha e devolve o foco a quem estava com ele antes das dicas. */
+  const close = useCallback(() => {
+    setI(-1);
+    const el = back.current;
+    back.current = null;
+    if (el?.isConnected) el.focus({ preventScroll: true });
+  }, []);
   const skip = useCallback(() => {
     tourSkip();
-    setI(-1);
-  }, []);
+    close();
+  }, [close]);
   const next = useCallback(() => {
-    if (i + 1 < tips.length) setI(i + 1);
+    // Dica de algo que não está nesta tela (ex.: endereço, numa resposta) é pulada.
+    let n = i + 1;
+    while (n < tips.length && !tips[n].after && !visible(tips[n].at)) n++;
+    if (n < tips.length) setI(n);
     else {
       tourSeen(step);
-      setI(-1);
+      close();
     }
-  }, [i, tips.length, step]);
+  }, [i, tips, step, close]);
+  useEffect(() => {
+    if (tip && !tip.after && !visible(tip.at)) next();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tip]);
 
   useLayoutEffect(() => {
     const host = box.current;
@@ -89,12 +104,22 @@ export function LetterTour({ step, isNew }: { step: number; isNew: boolean }) {
     }
     let raf = 0;
     let last = "";
+    let hidden = false;
+    const had = document.activeElement;
+    if (!back.current && had instanceof HTMLElement && !host.contains(had)) back.current = had;
     let moved: HTMLElement | null = null;
     const place = () => {
       raf = requestAnimationFrame(place);
       const covered = Boolean(tip.after && document.querySelector(tip.after));
       host.style.visibility = covered ? "hidden" : "";
-      if (covered) return;
+      if (covered) {
+        hidden = true;
+        return;
+      }
+      if (hidden) {
+        hidden = false;
+        card.current?.focus({ preventScroll: true });
+      }
       const el = visible(tip.at);
       const c = card.current;
       const g = ring.current;
@@ -132,7 +157,7 @@ export function LetterTour({ step, isNew }: { step: number; isNew: boolean }) {
     place();
     card.current.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") skip();
+      if (e.key === "Escape" && !hidden) skip();
     };
     window.addEventListener("keydown", onKey);
     return () => {

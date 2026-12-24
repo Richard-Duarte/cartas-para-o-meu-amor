@@ -77,9 +77,9 @@ export function SendCeremony({ letter, extra }: Props) {
           ) : null}
           {letter.notice === "instant" ? <p>A viagem é curta: não enviamos aviso de chegada.</p> : null}
           {letter.notice === "queued" ? (
-            <p>Quando estiver perto, avisamos você e quem recebe por e-mail e por WhatsApp.</p>
+            <p>Quando estiver perto, avisamos você. Quem recebe também é avisado, depois de abrir o link e entrar na conta.</p>
           ) : null}
-          {letter.notice === "sent" ? <p>O aviso de que está chegando já foi para os dois.</p> : null}
+          {letter.notice === "sent" ? <p>O aviso de que está chegando já saiu.</p> : null}
           {letter.notice === "unconfigured" ? (
             <p>O aviso de chegada espera o e-mail e o WhatsApp estarem ligados.</p>
           ) : null}
