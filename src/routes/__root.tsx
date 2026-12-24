@@ -100,7 +100,7 @@ export const Route = createRootRoute({
       { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
         rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Alex+Brush&family=Allura&family=Caveat:wght@500;700&family=Cinzel:wght@400;600&family=Comfortaa:wght@400;700&family=Cookie&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=DM+Sans:ital,wght@0,400;0,700;1,400&family=Dancing+Script:wght@400;700&family=EB+Garamond:ital,wght@0,400;0,600;1,400&family=Figtree:wght@400;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Great+Vibes&family=Homemade+Apple&family=Indie+Flower&family=Karla:ital,wght@0,400;0,700;1,400&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,600;1,400&family=Marck+Script&family=Nunito:ital,wght@0,400;0,700;1,400&family=Outfit:wght@400;600;700&family=Pacifico&family=Parisienne&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Quicksand:wght@400;600;700&family=Sacramento&family=Satisfy&family=Spectral:ital,wght@0,400;0,600;1,400&family=Tangerine:wght@400;700&family=Yeseva+One&display=swap",
+        href: "https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,700;1,500&family=Figtree:wght@400;600;700&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,700;1,9..144,500&display=swap",
       },
     ],
     // Inline cedo: o HUD da Netlify injeta #nl-badge-frame depois do HTML.

@@ -49,6 +49,8 @@ export function SendCeremony({ letter, extra }: Props) {
       <EnvelopeLetter
         mode="close"
         designId={letter.designId ?? "classico"}
+        envelopeId={letter.envelopeId}
+        sealId={letter.sealId}
         fromName={shownFromName(letter, "public")}
         toName={letter.toName}
         body={letter.body || pagesPlainText(letter.pages ?? [])}

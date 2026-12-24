@@ -16,6 +16,8 @@ import { sendServerPurchase } from "@/lib/server/attribution";
 import { placeLetter, precheckLetter, resolveCoupon, type CheckoutInput } from "@/lib/server/shop";
 import { couponCut } from "@/lib/coupon-rules";
 import { ANONYMOUS_FEE_BRL, SCHEDULE_FEE_BRL } from "@/lib/delivery";
+import { extrasTotal, parseExtraPrices, type ExtraPrices } from "@/lib/envelopes";
+import { builtInPaper } from "@/lib/designs";
 import type { PaidResult } from "@/lib/payments-types";
 
 type Sql = Awaited<ReturnType<typeof getSql>>;
@@ -40,18 +42,26 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export async function serverCartTotal(
   sql: Sql,
   userId: string,
-  data: Pick<CheckoutInput, "templateId" | "messengerId" | "couponCode" | "anonymous" | "scheduled" | "useCredit" | "cartScheduled">,
+  data: Pick<CheckoutInput, "templateId" | "messengerId" | "couponCode" | "anonymous" | "scheduled" | "useCredit" | "cartScheduled" | "envelopeId" | "sealId" | "effectId">,
 ) {
   const m = await sql<{ price_brl: number }>`select price_brl from messengers_catalog where id = ${data.messengerId} limit 1`;
   if (!m[0]) throw new Error("Mensageiro indisponível.");
   const t = await sql<{ paid: boolean; price_brl: number }>`select paid, price_brl from templates where id = ${data.templateId} limit 1`;
-  let total = Number(m[0].price_brl) + (t[0]?.paid ? Number(t[0].price_brl) : 0);
+  // Papel que ainda não está no banco: vale o preço da lista do app (o mesmo que a tela mostrou).
+  const paper = t[0] ?? builtInPaper(data.templateId);
+  if (!paper) throw new Error("Papel indisponível.");
+  let total = Number(m[0].price_brl) + (paper.paid ? Number(paper.price_brl) : 0);
+  let extraPrices: ExtraPrices = {};
   const settings = new Map<string, number>();
   try {
     const r = await sql<{ key: string; value: string }>`
-      select key, value from app_settings where key in ('anonymous_fee', 'schedule_fee')
+      select key, value from app_settings where key in ('anonymous_fee', 'schedule_fee', 'extras_precos')
     `;
     for (const row of r) {
+      if (row.key === "extras_precos") {
+        extraPrices = parseExtraPrices(row.value);
+        continue;
+      }
       const v = Number(row.value);
       if (Number.isFinite(v) && v >= 0) settings.set(row.key, round2(v));
     }
@@ -60,6 +70,7 @@ export async function serverCartTotal(
   }
   if (data.anonymous) total += settings.get("anonymous_fee") ?? ANONYMOUS_FEE_BRL;
   if (data.cartScheduled ?? data.scheduled) total += settings.get("schedule_fee") ?? SCHEDULE_FEE_BRL;
+  total += extrasTotal(data, extraPrices);
   total = round2(total);
   if (data.couponCode) {
     // Regras (AMOR: login, 2º envio, 1x por conta) conferidas aqui. Cupom comum inválido = sem desconto.

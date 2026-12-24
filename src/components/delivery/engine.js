@@ -12,6 +12,8 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { buildScene, softTex } from './scenes.js';
+import { criarEnvelope, vestirEnvelope } from './envelope3d.js';
+import { criarPalcoEnvelope } from './palcoEnvelope.js';
 import { TIER } from './tier.js';
 import { criarPalpebras, dadosDosOlhos } from '../animals3d/palpebras.js';
 import { acabar } from '../animals3d/acabamento.js';
@@ -157,6 +159,10 @@ for (const cl of gltf.animations) for (const tr of cl.tracks) { const v = tr.val
   for (let k = 0; k < c; k++) v[k] = 2 * v[c + k] - v[2 * c + k];
   if (c === 4 && /quaternion/.test(tr.name)) { const l = Math.hypot(v[0], v[1], v[2], v[3]) || 1; for (let k = 0; k < 4; k++) v[k] /= l; } }
 const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
+const ESCOLHA = options.escolha || {}; const carregados = [];
+/** Ajuste fino do envelope em cada animal (giro para a aba ficar em pé, folga do corpo). */
+const VESTE = {};
+const mostraEnvelope = (inst, v) => { const e = inst && inst.envelope; if (!e) return; if (e.userData.novo) e.userData.novo.visible = v; else e.visible = v; };
 function instance(renderer) {
   const root = skClone(gltf.scene); root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
   // pelo/pena em camadas pedem MSAA; sem ele (GPU fraca) o corte dos fios é seco
@@ -185,7 +191,9 @@ function instance(renderer) {
     if (once) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     return a;
   };
-  return { root, mixer, act, ac, branch: root.getObjectByName('Branch'), envelope: root.getObjectByName('Envelope'), bundleMesh: root.getObjectByName('Bundle') };
+  const envelope = root.getObjectByName('Envelope');
+  if (envelope) { const m = criarEnvelope({ ...ESCOLHA, mini: true, paintNames: options.paintNames }); const g = vestirEnvelope(envelope, m, VESTE[AID]); if (g) { carregados.push(m); envelope.userData.novo = g; m.grupo.traverse((o) => { o.frustumCulled = false; }); } }
+  return { root, mixer, act, ac, branch: root.getObjectByName('Branch'), envelope, bundleMesh: root.getObjectByName('Bundle') };
 }
 
 // ---------- sound ----------
@@ -407,7 +415,7 @@ if (perch.branch) perch.branch.visible = false;
 perch.root.traverse((o) => { if (o.isMesh) { o.receiveShadow = true; } });
 if (SET.sink) perch.root.position.y = SET.sink;
 const ENV_HIDDEN = { turtle: 1, plane: 1 }[AID]; // pony/donkey: the letter peeks out of the satchel during the carry
-if ((ENV_HIDDEN || AID === 'stork') && perch.envelope) perch.envelope.visible = false;
+if (ENV_HIDDEN || AID === 'stork') mostraEnvelope(perch, false);
 let bundleCarried = AID === 'stork';
 const MB = AID === 'stork' && !!perch.bundleMesh; /* r7s: the carried bundle is a clay mesh skinned to the head bone inside the glb */
 // soft contact shadow (cblob) that follows the animal's root bone
@@ -504,15 +512,9 @@ function updRipples(dt) {
 }
 
 // ----- the travelling envelope used in every delivery -----
+// É sempre o envelope escolhido: no bico, na boca, nas costas, no mapa e na entrega.
 function miniEnvelope() {
-  const g = new THREE.Group(); const w = 0.16, h = 0.11;
-  const pm = new THREE.MeshStandardMaterial({ color: 0xf6ecd8, roughness: 0.8 }), fm = new THREE.MeshStandardMaterial({ color: 0xecdcbc, roughness: 0.85, side: THREE.DoubleSide });
-  const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.012), pm); b.castShadow = true; g.add(b);
-  const fl = new THREE.Shape(); fl.moveTo(-w / 2, h / 2); fl.lineTo(w / 2, h / 2); fl.lineTo(0, -h * 0.1); fl.lineTo(-w / 2, h / 2);
-  const f = new THREE.Mesh(new THREE.ShapeGeometry(fl), fm); f.position.z = 0.0065; g.add(f);
-  const hs = new THREE.Shape(); hs.moveTo(0, -0.012); hs.bezierCurveTo(-0.002, -0.008, -0.016, -0.002, -0.014, 0.006); hs.bezierCurveTo(-0.012, 0.013, -0.003, 0.014, 0, 0.007); hs.bezierCurveTo(0.003, 0.014, 0.012, 0.013, 0.014, 0.006); hs.bezierCurveTo(0.016, -0.002, 0.002, -0.008, 0, -0.012);
-  const hm = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: 0.004, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xe85a7a, roughness: 0.3 })); hm.position.set(0, -0.004, 0.007); hm.scale.setScalar(1.3); g.add(hm);
-  g.scale.setScalar(HGT / 0.62); return g;
+  const m = criarEnvelope({ ...ESCOLHA, mini: true, paintNames: options.paintNames }); carregados.push(m); m.grupo.scale.setScalar(0.1); const g = new THREE.Group(); g.add(m.grupo); g.scale.setScalar(HGT / 0.62); return g;
 }
 const penv = miniEnvelope(); penv.visible = false; ss.add(penv);
 // parachute for the plane drop
@@ -526,8 +528,8 @@ const bundle = new THREE.Group(); { const cm = new THREE.MeshStandardMaterial({ 
     const dot = new THREE.Mesh(new THREE.SphereGeometry(0.006, 6, 4), dots); dot.position.set(0.07, 0, 0.0); m.add(dot); }
   bundle.userData.flaps = flaps; const knot = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), cm); knot.position.y = 0.15; bundle.add(knot); bundle.userData.knot = knot; bundle.visible = false; bundle.scale.setScalar(HGT / 0.62); ss.add(bundle); }
 const mapBundle = map3dOk && AID === 'stork' && !MB ? bundle.clone(true) : null;
-if (MB && flyer.envelope) flyer.envelope.visible = false;
-if (mapBundle && ms) { mapBundle.visible = true; mapBundle.scale.setScalar((HGT / 0.62) * FLY_SCALE); ms.add(mapBundle); if (flyer.envelope) flyer.envelope.visible = false; }
+if (MB) mostraEnvelope(flyer, false);
+if (mapBundle && ms) { mapBundle.visible = true; mapBundle.scale.setScalar((HGT / 0.62) * FLY_SCALE); ms.add(mapBundle); mostraEnvelope(flyer, false); }
 
 // envelope carry position (works for skinned or bone-parented envelope)
 const _v = new THREE.Vector3(), _m = new THREE.Matrix4();
@@ -571,7 +573,7 @@ const fol = []; // per-frame followers (functions returning false when done)
 function startArrival(opts) {
   $('arrival').classList.remove('hidden');
   if (stageReady) fit(sr, scam, stageEl);
-  if (envReady) fit(er, ecam, envEl);
+  if (envReady) fitEnv();
   if (!(opts && opts.quiet)) $('arrival').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   if (!stageReady) {
     stageState = 'waiting';
@@ -614,7 +616,7 @@ function camMove(pos, tgt, ms) {
 const fwd = new THREE.Vector3(0, 0, 1);
 function deliverEnvelope(D) {
   const p = new THREE.Vector3(); const land = new THREE.Vector3();
-  const show = () => { if (perch.envelope) perch.envelope.visible = false; carryPos(p); penv.position.copy(p); penv.visible = true; };
+  const show = () => { mostraEnvelope(perch, false); carryPos(p); penv.position.copy(p); penv.visible = true; };
   const rel = { pigeon: 0.34, stork: 0.6, swan: 0.4, plane: 0.4, horse: 0.6, donkey: 0.55, dog: 0.38, cat: 0.33, turtle: 0.5 }[AID] * D;
   const sndAt = { donkey: 0.6, dog: 0.62, cat: 0.12 }[AID] ?? (rel / D);
   at(sndAt * D, () => play('deliver'));
@@ -736,13 +738,16 @@ function flyEnvelope() {
 function flyEnvelopeNow() {
   autoOpenEnv = true;
   const p = penv.visible ? penv.getWorldPosition(new THREE.Vector3()) : carryPos(new THREE.Vector3()); p.project(scam);
-  const r = $('stage').getBoundingClientRect(), e = $('envc').getBoundingClientRect();
-  const x0 = r.left + (p.x * 0.5 + 0.5) * r.width - 45, y0 = r.top + (-p.y * 0.5 + 0.5) * r.height - 30;
-  const x1 = e.left + e.width / 2 - 45, y1 = e.top + e.height / 2 - 30;
-  penv.visible = false; chute.visible = false; bundle.visible = false; const f = $('flyer'); f.style.display = 'block';
+  const r = $('stage').getBoundingClientRect(), e = $('envc').getBoundingClientRect(), f = $('flyer');
+  // o voo leva a foto do envelope 3D e termina no mesmo tamanho e lugar em que ele está no cartão
+  try { f.replaceChildren(PE.foto()); f.classList.add('is-foto'); } catch (err) {}
+  f.style.width = e.width + 'px'; f.style.height = e.height + 'px'; f.style.left = '0'; f.style.top = '0';
+  const x0 = r.left + (p.x * 0.5 + 0.5) * r.width - e.width / 2, y0 = r.top + (-p.y * 0.5 + 0.5) * r.height - e.height / 2, x1 = e.left, y1 = e.top;
+  penv.visible = false; chute.visible = false; bundle.visible = false; f.style.display = 'block';
   camMove(C0.clone(), T0.clone(), 1400);
-  const anim = f.animate([{ transform: `translate(${x0}px,${y0}px) scale(.5) rotate(-8deg)` }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 120}px) scale(1.1) rotate(10deg)`, offset: 0.5 }, { transform: `translate(${x1}px,${y1}px) scale(1.6) rotate(0deg)` }], { duration: reduced ? 1 : 1100, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
-  anim.onfinish = () => { f.style.display = 'none'; showEnvelope(); $('hint').textContent = `Carta entregue ♥ Toque ${AN.n.startsWith('A ') ? 'na' : 'no'} ${AN.n.slice(2).toLowerCase()} para fazer carinho`; };
+  const T = (x, y, k, a) => ({ transform: `translate(${x}px,${y}px) scale(${k}) rotate(${a}deg)` });
+  const anim = f.animate([T(x0, y0, 0.16, -8), { ...T((x0 + x1) / 2, Math.min(y0, y1) - 90, 0.62, 9), offset: 0.52 }, T(x1, y1, 1, 0)], { duration: reduced ? 1 : 1250, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
+  anim.onfinish = () => { env.visible = true; showEnvelope(true); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.display = 'none'; })); $('hint').textContent = `Carta entregue ♥ Toque ${AN.n.startsWith('A ') ? 'na' : 'no'} ${AN.n.slice(2).toLowerCase()} para fazer carinho`; };
 }
 // camera collision: keep the camera outside prop volumes (vertical cylinders) and above the ground
 function keepCamClear() {
@@ -765,11 +770,12 @@ function stageTick(dt, t) {
   if (SET.ripples && stageState !== 'arriving') { idleFx += dt; if (idleFx > 1.6) { idleFx = 0; const p = rootBone.getWorldPosition(new THREE.Vector3()); if (AID === 'swan') ripple(p.x, p.z, 0.004, 0.18, 2.6); else ripple(1.15 + (Math.random() - 0.5), -0.55 + (Math.random() - 0.5), -0.015, 0.05, 2.2); } }
   if (orbit.enabled) orbit.update();
   keepCamClear();
-  if (onScreen(stageEl)) sr.render(ss, scam);
+  if (!semDesenho && onScreen(stageEl)) sr.render(ss, scam);
 }
 
 // ---------- 3. envelope panel ----------
 const envEl = $('envc').parentElement;
+function fitEnv() { fit(er, ecam, envEl); ecam.position.z = 3.4 * Math.max(1, 0.86 / ecam.aspect); }
 let envReady = true;
 let er;
 try {
@@ -785,223 +791,22 @@ try {
     info: { render: { calls: 0, triangles: 0 }, memory: { geometries: 0, textures: 0 } },
   };
 }
-const es = new THREE.Scene(); lights(es);
-const rim = new THREE.DirectionalLight(0xffe2ea, 0.8); rim.position.set(-3, 2, -2); es.add(rim);
-const ecam = new THREE.PerspectiveCamera(35, 1, 0.1, 50); ecam.position.set(0, 0.1, 3.4); ecam.lookAt(0, 0, 0);
-const env = new THREE.Group(); env.visible = false; es.add(env);
-const paperTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#f3e7d1'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${150 + Math.random() * 60},${120 + Math.random() * 50},${80},${Math.random() * 0.06})`; g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 2, 1); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
-const paper = new THREE.MeshStandardMaterial({ color: 0xffffff, map: paperTex, roughness: 0.85 });
-const paperIn = new THREE.MeshStandardMaterial({ color: 0xe9d6b4, roughness: 0.9, side: THREE.DoubleSide });
-const paperFold = new THREE.MeshStandardMaterial({ color: 0xf6ecdb, map: paperTex, roughness: 0.85, side: THREE.DoubleSide });
-const rose = new THREE.MeshStandardMaterial({ color: 0xe85a7a, roughness: 0.3, metalness: 0.05 });
-const W = 1.6, H = 1.05, D = 0.07;
-const rbox = (w, h, d, r) => { const s = new THREE.Shape(); s.moveTo(-w / 2 + r, -h / 2); s.lineTo(w / 2 - r, -h / 2); s.quadraticCurveTo(w / 2, -h / 2, w / 2, -h / 2 + r); s.lineTo(w / 2, h / 2 - r); s.quadraticCurveTo(w / 2, h / 2, w / 2 - r, h / 2); s.lineTo(-w / 2 + r, h / 2); s.quadraticCurveTo(-w / 2, h / 2, -w / 2, h / 2 - r); s.lineTo(-w / 2, -h / 2 + r); s.quadraticCurveTo(-w / 2, -h / 2, -w / 2 + r, -h / 2); const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3 }); g.translate(0, 0, -d / 2); return g; };
-const back = new THREE.Mesh(rbox(W, H, D, 0.05), paper); env.add(back);
-const inner = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.06, H - 0.06), paperIn); inner.position.z = D / 2 + 0.013; env.add(inner);
-const tri = (pts, mat, z, depth = 0.012) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); pts.slice(1).forEach((p) => s.lineTo(...p)); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.004, bevelSegments: 2 }), mat); m.position.z = z; return m; };
-// front pocket (letter sits between inner and pocket)
-const pocket = new THREE.Group(); pocket.position.z = D / 2 + 0.05; env.add(pocket);
-pocket.add(tri([[-W / 2, -H / 2], [0, 0.0], [-W / 2, H / 2]], paperFold, 0), tri([[W / 2, -H / 2], [W / 2, H / 2], [0, 0.0]], paperFold, 0.004), tri([[-W / 2, -H / 2], [W / 2, -H / 2], [0, 0.06]], paper, 0.01));
-const flapPivot = new THREE.Group(); flapPivot.position.set(0, H / 2, D / 2 + 0.075); env.add(flapPivot);
-const flapS = new THREE.Shape(); flapS.moveTo(-W / 2, 0); flapS.lineTo(W / 2, 0); flapS.quadraticCurveTo(0.12, -0.5, 0, -0.64); flapS.quadraticCurveTo(-0.12, -0.5, -W / 2, 0);
-const flap = new THREE.Mesh(new THREE.ExtrudeGeometry(flapS, { depth: 0.01, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.004, bevelSegments: 2 }), paperFold); flapPivot.add(flap);
-const hs = new THREE.Shape(); hs.moveTo(0, -0.12); hs.bezierCurveTo(-0.02, -0.08, -0.16, -0.02, -0.14, 0.06); hs.bezierCurveTo(-0.12, 0.13, -0.03, 0.14, 0, 0.07); hs.bezierCurveTo(0.03, 0.14, 0.12, 0.13, 0.14, 0.06); hs.bezierCurveTo(0.16, -0.02, 0.02, -0.08, 0, -0.12);
-const seal = new THREE.Group(); seal.position.set(0, -0.6, 0.02); flapPivot.add(seal);
-const waxMat = new THREE.MeshStandardMaterial({ color: 0xc93d5f, roughness: 0.35, transparent: true });
-// R7: ROUND wax disc, only a slight irregular wobble on the rim
-const blob = new THREE.Shape(); for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, r = 0.2 + Math.sin(a * 7 + 0.4) * 0.004 + Math.sin(a * 11 + 2.1) * 0.003 + Math.sin(a * 3 + 1) * 0.003; i ? blob.lineTo(Math.cos(a) * r, Math.sin(a) * r) : blob.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
-const disc = new THREE.Mesh(new THREE.ExtrudeGeometry(blob, { depth: 0.03, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 4, curveSegments: 64 }), waxMat); seal.add(disc);
-const heartMat = new THREE.MeshStandardMaterial({ color: 0xd9506f, roughness: 0.3, metalness: 0.05, transparent: true });
-// embossed heart: low relief INSIDE the circle (max radius ~0.11 < disc 0.2), sitting on the disc face (z 0.05)
-const heart = new THREE.Mesh(new THREE.ExtrudeGeometry(hs, { depth: 0.006, bevelEnabled: true, bevelSize: 0.01, bevelThickness: 0.01, bevelSegments: 4, curveSegments: 24 }), heartMat); heart.scale.set(0.72, 0.72, 1); heart.position.set(0, 0.012, 0.046); seal.add(heart);
-const hit = new THREE.Mesh(new THREE.SphereGeometry(0.32), new THREE.MeshBasicMaterial({ visible: false })); seal.add(hit);
-let realSheet = false;
-let sheetReady = Promise.resolve(false);
-const letterCanvas = document.createElement('canvas');
-letterCanvas.width = 768;
-letterCanvas.height = 1024;
-const letterTex = new THREE.CanvasTexture(letterCanvas);
-letterTex.colorSpace = THREE.SRGBColorSpace;
-letterTex.anisotropy = 4;
-function paintLetter() {
-  const g = letterCanvas.getContext('2d');
-  if (!g) return;
-  const greet = ((options.getLetter && options.getLetter().greeting) || 'Meu amor,').slice(0, 28);
-  const drawGreeting = () => {
-    g.fillStyle = '#e85a7a';
-    g.font = 'italic 42px serif';
-    g.fillText(greet, 48, 84);
-  };
-  const drawFallback = () => {
-    g.fillStyle = '#fbf6f0';
-    g.fillRect(0, 0, letterCanvas.width, letterCanvas.height);
-    g.strokeStyle = 'rgba(196,163,90,.35)';
-    for (let y = 120; y < letterCanvas.height - 40; y += 36) {
-      g.beginPath();
-      g.moveTo(48, y);
-      g.lineTo(letterCanvas.width - 48, y);
-      g.stroke();
-    }
-    drawGreeting();
-    letterTex.needsUpdate = true;
-  };
-  // Evita retângulo preto enquanto a textura carrega.
-  drawFallback();
-  const src = options.designSrc;
-  if (!src) return;
-  // SVG sem width/height falha no drawImage → usa JPG do design.
-  const raster = String(src)
-    .replace(/\/blank-([a-z0-9-]+)\.svg$/i, '/$1.jpg')
-    .replace(/\.svg$/i, '.jpg');
-  const urls = raster === src ? [src] : [raster, src];
-  const loadUrl = (i) => {
-    if (i >= urls.length) return;
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      if (!alive || realSheet) return;
-      try {
-        g.drawImage(img, 0, 0, letterCanvas.width, letterCanvas.height);
-        g.fillStyle = 'rgba(251,246,240,0.14)';
-        g.fillRect(0, 0, letterCanvas.width, letterCanvas.height);
-        drawGreeting();
-        letterTex.needsUpdate = true;
-      } catch (e) {
-        loadUrl(i + 1);
-      }
-    };
-    img.onerror = () => loadUrl(i + 1);
-    img.src = urls[i];
-  };
-  loadUrl(0);
-}
-paintLetter();
-const letterMat = new THREE.MeshBasicMaterial({ map: letterTex, toneMapped: false });
-const letter = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.96, 0.008), letterMat);
-letter.position.set(0, -0.02, D / 2 + 0.03);
-env.add(letter);
-  // Folha de verdade: a 1ª página da carta (papel + textos + adesivos), em 3:4.
-  if (options.paintSheet) {
-    const off = document.createElement('canvas');
-    off.width = letterCanvas.width;
-    off.height = letterCanvas.height;
-    sheetReady = Promise.race([Promise.resolve(options.paintSheet(off)), new Promise((r) => setTimeout(() => r(false), 3500))]);
-    sheetReady.then((ok) => {
-      if (!ok || !alive) return;
-      try {
-        off.getContext('2d').getImageData(0, 0, 1, 1); // canvas "sujo" (CORS) não vira textura
-        const g = letterCanvas.getContext('2d');
-        g.clearRect(0, 0, letterCanvas.width, letterCanvas.height);
-        g.drawImage(off, 0, 0);
-        realSheet = true;
-        letterTex.needsUpdate = true;
-      } catch (e) { /* fica a folha genérica */ }
-    }, () => {});
-  }
-  // Frente do envelope: Para (destaque) e De (menor).
-  if (options.paintNames) {
-    const nc = document.createElement('canvas');
-    nc.width = 1024;
-    nc.height = 280;
-    options.paintNames(nc);
-    const nt = new THREE.CanvasTexture(nc);
-    nt.colorSpace = THREE.SRGBColorSpace;
-    nt.anisotropy = 4;
-    const names = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.25), new THREE.MeshBasicMaterial({ map: nt, transparent: true, toneMapped: false, depthWrite: false }));
-    names.position.set(0, -0.375, D / 2 + 0.05 + 0.032);
-    env.add(names);
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (!alive) return; options.paintNames(nc); nt.needsUpdate = true; });
-  }
-const easeOutBack = (u) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(u - 1, 3) + c1 * Math.pow(u - 1, 2); };
-const easeOutCubic = (u) => 1 - Math.pow(1 - u, 3);
-const easeInOut = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
-let envState = 'none', floatAmt = 1;
-function showEnvelope() {
-  paintLetter();
-  env.visible = true; envState = 'revealing';
-  tween(reduced ? 1 : 1100, (k, u) => { const b = easeOutBack(u); env.scale.setScalar(Math.max(0.01, b)); env.rotation.y = (1 - easeOutCubic(u)) * -2.2; env.position.y = (1 - easeOutCubic(u)) * -0.6; }, () => {
-    envState = 'closed';
+if (envReady) er.setPixelRatio(Math.min(devicePixelRatio, Math.max(TIER.dpr, 1.5)));
+// Envelope, selo e folha escolhidos por quem escreveu (options.escolha + options.paintSheet).
+const PE = criarPalcoEnvelope({ $, renderer: envReady ? er : null, tween, reduced, vivo: () => alive, options: { ...options, escolha: ESCOLHA } });
+const ecam = PE.cam, env = PE.env; env.visible = false; PE.estado = 'none';
+/** O envelope aparece no cartão. Se veio voando do palco, chega inteiro: sem sumir e surgir. */
+function showEnvelope(voou) {
+  env.visible = true; PE.estado = 'revealing';
+  tween(reduced ? 1 : voou ? 620 : 1100, (k, u) => {
+    if (voou) { env.scale.setScalar(1 + 0.05 * Math.sin(Math.PI * u) * (1 - u)); return; }
+    env.scale.setScalar(Math.max(0.01, PE.easeOutBack(u))); env.rotation.y = (1 - PE.easeOutCubic(u)) * -2.2; env.position.y = (1 - PE.easeOutCubic(u)) * -0.6;
+  }, () => {
+    PE.estado = 'closed'; env.scale.setScalar(1);
     // Veio do toque no animal: abre sozinho quando o envelope está inteiro na tela.
-    if (autoOpenEnv) { autoOpenEnv = false; Promise.all([whenEnvVisible(), sheetReady]).then(() => { if (alive && envState === 'closed') setTimeout(() => { if (alive && envState === 'closed') openEnv(); }, 250); }); }
+    if (autoOpenEnv) { autoOpenEnv = false; Promise.all([whenEnvVisible(), PE.folhaPronta]).then(() => { setTimeout(() => { if (alive && PE.estado === 'closed') PE.abre(); }, 420); }); }
   });
   $('envTitle').textContent = 'Uma carta para você'; $('envHint').textContent = 'Toque no selo para abrir'; $('envHint').classList.remove('dim');
-}
-function envTap(ev) {
-  if (envState === 'open') { openLetter(); return; }
-  if (envState !== 'closed') return;
-  const r = ev.target.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1), ecam);
-  if (!ray.intersectObject(seal, true).length) return;
-  openEnv();
-}
-let envDown = null, envDrag = false, envTapAt = 0;
-$('envc').addEventListener('pointerdown', (e) => { envDown = [e.clientX, e.clientY]; envDrag = false; });
-$('envc').addEventListener('pointermove', (e) => { if (envDown && Math.hypot(e.clientX - envDown[0], e.clientY - envDown[1]) > (e.pointerType === 'touch' ? 12 : 6)) envDrag = true; });
-$('envc').addEventListener('pointercancel', () => { envDown = null; envDrag = false; });
-$('envc').addEventListener('pointerup', (e) => {
-  const wasDrag = envDrag;
-  envDown = null;
-  if (!e.pointerType || e.pointerType === 'mouse' || wasDrag) { envDrag = false; return; }
-  envDrag = false;
-  envTapAt = performance.now();
-  envTap(e);
-});
-$('envc').addEventListener('click', (ev) => {
-  if (performance.now() - envTapAt < 800) return;
-  envTap(ev);
-});
-function openEnv() {
-  envState = 'opening'; $('envHint').textContent = 'Abrindo…';
-  tween(220, (k, u) => (floatAmt = 1 - u));
-  // 1. seal pops
-  tween(280, (k, u) => seal.scale.setScalar(1 + 0.45 * easeOutBack(u)), () =>
-    tween(520, (k, u) => { const e = easeOutCubic(u); seal.position.z = 0.02 + e * 1.4; seal.position.y = -0.6 + e * 0.5; seal.rotation.z = e * 3; seal.scale.setScalar(1.45 * (1 - u) + 0.01); waxMat.opacity = heartMat.opacity = 1 - u; }, () => {
-      seal.visible = false;
-      // 2. flap opens (eased), goes behind letter once past vertical
-      // R7: the flap opens fully FIRST: swings up to vertical, its hinge slides back onto the back panel (behind the letter plane)
-      // while it stands above the top edge, then it leans back past vertical. Only then does the letter move.
-      tween(1000, (k, u) => { const e = easeInOut(u); flapPivot.rotation.x = -Math.PI * 1.18 * e; const v = Math.min(1, Math.max(0, (e - 0.8) / 0.08)); flapPivot.position.z = (D / 2 + 0.075) * (1 - v) + (D / 2 + 0.004) * v; }, () => {
-        // 3. letter slides out
-        tween(950, (k, u) => { const e = easeInOut(u); letter.position.y = -0.02 + e * 1.07; }, () =>
-          tween(450, (k, u) => { const e = easeOutCubic(u); letter.position.z = D / 2 + 0.03 + e * 0.9; letter.rotation.x = -0.15 * e; }, () => { envState = 'open'; openLetter(true); }));
-      });
-    }));
-}
-function openLetter(fromEnv) {
-  paintLetter();
-  const o = $('letter');
-  if (fromEnv) {
-    const p = new THREE.Vector3(); letter.getWorldPosition(p); p.project(ecam);
-    const r = $('envc').getBoundingClientRect(); const x = r.left + (p.x * 0.5 + 0.5) * r.width, y = r.top + (-p.y * 0.5 + 0.5) * r.height;
-    o.style.setProperty('--tx', (x - innerWidth / 2) + 'px'); o.style.setProperty('--ty', (y - innerHeight / 2) + 'px');
-  }
-  requestAnimationFrame(() => { o.classList.add('open'); o.setAttribute('aria-hidden', 'false'); if (options.onOpened) options.onOpened(); });
-  $('envHint').textContent = 'Toque na carta para ler de novo';
-}
-// R7d: closing plays the opening in reverse: overlay shrinks onto the 3D letter, letter tilts back and slides down into the
-// pocket (same x/z plane it came out on -> no intersections), the flap closes (eased, hinge slides forward again while it is
-// vertical, mirror of the opening), then the round wax seal reappears with a small pop and the envelope floats again.
-function closeEnv() {
-  if (envState !== 'open') return;
-  envState = 'closing'; $('envHint').textContent = 'Guardando…';
-  tween(450, (k, u) => { const e = easeInOut(u); letter.position.z = D / 2 + 0.03 + (1 - e) * 0.9; letter.rotation.x = -0.15 * (1 - e); }, () =>
-    tween(950, (k, u) => { const e = easeInOut(u); letter.position.y = -0.02 + (1 - e) * 1.07; }, () =>
-      tween(1000, (k, u) => { const e = 1 - easeInOut(u); flapPivot.rotation.x = -Math.PI * 1.18 * e; const v = Math.min(1, Math.max(0, (e - 0.8) / 0.08)); flapPivot.position.z = (D / 2 + 0.075) * (1 - v) + (D / 2 + 0.004) * v; }, () => {
-        flapPivot.rotation.x = 0; flapPivot.position.z = D / 2 + 0.075;
-        seal.visible = true; seal.position.set(0, -0.6, 0.02); seal.rotation.z = 0; waxMat.opacity = heartMat.opacity = 1;
-        // seal reappears: grows in, overshoots and settles with a small pop
-        tween(420, (k, u) => seal.scale.setScalar(Math.max(0.01, easeOutBack(u) * (1 + 0.12 * Math.sin(Math.PI * u)))), () => {
-          seal.scale.setScalar(1); tween(400, (k, u) => (floatAmt = u)); envState = 'closed';
-          $('envHint').textContent = 'Toque no selo para abrir';
-        });
-      })));
-}
-function closeLetter() {
-  const o = $('letter'); if (!o.classList.contains('open')) return;
-  const p = new THREE.Vector3(); letter.getWorldPosition(p); p.project(ecam);
-  const r = $('envc').getBoundingClientRect(); const x = r.left + (p.x * 0.5 + 0.5) * r.width, y = r.top + (-p.y * 0.5 + 0.5) * r.height;
-  o.style.setProperty('--tx', (x - innerWidth / 2) + 'px'); o.style.setProperty('--ty', (y - innerHeight / 2) + 'px');
-  o.classList.remove('open'); o.setAttribute('aria-hidden', 'true');
-  tween(reduced ? 1 : 620, () => {}, () => closeEnv());
 }
 function openRead() {
   const o = $('letter');
@@ -1011,11 +816,14 @@ function openRead() {
   if (options.onOpened) options.onOpened();
 }
 root.__openRead = openRead;
-$('close').onclick = () => closeLetter();
-$('letter').addEventListener('click', (e) => { if (e.target.id === 'letter') $('close').onclick(); });
+const fechaCarta = () => { const o = $('letter'); if (!o.classList.contains('open')) return; if (PE.estado === 'open') PE.fechaFolha(); else { o.classList.remove('open'); o.setAttribute('aria-hidden', 'true'); } };
+$('close').onclick = fechaCarta;
+$('letter').addEventListener('click', (e) => { if (e.target.id === 'letter') fechaCarta(); });
+listen(window, 'keydown', (e) => { if (e.key === 'Escape') fechaCarta(); });
 
 // ---------- loop (fixed-step capable for deterministic QA) ----------
 let lastNow = null, paused = false, simClock = 0, mapFrames = 40;
+let semDesenho = false; // só nas conferências (window.__demo): anda o tempo sem pintar
 function advance(dt) {
   simClock += dt; simMs = simClock * 1000; simT = simClock; const t = simClock;
   runTweens(simMs); runEvents();
@@ -1065,12 +873,12 @@ function advance(dt) {
       tellDelivered();
     }
   }
-  if (map3dOk && ms && mc && onScreen(mapEl) && (!arrived || mapFrames-- > 0)) mr.render(ms, mc);
+  if (!semDesenho && map3dOk && ms && mc && onScreen(mapEl) && (!arrived || mapFrames-- > 0)) mr.render(ms, mc);
   if (!$('arrival').classList.contains('hidden')) {
     if (stageReady) stageTick(dt, t);
     if (envReady) {
-      if (env.visible && !reduced && (envState === 'closed' || envState === 'opening')) { const f = floatAmt; env.position.y = Math.sin(t * 1.3) * 0.05 * f; env.rotation.y = Math.sin(t * 0.8) * 0.16 * f; env.rotation.x = Math.sin(t * 1.1) * 0.05 * f; env.rotation.z = Math.sin(t * 0.7) * 0.025 * f; }
-      if (onScreen(envEl)) er.render(es, ecam);
+PE.flutua(t);
+      if (!semDesenho && onScreen(envEl)) er.render(PE.cena, ecam);
     }
   }
 }
@@ -1104,7 +912,7 @@ function onMapResize() {
   refreshMapLayout();
   fit(mr, mc, mapEl);
   if (stageReady) fit(sr, scam, stageEl);
-  if (envReady) fit(er, ecam, envEl);
+  if (envReady) fitEnv();
 }
 listen(window, 'resize', onMapResize);
 listen(document, 'visibilitychange', () => { lastNow = null; if (!document.hidden) onMapResize(); });
@@ -1127,9 +935,10 @@ setTimeout(() => { if (alive) onMapResize(); }, 450);
 window.__demo = {
 
 
-  skip: () => $('skip').click(), state: () => ({ progress, stageState, envState, t: simClock, yaw: yawS, bank, tScale, x: yawG.position.x, z: yawG.position.z, y: bankG.position.y, gliding, calls: sr.info.render.calls, tris: sr.info.render.triangles, mcalls: mr.info.render.calls, cam: [+scam.position.x.toFixed(3), +scam.position.y.toFixed(3), +scam.position.z.toFixed(3)] }),
+  skip: () => $('skip').click(), state: () => ({ progress, stageState, envState: PE.estado, t: simClock, yaw: yawS, bank, tScale, x: yawG.position.x, z: yawG.position.z, y: bankG.position.y, gliding, calls: sr.info.render.calls, tris: sr.info.render.triangles, mcalls: mr.info.render.calls, cam: [+scam.position.x.toFixed(3), +scam.position.y.toFixed(3), +scam.position.z.toFixed(3)] }),
   pause: () => { paused = true; }, resume: () => { paused = false; lastNow = null; },
-  step: (sec, fps = 30) => { const n = Math.max(1, Math.round(sec * fps)); for (let i = 0; i < n; i++) advance(1 / fps); return simClock; },
+  step: (sec, fps = 30) => { const n = Math.max(1, Math.round(sec * fps)); semDesenho = true; try { for (let i = 0; i < n; i++) advance(1 / fps); } finally { semDesenho = false; } return simClock; },
+  foto: (qual = 'stage', az, el, dist, alvo) => { if (qual === 'stage') { if (az !== undefined) { const c = alvo === 'env' && perch.envelope ? new THREE.Box3().setFromObject(perch.envelope).getCenter(new THREE.Vector3()) : orbit.target; scam.position.setFromSpherical(new THREE.Spherical(dist, el, az)).add(c); scam.lookAt(c); } sr.render(ss, scam); return $('stage').toDataURL('image/jpeg', 0.9); } if (qual === 'mapa') { mr.render(ms, mc); return $('mapfx').toDataURL(); } er.render(PE.cena, ecam); return $('envc').toDataURL('image/jpeg', 0.9); },
   clickStage: () => { const r = $('stage').getBoundingClientRect(); $('stage').dispatchEvent(new MouseEvent('click', { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true })); },
   eyecam: (az, dist) => { orbit.enabled = false; perch.root.updateMatrixWorld(true); const h = headPos(new THREE.Vector3()); const bt = beakTip(new THREE.Vector3()); let c = AID === 'plane' || !BEAKBONE ? h : h.clone().lerp(bt, 0.25); if (lids.length) { setLids(1); const bx = new THREE.Box3(); lids.forEach((l) => { l.computeBoundingBox && l.computeBoundingBox(); bx.union(new THREE.Box3().setFromObject(l, true)); }); if (!bx.isEmpty()) c = bx.getCenter(new THREE.Vector3()); } const yaw = perch.root.rotation.y; scam.position.set(c.x + Math.sin(yaw + az) * dist, c.y + dist * 0.15, c.z + Math.cos(yaw + az) * dist); scam.lookAt(c); scam.updateMatrixWorld(); },
   camera: (az, el, dist) => { const s = new THREE.Spherical(dist, el, az); scam.position.setFromSpherical(s).add(orbit.target); scam.lookAt(orbit.target); },
@@ -1139,17 +948,7 @@ window.__demo = {
     const ws = new THREE.Vector3(); perch.root.getWorldScale(ws);
     return { p: out, s: +ws.x.toFixed(4), st: stageState, bundle: AID === 'stork' ? [bundle.visible, mapBundle ? mapBundle.visible && yawG.visible : false, perch.envelope ? perch.envelope.visible : null, MB ? perch.bundleMesh.visible : null, MB ? flyer.bundleMesh.visible && yawG.visible : null] : null, penv: penv.visible }; },
   snapNames: () => { const n = []; perch.root.traverse((o) => { if (o.isBone) n.push(o.name); }); return n; },
-  envShow: () => { if (envState === 'none') showEnvelope(); }, envOpen: () => { if (envState === 'closed') openEnv(); }, envClose: () => closeEnv(), read: () => openRead(), envCam: (x, y, z) => { ecam.position.set(x, y, z); ecam.lookAt(0, 0.3, 0); },
-  envCheck: () => { // R7: letter vs flap/back/pocket/inner interpenetration (points of each part inside the letter box and vice versa)
-    env.updateMatrixWorld(true); const res = {}; const inv = new THREE.Matrix4().copy(letter.matrixWorld).invert(); const v = new THREE.Vector3();
-    const hx = 1.42 / 2 - 0.001, hy = 0.95 / 2 - 0.001, hz = 0.004 + 0.001;
-    const parts = { flap, back, inner, pocket0: pocket.children[0], pocket1: pocket.children[1], pocket2: pocket.children[2] };
-    for (const [k, m] of Object.entries(parts)) { const P = m.geometry.attributes.position; let n = 0; for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(inv); if (Math.abs(v.x) < hx && Math.abs(v.y) < hy && Math.abs(v.z) < hz) n++; }
-      // and letter sample points inside the part's local bounding box (only for thin, convex-ish parts)
-      if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox.clone().expandByScalar(-0.002); const im = new THREE.Matrix4().copy(m.matrixWorld).invert(); let q = 0;
-      for (let ix = -10; ix <= 10; ix++) for (let iy = -7; iy <= 7; iy++) { v.set(ix / 10 * hx, iy / 7 * hy, 0).applyMatrix4(letter.matrixWorld).applyMatrix4(im); if (k !== 'pocket0' && k !== 'pocket1' && k !== 'pocket2' && bb.containsPoint(v)) q++; }
-      res[k] = [n, q]; }
-    return { state: envState, flapRot: +flapPivot.rotation.x.toFixed(3), flapZ: +flapPivot.position.z.toFixed(3), letterY: +letter.position.y.toFixed(3), letterZ: +letter.position.z.toFixed(3), hits: res }; },
+  envShow: () => { if (PE.estado === 'none') showEnvelope(); }, envOpen: () => PE.abre(), envClose: () => fechaCarta(), read: () => openRead(), envCam: (x, y, z) => { ecam.position.set(x, y, z); ecam.lookAt(0, 0.3, 0); },
   footGap: () => { // R7: skinned sole verts -> raycast down onto scene props; also their screen position
     perch.root.updateMatrixWorld(true); let body = null; perch.root.traverse((o) => { if (o.isSkinnedMesh && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
     if (!body) return null;
@@ -1181,6 +980,7 @@ return () => {
   off.forEach((fn) => fn());
   try { if (mapRo) mapRo.disconnect(); } catch (e) {}
   try { orbit.dispose(); } catch (e) {}
+  try { PE.dispose(); carregados.forEach((c) => c.dispose()); } catch (e) {}
   try { if (map) map.remove(); } catch (e) {}
   try { if (sceneApi) sceneApi.dispose(); } catch (e) {}
   loseAllRenderers();

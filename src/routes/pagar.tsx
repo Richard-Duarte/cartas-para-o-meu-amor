@@ -86,6 +86,7 @@ function PayPage() {
       creditBrl: useCredit ? credit : 0,
       anonymous: draft.anonymous,
       scheduled: draft.scheduled,
+      extras: draft,
     });
   }, [draft, couponInfo, credit, useCredit]);
 
@@ -130,6 +131,9 @@ function PayPage() {
       attribution: readAttribution(),
       useCredit: Boolean(useCredit && credit > 0),
       cartScheduled: Boolean(draft.scheduled),
+      envelopeId: draft.envelopeId,
+      sealId: draft.sealId,
+      effectId: draft.effectId,
     };
   }
 
@@ -177,6 +181,9 @@ function PayPage() {
       body: pagesPlainText(draft.pages) || "…",
       pages: draft.pages,
       designId: draft.designId,
+      envelopeId: draft.envelopeId,
+      sealId: draft.sealId,
+      effectId: draft.effectId,
       messengerId: draft.messengerId,
       fromCityId: "sp",
       toCityId: "rj",
@@ -285,6 +292,9 @@ function PayPage() {
       body,
       pages: draft.pages,
       designId: draft.designId,
+      envelopeId: draft.envelopeId,
+      sealId: draft.sealId,
+      effectId: draft.effectId,
       messengerId: draft.messengerId,
       fromCityId: "sp",
       toCityId: "rj",
@@ -401,6 +411,9 @@ function PayPage() {
             <EnvelopeLetter
               mode="read"
               designId={draft.designId}
+              envelopeId={draft.envelopeId}
+              sealId={draft.sealId}
+              effectId={draft.effectId}
               fromName={shownFromName({ fromName: draft.fromName, anonymous: draft.anonymous }, "public")}
               toName={draft.toName}
               body={pagesPlainText(draft.pages)}
@@ -420,14 +433,14 @@ function PayPage() {
                   <b>{formatBrl(getMessenger(draft.messengerId).basePriceBrl)}</b> · {arrivalText}
                 </p>
               </div>
-              <Link to="/escrever" search={{ passo: 3, voltar: "pagar", responder: draft.replyTo?.letterId }} className="chosen-adjust">
+              <Link to="/escrever" search={{ passo: 4, voltar: "pagar", responder: draft.replyTo?.letterId }} className="chosen-adjust">
                 Ajustar
               </Link>
             </div>
           </div>
           <Link
             to="/escrever"
-            search={{ passo: 4, voltar: "pagar", responder: draft.replyTo?.letterId }}
+            search={{ passo: 5, voltar: "pagar", responder: draft.replyTo?.letterId }}
             className="mt-4 inline-block text-sm text-muted underline-offset-4 hover:underline"
           >
             Voltar e ajustar
@@ -443,11 +456,11 @@ function PayPage() {
                 search:
                   kind === "paper"
                     ? { passo: 2, ajustar: "papel", voltar: "pagar", responder: draft.replyTo?.letterId }
-                    : { passo: 3, voltar: "pagar", responder: draft.replyTo?.letterId },
+                    : { passo: kind === "envelope" ? 3 : 4, voltar: "pagar", responder: draft.replyTo?.letterId },
               })
             }
             onBack={() =>
-              void navigate({ to: "/escrever", search: { passo: 4, voltar: "pagar", responder: draft.replyTo?.letterId } })
+              void navigate({ to: "/escrever", search: { passo: 5, voltar: "pagar", responder: draft.replyTo?.letterId } })
             }
           />
           <AmorPromoBanner

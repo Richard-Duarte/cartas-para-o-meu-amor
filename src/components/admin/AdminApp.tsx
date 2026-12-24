@@ -1,5 +1,6 @@
 "use client";
 
+import { EFFECTS, ENVELOPES, SEALS, type ExtraPrices } from "@/lib/envelopes";
 import { useCallback, useEffect, useState } from "react";
 import { formatBrl, formatMoney } from "@/lib/cart";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
@@ -546,6 +547,7 @@ function Affiliates() {
   const [msg, setMsg] = useState("");
   const [anonFee, setAnonFee] = useState(5.9);
   const [scheduleFee, setScheduleFee] = useState(9.9);
+  const [extras, setExtras] = useState<ExtraPrices>({});
   useEffect(() => {
     void listAffiliates().then(setRows).catch(() => setRows([]));
     void listPayouts().then(setPayouts).catch(() => setPayouts([]));
@@ -554,6 +556,7 @@ function Affiliates() {
         setPercent(st.affiliatePercent);
         if (Number.isFinite(st.anonymousFee)) setAnonFee(st.anonymousFee);
         if (Number.isFinite(st.scheduleFee)) setScheduleFee(st.scheduleFee);
+        setExtras(st.extraPrices ?? {});
       })
       .catch(() => {});
   }, []);
@@ -596,7 +599,7 @@ function Affiliates() {
         className="pay-card-form mb-6 mt-10 max-w-sm"
         onSubmit={(e) => {
           e.preventDefault();
-          void saveSettings({ data: { affiliatePercent: percent, anonymousFee: anonFee, scheduleFee } }).then(
+          void saveSettings({ data: { affiliatePercent: percent, anonymousFee: anonFee, scheduleFee, extraPrices: extras } }).then(
             () => setMsg("Preços salvos."),
           );
         }}
@@ -627,6 +630,32 @@ function Affiliates() {
             onChange={(e) => setScheduleFee(Number(e.target.value))}
           />
         </label>
+        {(
+          [
+            ["envelope", "Envelopes", ENVELOPES],
+            ["selo", "Selos", SEALS],
+            ["efeito", "Efeitos de abertura", EFFECTS],
+          ] as const
+        ).map(([kind, title, list]) => (
+          <details key={kind}>
+            <summary className="cursor-pointer py-2">{title}</summary>
+            {list
+              .filter((x) => x.id !== "nenhum")
+              .map((x) => (
+                <label key={x.id}>
+                  {x.name} (R$)
+                  <input
+                    type="number"
+                    min={0}
+                    max={999}
+                    step={0.01}
+                    value={extras[`${kind}:${x.id}`] ?? x.priceBrl}
+                    onChange={(e) => setExtras({ ...extras, [`${kind}:${x.id}`]: Number(e.target.value) })}
+                  />
+                </label>
+              ))}
+          </details>
+        ))}
         <button className="pay-submit" type="submit">Salvar preços</button>
         {msg ? <p className="text-sm text-muted">{msg}</p> : null}
       </form>

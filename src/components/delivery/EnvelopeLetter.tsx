@@ -1,8 +1,11 @@
+import type React from "react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { LetterDocument } from "@/components/letters/LetterDocument";
 import { getDesign, type DesignId } from "@/lib/designs";
-import { letterSheetPainter, paintEnvelopeNames, whenStageSettled } from "@/lib/letter-raster";
+import { realEffect } from "@/lib/envelopes";
+import { sheetPainterFrom } from "@/lib/letter-measure";
+import { paintEnvelopeNames, whenStageSettled } from "@/lib/letter-raster";
 import type { LetterPage } from "@/lib/pages";
 import "./delivery.css";
 
@@ -20,6 +23,19 @@ type Props = {
   shareHref?: string;
   shareText?: string;
   onClosed?: () => void;
+  envelopeId?: string;
+  sealId?: string;
+  effectId?: string;
+  /** Estúdio (passo Envelope): troca envelope e selo ao vivo, gira com o dedo e repete a abertura. */
+  studio?: boolean;
+  apiRef?: React.RefObject<EnvelopeApi | null>;
+};
+
+export type EnvelopeApi = {
+  open: () => void;
+  troca: (e: { envelopeId?: string; sealId?: string; letra: string }) => void;
+  refaz: () => void;
+  folha: () => void;
 };
 
 type EnvelopeHost = HTMLDivElement & { __envelope?: { dispose: () => void } };
@@ -30,6 +46,9 @@ export function EnvelopeLetter(props: Props) {
   propsRef.current = props;
   const [pagesEl, setPagesEl] = useState<HTMLElement | null>(null);
   const [failed, setFailed] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const playedRef = useRef(false);
+  const apiRef = useRef<(EnvelopeApi & { letraDe: (n: string) => string }) | null>(null);
 
   useEffect(() => {
     const slot = slotRef.current;
@@ -41,28 +60,42 @@ export function EnvelopeLetter(props: Props) {
     let dispose = () => {};
     setFailed(false);
     setPagesEl(null);
+    setOpened(false);
+    playedRef.current = false;
 
-    void import("./mountEnvelope.js")
-      .then(({ mountEnvelope }) => {
+    void Promise.all([import("./mountEnvelope.js"), import("./envelope3d.js")])
+      .then(([{ mountEnvelope }, { letraDe }]) => {
         if (dead) return;
         const design = getDesign(propsRef.current.designId);
         const api = mountEnvelope(host, {
           intro: propsRef.current.mode === "close" ? "open-then-close" : "closed",
           title: propsRef.current.mode === "close" ? "O envelope fecha" : "A carta",
-          hint: propsRef.current.mode === "close" ? "Toque no selo para ler de novo" : "Toque no selo para abrir",
-          designSrc: design.src,
+          girar: propsRef.current.studio,
+          onLacrado: () => {
+            if (!propsRef.current.studio) return;
+            playedRef.current = false;
+            setOpened(false);
+            apiRef.current?.folha();
+          },
+          hint: propsRef.current.studio ? "Arraste para girar. Toque no selo para abrir." : propsRef.current.mode === "close" ? "Toque no selo para ler de novo" : "Toque no selo para abrir",
+          escolha: { envelopeId: propsRef.current.envelopeId, sealId: propsRef.current.sealId, letra: letraDe(propsRef.current.toName) },
+          corPapel: design.ink === "light" ? "#232a45" : undefined,
+          onOpened: () => setOpened(true),
           startWhen:
             propsRef.current.mode === "close" ? () => whenStageSettled(host.querySelector<HTMLElement>(".envelope-only") ?? host.querySelector<HTMLElement>(".stage")) : undefined,
-          paintSheet: letterSheetPainter(propsRef.current.designId, propsRef.current.pages?.[0]),
-          paintNames: (c: HTMLCanvasElement) =>
-            paintEnvelopeNames(c, propsRef.current.toName?.trim() || "Meu amor", propsRef.current.fromName?.trim() || ""),
-          getGreeting: () => {
-            const name = propsRef.current.toName?.trim().replace(/,$/, "") || "Meu amor";
-            return `${name},`;
-          },
+          // A folha é copiada da própria carta montada em #letterPages. Quem fecha o envelope é
+          // quem escreveu, então vê a carta escrita; quem abre com efeito recebe a folha em branco.
+          paintSheet: sheetPainterFrom(
+            () => host.querySelector<HTMLElement>('[data-letter-page="1"]'),
+            () => propsRef.current.mode !== "close" && Boolean(realEffect(propsRef.current.effectId)) && !playedRef.current,
+          ),
+          paintNames: (c: HTMLCanvasElement, ink?: { nome: string; menor: string }) =>
+            paintEnvelopeNames(c, propsRef.current.toName?.trim() || "Meu amor", propsRef.current.fromName?.trim() || "", ink),
           onClosed: () => propsRef.current.onClosed?.(),
         });
         dispose = () => api.dispose();
+        apiRef.current = { open: () => void api.open?.(), troca: (e) => void api.troca?.(e), refaz: () => void api.refaz?.(), folha: () => void api.folha?.(), letraDe };
+        if (propsRef.current.apiRef) propsRef.current.apiRef.current = apiRef.current;
         if (host.dataset.envelopeFailed) {
           host.hidden = true;
           setFailed(true);
@@ -80,11 +113,26 @@ export function EnvelopeLetter(props: Props) {
 
     return () => {
       dead = true;
+      apiRef.current = null;
       dispose();
       host.remove();
       setPagesEl(null);
     };
-  }, [props.mode, props.designId]);
+  }, [props.mode, props.designId, props.studio ? "" : props.envelopeId, props.studio ? "" : props.sealId]);
+
+  // Estúdio: troca o envelope na hora, sem recriar a cena.
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const api = apiRef.current;
+    if (propsRef.current.studio && api) api.troca({ envelopeId: props.envelopeId, sealId: props.sealId, letra: api.letraDe(props.toName) });
+  }, [props.envelopeId, props.sealId, props.toName]);
+  useEffect(() => {
+    if (propsRef.current.studio) apiRef.current?.folha();
+  }, [props.effectId]);
 
   const sheet = (
     <LetterDocument
@@ -99,6 +147,11 @@ export function EnvelopeLetter(props: Props) {
       allowDownload={props.allowDownload}
       shareHref={props.shareHref}
       shareText={props.shareText}
+      effectId={props.mode === "close" ? undefined : props.effectId}
+      effectOn={opened || failed}
+      onEffectDone={() => {
+        playedRef.current = true;
+      }}
     />
   );
 

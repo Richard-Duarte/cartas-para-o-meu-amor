@@ -1,4 +1,5 @@
 import { emptyAddress, type Address } from "./address";
+import { extraPrice, getExtra, type ExtrasChoice } from "./envelopes";
 import { getDesign, type DesignId } from "./designs";
 import { newPage, type LetterPage } from "./pages";
 import { couponCut, roundBrl, SECOND_SEND_RULE } from "./coupon-rules";
@@ -7,7 +8,7 @@ import { getMessenger, messengerPhoto, type Geo, type MessengerId } from "./mess
 
 export type CartLine = {
   id: string;
-  kind: "paper" | "messenger" | "discount" | "extra";
+  kind: "paper" | "envelope" | "messenger" | "discount" | "extra";
   title: string;
   detail: string;
   priceBrl: number;
@@ -19,6 +20,9 @@ export type LetterDraft = {
   toName: string;
   pages: LetterPage[];
   designId: DesignId;
+  envelopeId?: string;
+  sealId?: string;
+  effectId?: string;
   messengerId: MessengerId;
   fromAddress: Address;
   toAddress: Address;
@@ -76,6 +80,9 @@ export function emptyDraft(): LetterDraft {
     toName: "Meu amor",
     pages: [newPage()],
     designId: "classico",
+    envelopeId: "classico",
+    sealId: "coracao",
+    effectId: "nenhum",
     messengerId: "pigeon",
     fromAddress: emptyAddress(),
     toAddress: emptyAddress(),
@@ -100,6 +107,8 @@ export function buildCart(
     creditBrl?: number;
     anonymous?: boolean;
     scheduled?: boolean;
+    /** Envelope, selo e efeito de abertura. */
+    extras?: ExtrasChoice;
   },
 ) {
   const paper = getDesign(designId);
@@ -122,6 +131,41 @@ export function buildCart(
       image: messengerPhoto(messenger.id),
     },
   ];
+  const envelope = getExtra("envelope", opts?.extras?.envelopeId);
+  const seal = getExtra("selo", opts?.extras?.sealId);
+  const effect = getExtra("efeito", opts?.extras?.effectId);
+  if (opts?.extras) {
+    lines.splice(
+      1,
+      0,
+      {
+        id: `envelope:${envelope.id}`,
+        kind: "envelope",
+        title: `Envelope ${envelope.name}`,
+        detail: envelope.tagline,
+        priceBrl: extraPrice("envelope", envelope.id),
+        image: `/envelopes/${envelope.id}.webp`,
+      },
+      {
+        id: `selo:${seal.id}`,
+        kind: "envelope",
+        title: `Selo ${seal.name}`,
+        detail: seal.tagline,
+        priceBrl: extraPrice("selo", seal.id),
+        image: `/selos/${seal.id}.webp`,
+      },
+    );
+    if (effect.id !== "nenhum") {
+      lines.splice(3, 0, {
+        id: `efeito:${effect.id}`,
+        kind: "envelope",
+        title: `Abertura ${effect.name}`,
+        detail: effect.tagline,
+        priceBrl: extraPrice("efeito", effect.id),
+        image: `/efeitos/${effect.id}.webp`,
+      });
+    }
+  }
   if (opts?.anonymous) {
     lines.push({
       id: "anonymous",

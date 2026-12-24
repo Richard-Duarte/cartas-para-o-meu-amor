@@ -13,7 +13,7 @@ type Props = {
 
 type SummaryProps = Props & {
   /** Botão "Ajustar" por item (papel / mensageiro): volta direto ao passo certo. */
-  onAdjust?: (kind: "paper" | "messenger") => void;
+  onAdjust?: (kind: "paper" | "envelope" | "messenger") => void;
   /** Botão "Voltar" (passo anterior). */
   onBack?: () => void;
 };
@@ -33,12 +33,12 @@ export function CartSummary({ lines, total, onAdjust, onBack }: SummaryProps) {
             </div>
             <div className="cart-line-end">
               <strong className={line.kind === "discount" ? "cart-line-discount" : undefined}>{linePrice(line)}</strong>
-              {onAdjust && (line.kind === "paper" || line.kind === "messenger") ? (
+              {onAdjust && (line.kind === "paper" || line.kind === "envelope" || line.kind === "messenger") ? (
                 <button
                   type="button"
                   className="cart-adjust"
-                  onClick={() => onAdjust(line.kind as "paper" | "messenger")}
-                  aria-label={`Ajustar ${line.kind === "paper" ? "papel" : "mensageiro"}`}
+                  onClick={() => onAdjust(line.kind as "paper" | "envelope" | "messenger")}
+                  aria-label={`Ajustar ${line.title}`}
                 >
                   Ajustar
                 </button>

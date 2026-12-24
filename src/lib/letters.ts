@@ -53,6 +53,11 @@ export type Letter = {
   /** Só para quem enviou: quando alguém (que não é quem enviou) abriu o link pela 1ª vez. */
   linkViewedAt?: number | null;
   linkViewCount?: number;
+  /** Escolhas de quem escreveu: é isto que o mensageiro carrega e entrega. */
+  envelopeId?: string;
+  sealId?: string;
+  /** Efeito de abertura (a folha chega em branco e se constrói). */
+  effectId?: string;
 };
 
 export type LetterRecord = {
@@ -85,6 +90,9 @@ export type LetterRecord = {
   thread_id?: string | null;
   link_viewed_at?: string | null;
   link_view_count?: number | null;
+  envelope_id?: string | null;
+  seal_id?: string | null;
+  effect_id?: string | null;
 };
 
 const KEY = "cartas-para-o-meu-amor:letters:v1";
@@ -146,6 +154,9 @@ export function letterFromRecord(row: LetterRecord): Letter {
     linkViewedAt: row.link_viewed_at ? new Date(row.link_viewed_at).getTime() : null,
     linkViewCount: row.link_view_count ?? 0,
     threadId: row.thread_id ?? null,
+    envelopeId: row.envelope_id ?? undefined,
+    sealId: row.seal_id ?? undefined,
+    effectId: row.effect_id ?? undefined,
   };
 }
 
@@ -217,8 +228,24 @@ export function shownFromName(
   return viewer === "sender" ? "Você, sem nome" : "Alguém especial";
 }
 
-export function seedDemoLetter(opts?: { delivered?: boolean; messengerId?: string }): Letter {
+/** Demonstração: cada mensageiro mostra um envelope, um selo e uma abertura diferentes. */
+const DEMO_LOOK: Record<string, [envelope: string, seal: string, effect: string]> = {
+  pigeon: ["aereo", "pomba", "tinta"],
+  horse: ["kraft", "chave", "maquina"],
+  donkey: ["cordel", "flor", "dobradura"],
+  stork: ["perola", "infinito", "petalas"],
+  swan: ["renda", "rosa", "aquarela"],
+  turtle: ["jardim", "flor", "borboletas"],
+  plane: ["noite", "lua", "estrelas"],
+  cat: ["veludo", "patinha", "vela"],
+  dog: ["rosa", "laco", "borboletas"],
+};
+type DemoLook = { envelopeId?: string; sealId?: string; effectId?: string; designId?: string };
+
+export function seedDemoLetter(opts?: { delivered?: boolean; messengerId?: string; look?: DemoLook }): Letter {
   const messengerId = getMessenger(opts?.messengerId || "pigeon").id;
+  const [envelopeId, sealId, effectId] = DEMO_LOOK[messengerId] ?? [];
+  const look = { envelopeId, sealId, effectId, ...opts?.look };
   if (!opts?.delivered) {
     const existing = readAll().find((l) => l.id === "demo");
     if (existing && !letterProgress(existing).arrived && existing.messengerId === messengerId) {
@@ -243,6 +270,7 @@ export function seedDemoLetter(opts?: { delivered?: boolean; messengerId?: strin
         city: "Rio de Janeiro",
         state: "RJ",
       };
+      Object.assign(existing, look);
       writeAll([existing, ...readAll().filter((l) => l.id !== "demo")]);
       return existing;
     }
@@ -284,6 +312,7 @@ export function seedDemoLetter(opts?: { delivered?: boolean; messengerId?: strin
     departAt: delivered ? now - 120_000 : undefined,
     arriveAt: delivered ? now - 4000 : undefined,
     demoDurationMs: demoDurationMs(messenger.speedKmh),
+    ...look,
   };
   writeAll([letter, ...readAll().filter((l) => l.id !== "demo")]);
   return letter;

@@ -1,6 +1,8 @@
 import type React from "react";
 import { ANONYMOUS_MODE } from "@/lib/anonymous-mode";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { realEffect } from "@/lib/envelopes";
+import { ensureLetterFonts } from "@/lib/letter-fonts";
 import { getDesign, type DesignId } from "@/lib/designs";
 import { downloadLetterPng } from "@/lib/download-letter";
 import { blockFontSize, fitMaxWidth, type LetterPage } from "@/lib/pages";
@@ -21,6 +23,11 @@ type Props = {
   shareText?: string;
   /** Quem recebeu pode responder (anônimo ou não). */
   replyHref?: string;
+  /** Efeito de abertura escolhido: a folha chega em branco e se constrói. */
+  effectId?: string;
+  /** false = envelope ainda fechado: segura a folha em branco até a carta aparecer. */
+  effectOn?: boolean;
+  onEffectDone?: () => void;
 };
 
 export function LetterDocument({
@@ -37,10 +44,19 @@ export function LetterDocument({
   shareHref,
   shareText = "Uma carta está a caminho.",
   replyHref,
+  effectId,
+  effectOn = true,
+  onEffectDone,
 }: Props) {
   const packRef = useRef<HTMLDivElement>(null);
   const design = getDesign(designId);
   const sheets = pages?.length ? pages : [null];
+  const effect = realEffect(effectId);
+  const fx = useLetterEffect(packRef, effect, effectOn, onEffectDone);
+  const fontsKey = [design.fontFamily, ...(pages ?? []).flatMap((p) => p.blocks.map((b) => b.fontFamily ?? ""))].join("|");
+  useEffect(() => {
+    void ensureLetterFonts(fontsKey.split("|"));
+  }, [fontsKey]);
   const from = fromName || "Você";
   const to = toName || "Meu amor";
   const [downloading, setDownloading] = useState(false);
@@ -55,6 +71,7 @@ export function LetterDocument({
   async function download() {
     const node = packRef.current;
     if (!node || !allowDownload) return;
+    fx.skip();
     setDownloadError("");
     setDownloading(true);
     try {
@@ -108,7 +125,7 @@ export function LetterDocument({
             key={page?.id ?? "body"}
             data-letter-page={i + 1}
             aria-label={sheets.length > 1 ? `Página ${i + 1} de ${sheets.length}` : undefined}
-            className={cn("letter-sheet", design.ink === "light" && "is-light")}
+            className={cn("letter-sheet", design.ink === "light" && "is-light", fx.blank(i) && "is-blank")}
             style={{
               fontFamily: design.fontFamily,
               backgroundImage: `url(${design.src})`,
@@ -125,6 +142,7 @@ export function LetterDocument({
                         key={b.id}
                         src={b.src}
                         alt=""
+                        data-flip={b.flipX ? "1" : undefined}
                         className="letter-sheet-abs letter-sheet-sticker"
                         style={{
                           left: `${b.x}%`,
@@ -182,6 +200,19 @@ export function LetterDocument({
           </article>
         ))}
       </div>
+      {effect && effectOn ? (
+        <div className="letter-effect-bar" data-letter-ui="effect">
+          {fx.done ? (
+            <button type="button" onClick={fx.replay}>
+              Ver a abertura de novo
+            </button>
+          ) : (
+            <button type="button" onClick={fx.skip}>
+              Mostrar a carta inteira
+            </button>
+          )}
+        </div>
+      ) : null}
       {replyHref ? <ReplyButton href={replyHref} /> : null}
       {showActions ? (
         <div className="share-bar letter-actions">
@@ -215,6 +246,110 @@ export function LetterDocument({
       {downloadError ? <p className="letter-action-error">{downloadError}</p> : null}
     </div>
   );
+}
+
+/**
+ * Efeito de abertura, página por página, quando cada uma entra na tela. Quem pede menos
+ * movimento vê a carta direto. Se algo falhar, a carta aparece inteira.
+ */
+type Run = { pular: () => unknown };
+function useLetterEffect(
+  pack: React.RefObject<HTMLDivElement | null>,
+  effect: string | undefined,
+  on: boolean,
+  onDone?: () => void,
+) {
+  const [shown, setShown] = useState<Set<number>>(() => new Set());
+  const [all, setAll] = useState(false);
+  const [turn, setTurn] = useState(0);
+  const running = useRef(new Map<number, Run>());
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    setShown(new Set());
+    setAll(false);
+  }, [effect]);
+
+  useEffect(() => {
+    const root = pack.current;
+    if (!on) {
+      // Envelope fechado de novo (estúdio): a próxima abertura começa do branco.
+      setShown(new Set());
+      setAll(false);
+      return;
+    }
+    if (!effect || !root) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setAll(true);
+      doneRef.current?.();
+      return;
+    }
+    let dead = false;
+    const started = new Set<number>();
+    const pages = [...root.querySelectorAll<HTMLElement>("[data-letter-page]")];
+    const reveal = (i: number) => {
+      if (dead) return;
+      running.current.delete(i);
+      setShown((s) => new Set(s).add(i));
+      if (started.size === pages.length && running.current.size === 0) {
+        setAll(true);
+        doneRef.current?.();
+      }
+    };
+    const start = async (el: HTMLElement, i: number) => {
+      if (started.has(i)) return;
+      started.add(i);
+      try {
+        const { tocarEfeito } = await import("./letterEffects.js");
+        if (dead) return;
+        running.current.set(i, { pular: () => reveal(i) } as Run);
+        const run = await tocarEfeito(el, effect, { aoFim: () => reveal(i), vivo: () => !dead });
+        if (running.current.has(i)) running.current.set(i, run);
+      } catch (err) {
+        console.warn("[carta] efeito", err);
+        reveal(i);
+      }
+    };
+    // Espera a carta terminar de crescer na tela antes da primeira palavra.
+    const timer = window.setTimeout(() => {
+      if (dead) return;
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            io.unobserve(e.target);
+            void start(e.target as HTMLElement, pages.indexOf(e.target as HTMLElement));
+          }
+        },
+        { threshold: 0.18 },
+      );
+      pages.forEach((p) => io.observe(p));
+      stop = () => io.disconnect();
+    }, 650);
+    let stop = () => {};
+    const live = running.current;
+    return () => {
+      dead = true;
+      window.clearTimeout(timer);
+      stop();
+      live.clear();
+      root.querySelectorAll(".letter-effect").forEach((c) => c.remove());
+    };
+  }, [pack, effect, on, turn]);
+
+  const skip = useCallback(() => {
+    for (const r of [...running.current.values()]) r.pular();
+    running.current.clear();
+    setAll(true);
+    doneRef.current?.();
+  }, []);
+  const replay = useCallback(() => {
+    setShown(new Set());
+    setAll(false);
+    setTurn((t) => t + 1);
+  }, []);
+  return { blank: (i: number) => Boolean(effect) && !all && !shown.has(i), done: all, skip, replay };
 }
 
 /** Botão rosa com brilho e faíscas ✨ (só transform/opacity; parado com movimento reduzido). */

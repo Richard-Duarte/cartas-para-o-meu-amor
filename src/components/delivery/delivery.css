@@ -199,25 +199,13 @@
   position: fixed;
   z-index: 900;
   display: none;
-  width: 90px;
-  height: 60px;
-  border-radius: 5px;
-  background: #f1e4cc;
-  background-image:
-    linear-gradient(155deg, transparent 49%, #d9c7a4 50%, transparent 52%),
-    linear-gradient(205deg, transparent 49%, #d9c7a4 50%, transparent 52%);
-  box-shadow: 0 8px 20px rgb(0 0 0 / 0.18);
   pointer-events: none;
+  will-change: transform;
 }
 
-.delivery-preview .flyer::after {
-  content: "♥";
-  position: absolute;
-  top: 48%;
-  left: 50%;
-  color: var(--rose);
-  font-size: 22px;
-  transform: translate(-50%, -50%);
+.delivery-preview .flyer canvas {
+  width: 100%;
+  height: 100%;
 }
 
 .delivery-preview .letter-overlay {
@@ -225,6 +213,14 @@
   inset: 0;
   z-index: 1000;
   display: flex;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  overflow: hidden;
+  border: 0;
+  color: inherit;
   align-items: stretch;
   justify-content: center;
   box-sizing: border-box;

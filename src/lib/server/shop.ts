@@ -1,3 +1,4 @@
+import { getExtra, parseExtraPrices, realEffect, type ExtraPrices } from "@/lib/envelopes";
 import { createServerFn } from "@tanstack/react-start";
 import { ANONYMOUS_MODE } from "@/lib/anonymous-mode";
 import { z } from "zod";
@@ -106,11 +107,16 @@ export const listCatalog = createServerFn({ method: "GET" }).handler(async () =>
   }>`select * from messengers_catalog order by sort_order, name`;
   let anonymousFee = ANONYMOUS_FEE_BRL;
   let scheduleFee = SCHEDULE_FEE_BRL;
+  let extraPrices: ExtraPrices = {};
   try {
     const feeRows = await sql<{ key: string; value: string }>`
-      select key, value from app_settings where key in ('anonymous_fee', 'schedule_fee')
+      select key, value from app_settings where key in ('anonymous_fee', 'schedule_fee', 'extras_precos')
     `;
     for (const r of feeRows) {
+      if (r.key === "extras_precos") {
+        extraPrices = parseExtraPrices(r.value);
+        continue;
+      }
       const parsed = Number(r.value);
       if (!Number.isFinite(parsed) || parsed < 0) continue;
       if (r.key === "anonymous_fee") anonymousFee = parsed;
@@ -124,6 +130,7 @@ export const listCatalog = createServerFn({ method: "GET" }).handler(async () =>
     messengers: messengers.map((m) => ({ ...m, price_brl: Number(m.price_brl) || 0 })),
     anonymousFee,
     scheduleFee,
+    extraPrices,
   };
 });
 
@@ -312,6 +319,10 @@ export const checkoutSchema = z.object({
       /** Só para conferir o valor no servidor (modo Mercado Pago). Opcionais: clientes antigos não mandam. */
       useCredit: z.boolean().optional(),
       cartScheduled: z.boolean().optional(),
+      /** Envelope, selo e efeito de abertura (lib/envelopes.ts). O preço é do servidor. */
+      envelopeId: z.string().max(24).optional(),
+      sealId: z.string().max(24).optional(),
+      effectId: z.string().max(24).optional(),
     });
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
@@ -466,7 +477,8 @@ export async function placeLetter(
       from_address_json, to_address_json, from_geo_json, to_geo_json,
       paid_brl, coupon_code, affiliate_code, demo_duration_ms,
       anonymous, scheduled, recipient_phone, recipient_email, sender_phone, sender_email,
-      share_origin, depart_at, arrive_at, recipient_user_id, reply_to_letter_id, thread_id
+      share_origin, depart_at, arrive_at, recipient_user_id, reply_to_letter_id, thread_id,
+      envelope_id, seal_id, effect_id
     ) values (
       ${id}, ${userId}, ${data.fromName}, ${toName}, ${data.pagesJson},
       ${data.templateId}, ${data.messengerId}, ${fromAddressJson}, ${toAddressJson},
@@ -475,7 +487,8 @@ export async function placeLetter(
       ${anonymous}, ${Boolean(data.scheduled) && !addressless}, ${recipientPhone}, ${recipientEmail},
       ${senderPhone || null}, ${senderEmail || null}, ${origin},
       ${plan.departAt.toISOString()}, ${plan.arriveAt.toISOString()},
-      ${recipientUserId}, ${replyTo}, ${threadId}
+      ${recipientUserId}, ${replyTo}, ${threadId},
+      ${getExtra("envelope", data.envelopeId).id}, ${getExtra("selo", data.sealId).id}, ${realEffect(data.effectId) ?? null}
     )
     on conflict (id) do nothing
     returning id
@@ -963,6 +976,10 @@ async function ensureDeliveryColumns(sql: Awaited<ReturnType<typeof getSql>>) {
   // Sinal "abriu pelo link": só quem NÃO enviou conta (ver recordLinkView).
   await sql`alter table letters add column if not exists link_viewed_at timestamptz`;
   await sql`alter table letters add column if not exists link_view_count integer not null default 0`;
+  // O que o mensageiro entrega é o que foi escolhido (ver migrations/0017).
+  await sql`alter table letters add column if not exists envelope_id text`;
+  await sql`alter table letters add column if not exists seal_id text`;
+  await sql`alter table letters add column if not exists effect_id text`;
 }
 
 function parseGeo(raw: string): Geo | null {
@@ -1128,6 +1145,9 @@ type LetterRow = {
   /** Primeira vez que alguém que não é quem enviou abriu o link (só vai para quem enviou). */
   link_viewed_at?: string | null;
   link_view_count?: number | null;
+  envelope_id?: string | null;
+  seal_id?: string | null;
+  effect_id?: string | null;
 };
 
 export const myMailbox = createServerFn({ method: "GET" })
@@ -1142,7 +1162,8 @@ export const myMailbox = createServerFn({ method: "GET" })
         from_address_json, to_address_json, from_geo_json, to_geo_json, paid_brl, coupon_code,
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
-        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count
+        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
+        envelope_id, seal_id, effect_id
       from letters where user_id = ${context.userId}
       order by started_at desc
     `;
@@ -1151,7 +1172,8 @@ export const myMailbox = createServerFn({ method: "GET" })
         from_address_json, to_address_json, from_geo_json, to_geo_json, paid_brl, coupon_code,
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
-        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count
+        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
+        envelope_id, seal_id, effect_id
       from letters where recipient_user_id = ${context.userId}
       order by started_at desc
     `;
@@ -1176,7 +1198,8 @@ export const openSharedLetter = createServerFn({ method: "POST" })
         from_address_json, to_address_json, from_geo_json, to_geo_json, paid_brl, coupon_code,
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
-        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count
+        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
+        envelope_id, seal_id, effect_id
       from letters where id = ${id} limit 1
     `;
     const row = rows[0];
@@ -1313,7 +1336,8 @@ export const openPublicLetter = createServerFn({ method: "POST" })
         from_address_json, to_address_json, from_geo_json, to_geo_json, paid_brl, coupon_code,
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
-        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count
+        reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
+        envelope_id, seal_id, effect_id
       from letters where id = ${id} limit 1
     `;
     const row = rows[0];

@@ -1,6 +1,7 @@
 import { DESIGNS, replaceDesigns, type Design } from "./designs";
 import { setAnonymousFee, setScheduleFee } from "./delivery";
 import { FLIES, MESSENGERS, replaceMessengers, type Messenger } from "./messengers";
+import { setExtraPrices } from "./envelopes";
 import { listCatalog } from "./server/shop";
 
 export async function bootCatalog() {
@@ -39,6 +40,7 @@ export async function bootCatalog() {
     replaceMessengers(messengers);
     if (typeof data.anonymousFee === "number") setAnonymousFee(data.anonymousFee);
     if (typeof data.scheduleFee === "number") setScheduleFee(data.scheduleFee);
+    setExtraPrices(data.extraPrices);
   } catch {
     /* seed in client modules remains */
   }

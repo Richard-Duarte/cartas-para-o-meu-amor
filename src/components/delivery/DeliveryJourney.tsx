@@ -1,7 +1,9 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { LetterDocument, ReplyButton } from "@/components/letters/LetterDocument";
-import { letterSheetPainter, paintEnvelopeNames } from "@/lib/letter-raster";
+import { realEffect } from "@/lib/envelopes";
+import { sheetPainterFrom } from "@/lib/letter-measure";
+import { paintEnvelopeNames } from "@/lib/letter-raster";
 import { letterProgress, shareUrl, shownFromName, type Letter } from "@/lib/letters";
 import { reloadOnceForStaleChunks } from "@/lib/chunk-reload";
 import { getDesign } from "@/lib/designs";
@@ -150,6 +152,8 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
   const [loadFailed, setLoadFailed] = useState(false);
   const [pagesEl, setPagesEl] = useState<HTMLElement | null>(null);
   const [overlayEl, setOverlayEl] = useState<HTMLElement | null>(null);
+  const [opened, setOpened] = useState(false);
+  const playedRef = useRef(false);
   const ends = letterEndpoints(letter);
   const animalId = messengerModelId(letter.messengerId);
   const mountKey = [
@@ -165,6 +169,8 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
     // mudarem (ex.: cópia local antiga trocada pela do servidor), a cena remonta.
     letter.designId ?? "classico",
     pageKey(letter.pages?.[0]),
+    letter.envelopeId ?? "",
+    letter.sealId ?? "",
   ].join("|");
 
   useImperativeHandle(ref, () => ({
@@ -188,6 +194,8 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
     setMapOnly(false);
     setLoadFailed(false);
     setPagesEl(null);
+    setOpened(false);
+    playedRef.current = false;
 
     async function waitLayout() {
       for (let i = 0; i < 12; i++) {
@@ -207,9 +215,10 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
       // O import do engine (three + leaflet) falha quando o arquivo some (deploy novo com a aba
       // aberta) ou a rede cai. O navegador guarda essa falha até recarregar, então tentar de novo
       // aqui não adianta: recarrega uma vez; se já recarregou, mostra o mapa sem 3D.
+      let letraDe: (typeof import("./envelope3d.js"))["letraDe"] = () => "♥";
       let mountDeliveryPreview: (typeof import("./engine.js"))["mountDeliveryPreview"] | undefined;
       try {
-        ({ mountDeliveryPreview } = await import("./engine.js"));
+        [{ mountDeliveryPreview }, { letraDe }] = await Promise.all([import("./engine.js"), import("./envelope3d.js")]);
       } catch (err) {
         mountDeliveryPreview = undefined;
         console.error("[delivery-load]", err);
@@ -234,18 +243,31 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
           get allowSimulate() {
             return allowSimulateRef.current;
           },
-          designSrc: design.src,
-          paintSheet: letterSheetPainter(letterRef.current.designId ?? "classico", letterRef.current.pages?.[0]),
-          paintNames: (c: HTMLCanvasElement) =>
+          // O mensageiro leva e entrega exatamente o envelope, o selo e a carta escolhidos.
+          escolha: {
+            envelopeId: letterRef.current.envelopeId,
+            sealId: letterRef.current.sealId,
+            letra: letraDe(letterRef.current.toName),
+          },
+          corPapel: design.ink === "light" ? "#232a45" : undefined,
+          paintSheet: sheetPainterFrom(
+            () => host.querySelector<HTMLElement>('[data-letter-page="1"]'),
+            () => Boolean(realEffect(letterRef.current.effectId)) && !playedRef.current,
+          ),
+          paintNames: (c: HTMLCanvasElement, ink?: { nome: string; menor: string }) =>
             paintEnvelopeNames(
               c,
               letterRef.current.toName?.trim() || "Meu amor",
               shownFromName(letterRef.current, "public")?.trim() || "",
+              ink,
             ),
           getJourney: () => journeySnapshot(letterRef.current),
           getLetter: () => letterOverlay(letterRef.current),
           onDelivered: () => deliveredRef.current?.(),
-          onOpened: () => openedRef.current?.(),
+          onOpened: () => {
+            setOpened(true);
+            openedRef.current?.();
+          },
           firstArrival,
           // iOS derrubou o WebGL (memória): sem tela de erro — mostra o mapa/cena estático.
           onContextLost: () => {
@@ -343,6 +365,11 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
               allowDownload={allowDownload}
               shareHref={shareUrl(letter.id)}
               shareText="Uma carta está a caminho. Acompanhe:"
+              effectId={letter.effectId}
+              effectOn={opened}
+              onEffectDone={() => {
+                playedRef.current = true;
+              }}
             />,
             pagesEl,
           )

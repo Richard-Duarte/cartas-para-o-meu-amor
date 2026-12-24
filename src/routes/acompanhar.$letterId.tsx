@@ -41,7 +41,13 @@ function TrackPage() {
         if (!delivered && current?.id === "demo" && (!messengerId || current.messengerId === messengerId)) {
           return current;
         }
-        const seeded = seedDemoLetter({ delivered, messengerId });
+        // ?envelope=&selo=&efeito=&papel= mostram outra combinação na demonstração.
+        const look = Object.fromEntries(
+          [["envelopeId", "envelope"], ["sealId", "selo"], ["effectId", "efeito"], ["designId", "papel"]]
+            .map(([k, q]) => [k, params.get(q)])
+            .filter(([, v]) => v),
+        );
+        const seeded = seedDemoLetter({ delivered, messengerId, look });
         // Demo da viagem sem endereço (anônima): ?anonimo=1&progresso=0.5
         if (params.get("anonimo") !== "1") return seeded;
         const p = Math.max(0, Math.min(1, Number(params.get("progresso") ?? (delivered ? 1 : 0.02)) || 0));

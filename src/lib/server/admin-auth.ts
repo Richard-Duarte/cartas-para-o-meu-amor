@@ -1,3 +1,4 @@
+import { cleanExtraPrices, parseExtraPrices } from "@/lib/envelopes";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getSql } from "@/lib/db";
@@ -204,6 +205,7 @@ export const getSettings = createServerFn({ method: "GET" }).handler(async () =>
     affiliatePercent: Number(map.affiliate_percent ?? 10),
     anonymousFee: Number(map.anonymous_fee ?? 5.9),
     scheduleFee: Number(map.schedule_fee ?? 9.9),
+    extraPrices: parseExtraPrices(map.extras_precos),
   };
 });
 
@@ -213,6 +215,7 @@ export const saveSettings = createServerFn({ method: "POST" })
       affiliatePercent: z.number().min(0).max(80),
       anonymousFee: z.number().min(0).max(999).optional(),
       scheduleFee: z.number().min(0).max(999).optional(),
+      extraPrices: z.record(z.string(), z.number().min(0).max(999)).optional(),
     }),
   )
   .handler(async ({ data }) => {
@@ -231,6 +234,12 @@ export const saveSettings = createServerFn({ method: "POST" })
     if (data.scheduleFee != null) {
       await sql`
         insert into app_settings (key, value) values ('schedule_fee', ${String(Math.round(data.scheduleFee * 100) / 100)})
+        on conflict (key) do update set value = excluded.value
+      `;
+    }
+    if (data.extraPrices) {
+      await sql`
+        insert into app_settings (key, value) values ('extras_precos', ${JSON.stringify(cleanExtraPrices(data.extraPrices))})
         on conflict (key) do update set value = excluded.value
       `;
     }
