@@ -56,7 +56,7 @@ export function criarMapaVivo(o) {
     const h = (u, v) => { const X = preso(ox + u / f, 0, 255), Y = preso(oy + v / f, 0, 255), x0 = X | 0, y0 = Y | 0, x1 = Math.min(255, x0 + 1), y1 = Math.min(255, y0 + 1), a = X - x0, b = Y - y0; return (H[y0 * 256 + x0] * (1 - a) + H[y0 * 256 + x1] * a) * (1 - b) + (H[y1 * 256 + x0] * (1 - a) + H[y1 * 256 + x1] * a) * b; };
     p.h = (u, v) => h(u * 256, v * 256);
     // pintura: cor por altitude + luz da tarde nas encostas + fibra de papel
-    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256), D = im.data, q = [0, 0, 0], mpp = 40075016 * Math.cos(o.de[0] * PI / 180) / 2 ** p.z / 256, forca = p.z < 8 ? 4 : p.z < 10 ? 2.4 : p.z < 12 ? 1.5 : 1.1;
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256), D = im.data, q = [0, 0, 0], mpp = 40075016 * Math.cos(o.de[0] * PI / 180) / 2 ** p.z / 256, forca = p.z < 8 ? 4 : p.z < 10 ? 2.4 : p.z < 12 ? 1.5 : p.z < 14 ? 1.1 : 0.55;
     for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
       const e = h(x, y), i = (y * 256 + x) * 4, sx = (h(x + 1, y) - h(x - 1, y)) / (2 * mpp) * forca, sy = (h(x, y + 1) - h(x, y - 1)) / (2 * mpp) * forca; let l;
       if (e <= 0) { cor(MAR, -e, q); l = 1; } else { cor(TERRA, e, q); const n = 1 / Math.hypot(sx, sy, 1); l = 0.62 + 0.52 * preso((-sx * -0.55 - sy * -0.5 + 0.67) * n, 0, 1) / 0.72; l = preso(l, 0.64, 1.07); }
