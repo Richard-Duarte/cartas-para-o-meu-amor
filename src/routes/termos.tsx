@@ -98,12 +98,12 @@ function TermsPage() {
       <ul>
         <li>Você pode marcar a data de chegada, mediante a taxa de agendamento mostrada no carrinho.</li>
         <li>
-          Quando a carta está perto de chegar, enviamos avisos por e-mail e, se você informou o telefone, por
-          WhatsApp, para você e para quem recebe.
+          Quando a carta está perto de chegar, enviamos avisos por e-mail e, se houver telefone na conta, por
+          WhatsApp. Quem recebe só é avisado depois de abrir o link e entrar na própria conta.
         </li>
         <li>
-          Você declara ter autorização para nos passar os contatos de quem recebe. Quem recebe pode pedir para não
-          receber mais avisos.
+          Você declara ter autorização para nos passar o nome e o endereço de quem recebe. Quem recebe pode pedir para
+          não receber mais avisos.
         </li>
       </ul>
 
@@ -201,6 +201,11 @@ function TermsPage() {
         <li>
           A marca Carta para o meu amor, o site, os mensageiros, as ilustrações, os modelos 3D, os papéis, os textos e o
           software são nossos ou licenciados para nós, e não podem ser copiados nem usados sem autorização.
+        </li>
+        <li>
+          Não autorizamos copiar, clonar ou reproduzir este site, no todo ou em parte, nem coletar o conteúdo com robôs ou
+          usá-lo para treinar, ajustar ou alimentar sistemas de inteligência artificial. Isso vale também para mineração de
+          texto e dados.
         </li>
         <li>
           O texto que você escreve continua seu. Você nos dá uma licença limitada para guardar, exibir e entregar a carta

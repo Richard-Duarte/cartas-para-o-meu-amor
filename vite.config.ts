@@ -11,6 +11,7 @@ import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
 // @ts-expect-error JS plugin alongside the TS vite config
 import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
+import { PADRAO_VERCEL, PASTAS_ARTE } from "./src/lib/robos.mjs";
 
 /** The files `src/lib/db.ts` globs — same directory, same non-recursive scope. */
 function hasGlobbedMigrations(root: string): boolean {
@@ -196,6 +197,21 @@ export default defineConfig(({ command, isPreview }) => ({
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
+            // Arte, sons e modelos saem direto da CDN, sem passar pelo servidor: a tranca deles fica no roteador.
+            vercel: {
+              config: {
+                version: 3,
+                routes: [
+                  { src: "/(?!api/)(.*)", has: [{ type: "header", key: "user-agent", value: PADRAO_VERCEL }], status: 403 },
+                  { src: PASTAS_ARTE, has: [{ type: "header", key: "sec-fetch-site", value: "cross-site" }], status: 403 },
+                  {
+                    src: PASTAS_ARTE,
+                    headers: { "cross-origin-resource-policy": "same-site", "x-robots-tag": "noai, noimageai" },
+                    continue: true,
+                  },
+                ],
+              },
+            },
           }),
         ]
       : []),
