@@ -28,7 +28,7 @@ async function fileToJpeg(file: File) {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("foto");
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    let quality = 0.72;
+    const quality = 0.72;
     let data = canvas.toDataURL("image/jpeg", quality);
     if (data.length > 850_000) data = canvas.toDataURL("image/jpeg", 0.5);
     if (data.length > 900_000) throw new Error("grande");

@@ -254,7 +254,9 @@ export function JornadaCeuTerra() {
         tamanho();
         nova.carregar.then(
           () => {
-            if (vivo && cena) cena.dpr = cena.dpr;
+            if (!vivo || !cena) return;
+            const { dpr } = cena; // escrever o mesmo valor refaz o tamanho da tela
+            cena.dpr = dpr;
             window.setTimeout(() => (tudoPronto = true), 1200);
           },
           () => {},

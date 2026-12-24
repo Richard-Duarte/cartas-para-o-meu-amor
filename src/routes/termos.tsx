@@ -27,7 +27,7 @@ function TermsPage() {
       <h2>1. O serviço</h2>
       <ul>
         <li>
-          O Carta para o meu amor permite escrever uma carta digital (texto, fotos, adesivos, papel e efeito escolhidos) e enviá-la a
+          O Carta para o meu amor permite escrever uma carta digital (texto, fotos, adesivos, papel, envelope, selo e efeito de abertura escolhidos) e enviá-la a
           outra pessoa por um <strong>mensageiro virtual</strong>, como pombo-correio, cegonha, cisne, cavalo, jegue,
           cachorro, gato, tartaruga ou avião.
         </li>
@@ -36,7 +36,7 @@ function TermsPage() {
           entrega acontece só no ambiente digital.
         </li>
         <li>
-          Cada mensageiro tem uma velocidade máxima de referência, informada em km/h (por exemplo, "até 95 km/h"),
+          Cada mensageiro tem uma velocidade máxima de referência, informada em km/h (por exemplo, "até 80 km/h"),
           inspirada no animal ou veículo real. O trajeto e o tempo da viagem são calculados pelo site a partir dos
           endereços informados e do mensageiro escolhido, e o site mostra a previsão de chegada antes do pagamento.
         </li>
@@ -148,7 +148,7 @@ function TermsPage() {
       <h2>7. Preços e pagamento</h2>
       <ul>
         <li>
-          O preço depende do mensageiro e dos adicionais escolhidos (papel, efeito da carta, carta anônima, agendamento). Ele aparece no
+          O preço depende do mensageiro e dos adicionais escolhidos (papel, envelope, selo, efeito de abertura, carta anônima, agendamento). Ele aparece no
           carrinho antes do pagamento, em reais e com centavos. Uma mudança de preço vale só para cartas novas: a carta já
           enviada mantém o valor pago.
         </li>
@@ -185,7 +185,7 @@ function TermsPage() {
           com o e-mail da conta e o link da carta. Confirmamos o recebimento do pedido e pedimos o estorno ao Mercado Pago,
           no mesmo meio de pagamento. No cartão, o valor pode aparecer só na fatura seguinte.
         </li>
-        <li>Depois da desistência, a carta sai do ar para você e para quem recebeu.</li>
+        <li>Depois do estorno, podemos tirar a carta do ar para você e para quem recebeu.</li>
         <li>
           Se houver cobrança em duplicidade, falha técnica que impeça a entrega ou cobrança de uma carta que não foi
           criada, fazemos o reembolso integral.

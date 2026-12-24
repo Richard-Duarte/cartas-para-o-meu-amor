@@ -78,7 +78,7 @@ Direção de arte: mundo de feltro e algodão. A cena é uma função pura da ro
 2. `src/components/home/JornadaCeuTerra.tsx` e o CSS:
    - Tela 3D fixa em altura cheia; as seções de texto são DOM de verdade, na ordem de leitura, com altura proporcional ao trecho (11 a 12 alturas de tela no total). Um único laço de animação calcula `p`.
    - Início: texto direto no céu. h1 "Carta para o meu amor", "Você escreve uma carta. Um bicho leva. Quem você ama acompanha no mapa até ela chegar.", botão "Escrever minha carta", link para a demonstração (`/acompanhar/demo`) e "Pular a viagem".
-   - Demais trechos: um bilhete de papel de carta (creme, fibra, sombra macia, leve inclinação, costura) que entra com o vento. Cada um leva o selo do mensageiro (`/messengers/selo/<id>.webp`) com nome, velocidade e preço, e um recorte diferente do produto: avião = escrever; pombo = escolher quem leva; cegonha = a mesma carta São Paulo a Rio nos nove tempos, calculada por `estimateDelivery`; cisne = mapa; cavalo = chegada; jegue = resposta por link; Spitz = dia e hora marcados; gato = os 14 papéis no varal; tartaruga = lentidão e preços a partir de R$ 4,90; fim = chamada final.
+   - Demais trechos: um bilhete de papel de carta (creme, fibra, sombra macia, leve inclinação, costura) que entra com o vento. Cada um leva o selo do mensageiro (`/messengers/selo/<id>.webp`) com nome, velocidade e preço, e um recorte diferente do produto: avião = escrever; pombo = escolher quem leva; cegonha = a mesma carta São Paulo a Rio nos nove tempos, calculada por `estimateDelivery`; cisne = mapa; cavalo = chegada; jegue = resposta por link; Spitz = dia e hora marcados; gato = papéis no varal; tartaruga = lentidão e preços a partir de R$ 4,90; fim = chamada final.
    - Trilho lateral costurado com as paradas (a partir de 1024 px) e barra fina no celular. No celular o bilhete fica embaixo, até 46% da altura, e o animal em cima.
    - Imagem parada do início para a primeira pintura; o 3D entra por cima. Sem WebGL ou com movimento reduzido: versão parada com os recortes.
    - Qualidade adaptável pelo tempo de quadro (`S.dpr` e `S.detalhe(k)`, dpr até 1.5 ou 1.75). Pausa fora da tela ou com a aba escondida.
@@ -108,7 +108,7 @@ Os nove palcos (`src/components/delivery/scenes.js`) devem ganhar o acabamento d
 ## Fatos do produto
 
 - Escrever (`/escrever`): nomes; editor com texto, adesivos e foto da galeria (não há desenho livre nessa tela); mensageiro; endereço por CEP ou rua, com "Chegar assim que puder" ou "Escolher dia e hora" (+ R$ 9,90); pagamento.
-- 14 papéis: cinco grátis e nove pagos (`src/lib/designs.ts`).
+- 28 papéis, com filtro por tema (`src/lib/designs.ts`).
 - Preços: avião 19,90; cisne 14,90; cegonha 12,90; cavalo 9,90; Spitz 8,90 (provisório); gato 7,90 (provisório); pombo 6,90; jegue 5,90; tartaruga 4,90.
 - Quem tem o link vê o mapa sem fazer login.
 - Envio anônimo está desligado por padrão ("em breve"). Só aparece como disponível se a variável dele estiver ligada.

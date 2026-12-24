@@ -75,8 +75,8 @@ export function LowPolyMessenger({ id, pose = "idle", scale = 1 }: Props) {
 function flap(wings: Group | null, t: number, speed: number, amp: number) {
   if (!wings) return;
   const a = Math.sin(t * speed) * amp;
-  wings.children[0] && (wings.children[0].rotation.z = a);
-  wings.children[1] && (wings.children[1].rotation.z = -a);
+  if (wings.children[0]) wings.children[0].rotation.z = a;
+  if (wings.children[1]) wings.children[1].rotation.z = -a;
 }
 
 function playArrival(

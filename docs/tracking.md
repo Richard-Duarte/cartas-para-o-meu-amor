@@ -1,6 +1,6 @@
 # Rastreamento de anúncios (Meta Pixel + TikTok Pixel)
 
-Tudo depende de variáveis de ambiente. **Se nenhuma estiver definida, nenhum script de anúncio carrega e nada é enviado.** Por isso o merge sem IDs não muda nada.
+Dois portões: as variáveis de ambiente **e o consentimento da pessoa** (`src/lib/consent.ts`). Sem tocar em Aceitar, nenhum pixel carrega, o servidor não envia nada à Meta nem ao TikTok e a origem da visita (`trk:*`) não é guardada. **Se nenhuma estiver definida, nenhum script de anúncio carrega e nada é enviado.** Por isso o merge sem IDs não muda nada.
 
 ## Variáveis (Vercel → Settings → Environment Variables)
 
@@ -38,11 +38,11 @@ O Purchase sai com o mesmo `event_id` no pixel e no servidor, então o Meta e o 
 - Vão só o id e o nome do mensageiro, o valor, o id da carta e o método de pagamento.
 - No envio pelo servidor, o e-mail de quem pagou e o id do usuário seguem **em SHA-256** (minúsculas, sem espaços). Também vão o IP e o user agent do pedido, que é o padrão da CAPI e da Events API.
 - Os cookies `_fbp`, `_fbc` e `_ttp` só existem se os pixels estiverem ligados.
-- Para LGPD: quando os IDs forem ligados, convém um aviso de cookies ou consentimento.
+- O aviso de cookies aparece na primeira visita, vale 12 meses e pode ser refeito em "Preferências de cookies", no rodapé. Recusar apaga `_fbp`, `_fbc`, `_ttp` e `trk:*`.
 
 ## UTM e click ids
 - Quando alguém entra no site, `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `fbclid` e `ttclid` vão para o localStorage (`trk:attr`), junto com a página de entrada e o referrer. Vale o último toque com UTM.
-- Isso é guardado mesmo sem pixel, só no navegador.
+- Só com consentimento, e só no navegador até o checkout.
 - No checkout, esses dados vão para o servidor e são gravados em **`letter_attribution`**: uma tabela nova, separada, com uma linha por carta.
   - Migration `migrations/0010_attribution.sql`: só `create table if not exists`.
   - Não toca em `letters` nem em `orders`. Cartas antigas só não têm linha.

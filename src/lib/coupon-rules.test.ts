@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
@@ -50,7 +51,7 @@ describe("valores com centavos", () => {
   });
 });
 
-describe("tabela de preços (fallback do app = migração 0014)", () => {
+describe("tabela de preços (fallback do app = migrações 0014 e 0017)", () => {
   const m = Object.fromEntries(MESSENGERS.map((x) => [x.id, x.basePriceBrl]));
   it("mensageiros", () => {
     assert.deepEqual(m, { plane: 19.9, pigeon: 6.9, stork: 12.9, swan: 14.9, horse: 9.9, dog: 8.9, cat: 7.9, donkey: 5.9, turtle: 4.9 });
@@ -61,6 +62,18 @@ describe("tabela de preços (fallback do app = migração 0014)", () => {
       classico: 0, rosa: 0, polaroid: 0, coracoes: 0, nuvens: 0,
       flores: 1.9, piquenique: 1.9, noite: 2.9, retro: 2.9, ursinho: 2.9, estrelada: 2.9,
       jardim: 3.9, scrapbook: 3.9, mapa: 3.9,
+      aquarela: 0, caderno: 0, cafe: 1.9, festa: 1.9, frajola: 2.9, girassol: 2.9, junina: 2.9, cinema: 2.9,
+      vagalumes: 2.9, ipe: 3.9, praia: 3.9, cordel: 3.9, azulejo: 3.9, votos: 3.9,
     });
+  });
+  it("papéis novos: a migração 0017 cobra o mesmo que o app mostra", () => {
+    const sql = readFileSync(new URL("../../migrations/0017_papeis_envelopes_efeitos.sql", import.meta.url), "utf8");
+    const linhas = [...sql.matchAll(/^\s*\('([a-z]+)',.*?(true|false),\s*([\d.]+),\s*\d+\)/gm)];
+    assert.equal(linhas.length, 14);
+    for (const [, id, paid, price] of linhas) {
+      const d = DESIGNS.find((x) => x.id === id);
+      assert.ok(d, id);
+      assert.deepEqual([d.paid, d.paid ? d.priceBrl : 0], [paid === "true", Number(price)], id);
+    }
   });
 });

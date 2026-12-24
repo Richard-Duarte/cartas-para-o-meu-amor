@@ -19,6 +19,8 @@ export default tseslint.config(
     ],
   },
   js.configs.recommended,
+  // variáveis que as páginas de modelagem deixam na janela do navegador
+  { files: ["modelagem/**"], languageOptions: { globals: { V: "readonly", L: "readonly", Q: "readonly" } } },
   ...tseslint.configs.recommended,
   {
     files: ["**/*.{ts,tsx,js,jsx,mjs,cjs}"],
@@ -31,6 +33,7 @@ export default tseslint.config(
       "react-refresh": reactRefresh,
     },
     rules: {
+      "no-empty": ["error", { allowEmptyCatch: true }],
       ...reactHooks.configs.recommended.rules,
       "react-refresh/only-export-components": [
         "warn",

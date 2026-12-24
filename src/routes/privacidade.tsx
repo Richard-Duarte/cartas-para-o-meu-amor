@@ -63,7 +63,7 @@ function PrivacyPage() {
               <td>Execução de contrato (V)</td>
             </tr>
             <tr>
-              <td>Carta: texto, fotos, papel, efeito, mensageiro e os nomes de quem envia e de quem recebe.</td>
+              <td>Carta: texto, fotos, papel, envelope, selo, efeito, mensageiro e os nomes de quem envia e de quem recebe.</td>
               <td>Montar, entregar e mostrar a carta.</td>
               <td>Execução de contrato (V)</td>
             </tr>
