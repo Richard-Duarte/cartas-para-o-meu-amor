@@ -126,6 +126,11 @@ function Login() {
               >
                 {busy && mode === "up" ? "Criando…" : "Criar conta"}
               </button>
+              <p className="login-legal">
+                Ao criar a conta ou entrar com o Google, você confirma que tem 18 anos ou mais (ou autorização do
+                responsável) e aceita os <Link to="/termos">Termos de Uso</Link>. Seus dados seguem a{" "}
+                <Link to="/privacidade">Política de Privacidade</Link>.
+              </p>
             </form>
           </>
         ) : (

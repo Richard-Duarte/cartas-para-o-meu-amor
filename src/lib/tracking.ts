@@ -5,8 +5,10 @@
  * - Nunca mandamos conteúdo da carta, nomes ou endereços: só mensageiro, valor e ids.
  * - UTMs e fbclid/ttclid ficam guardados no navegador (primeiro toque + último toque) e vão junto
  *   do checkout para o servidor (tabela aditiva `letter_attribution`).
+ * - Nada disso roda, é guardado ou sai para o servidor sem o "Aceitar" do aviso de cookies (consent.ts).
  * Ver docs/tracking.md.
  */
+import { adsAllowed, onConsentChange } from "@/lib/consent";
 
 const META_ID = String(import.meta.env.VITE_META_PIXEL_ID ?? "").trim();
 const TIKTOK_ID = String(import.meta.env.VITE_TIKTOK_PIXEL_ID ?? "").trim();
@@ -37,6 +39,7 @@ export type Attribution = Partial<Record<(typeof ATTR_FIELDS)[number], string>> 
   fbp?: string;
   fbc?: string;
   ttp?: string;
+  ads_consent?: boolean;
 };
 
 let booted = false;
@@ -58,12 +61,17 @@ function cookie(name: string) {
   }
 }
 
+/** Chegada desta visita, só em memória: vira registro apenas se a pessoa aceitar depois. */
+let entry: { search: string; path: string; referrer: string } | null = null;
+
 /** Guarda UTMs / click ids da URL de entrada. Último toque vence; o 1º caminho/referrer fica. */
 export function captureAttribution() {
   if (typeof window === "undefined") return;
+  entry ??= { search: window.location.search, path: window.location.pathname.slice(0, 200), referrer: document.referrer.slice(0, 300) };
+  if (!adsAllowed()) return;
   const store = safeStorage("local");
   if (!store) return;
-  const q = new URLSearchParams(window.location.search);
+  const q = new URLSearchParams(entry.search);
   const found: Attribution = {};
   for (const k of ATTR_FIELDS) {
     const v = q.get(k)?.trim();
@@ -83,8 +91,8 @@ export function captureAttribution() {
         FIRST_KEY,
         JSON.stringify({
           ...found,
-          landing_path: window.location.pathname.slice(0, 200),
-          referrer: document.referrer.slice(0, 300),
+          landing_path: entry.path,
+          referrer: entry.referrer,
           first_seen_at: Date.now(),
         }),
       );
@@ -94,8 +102,8 @@ export function captureAttribution() {
   }
   if (!hasNew && prev.first_seen_at) return;
   const next: Attribution = hasNew
-    ? { ...found, landing_path: window.location.pathname.slice(0, 200), referrer: document.referrer.slice(0, 300), first_seen_at: Date.now() }
-    : { landing_path: window.location.pathname.slice(0, 200), referrer: document.referrer.slice(0, 300), first_seen_at: Date.now() };
+    ? { ...found, landing_path: entry.path, referrer: entry.referrer, first_seen_at: Date.now() }
+    : { landing_path: entry.path, referrer: entry.referrer, first_seen_at: Date.now() };
   if (found.fbclid) next.fbc = `fb.1.${Date.now()}.${found.fbclid}`;
   try {
     store.setItem(ATTR_KEY, JSON.stringify(next));
@@ -106,7 +114,7 @@ export function captureAttribution() {
 
 /** Primeiro toque guardado neste navegador (UTMs, click ids, referrer e página de entrada). */
 export function readFirstTouch(): Attribution | undefined {
-  if (typeof window === "undefined") return undefined;
+  if (typeof window === "undefined" || !adsAllowed()) return undefined;
   try {
     const raw = safeStorage("local")?.getItem(FIRST_KEY);
     return raw ? (JSON.parse(raw) as Attribution) : undefined;
@@ -117,7 +125,7 @@ export function readFirstTouch(): Attribution | undefined {
 
 /** Atribuição guardada + cookies dos pixels (_fbp, _fbc, _ttp) para o servidor deduplicar. */
 export function readAttribution(): Attribution | undefined {
-  if (typeof window === "undefined") return undefined;
+  if (typeof window === "undefined" || !adsAllowed()) return undefined;
   let a: Attribution = {};
   try {
     a = JSON.parse(safeStorage("local")?.getItem(ATTR_KEY) || "{}") as Attribution;
@@ -128,7 +136,8 @@ export function readAttribution(): Attribution | undefined {
   const fbc = cookie("_fbc") || a.fbc;
   const ttp = cookie("_ttp");
   const out: Attribution = { ...a, ...(fbp ? { fbp } : {}), ...(fbc ? { fbc } : {}), ...(ttp ? { ttp } : {}) };
-  return Object.keys(out).length ? out : undefined;
+  // O servidor só manda a compra para a Meta/TikTok com esta marca (attribution.ts).
+  return { ...out, ads_consent: true };
 }
 
 const SAFE_ID = /^[A-Za-z0-9_-]{4,40}$/;
@@ -162,8 +171,46 @@ export function bootTracking() {
   if (typeof window === "undefined" || booted) return;
   booted = true;
   captureAttribution();
+  if (adsAllowed()) startPixels();
+  let allowed = adsAllowed();
+  onConsentChange(() => {
+    const now = adsAllowed();
+    if (now === allowed) return;
+    allowed = now;
+    if (now) {
+      captureAttribution();
+      startPixels();
+      trackPageView();
+    } else forgetTracking();
+  });
+}
+
+/** "Não quero mais": pixels param e o que eles e nós guardamos neste navegador some. */
+function forgetTracking() {
+  const w = window as W;
+  try {
+    w.fbq?.("consent", "revoke");
+    (w.ttq as { revokeConsent?: () => void } | undefined)?.revokeConsent?.();
+  } catch {
+    /* ignore */
+  }
+  for (const k of [ATTR_KEY, FIRST_KEY]) safeStorage("local")?.removeItem(k);
+  safeStorage("session")?.removeItem(PENDING_KEY);
+  const host = window.location.hostname.split(".");
+  const domains = ["", ...host.map((_, i) => host.slice(i).join(".")).filter((d) => d.includes("."))];
+  for (const name of ["_fbp", "_fbc", "_ttp", "_tt_enable_cookie"])
+    for (const d of domains) document.cookie = `${name}=; Max-Age=0; path=/${d ? `; domain=${d}` : ""}`;
+}
+
+function startPixels() {
   if (!TRACKING_ENABLED) return;
   const w = window as W;
+  try {
+    w.fbq?.("consent", "grant");
+    (w.ttq as { grantConsent?: () => void } | undefined)?.grantConsent?.();
+  } catch {
+    /* ignore */
+  }
   try {
     loadMeta(w);
     loadTikTok(w);
@@ -204,7 +251,7 @@ function serverCopy(event: "PageView" | "InitiateCheckout", eventId: string, pro
 }
 
 export function trackPageView() {
-  if (!TRACKING_ENABLED || typeof window === "undefined") return;
+  if (!TRACKING_ENABLED || !adsAllowed() || typeof window === "undefined") return;
   const w = window as W;
   try {
     const eventId = newEventId("pv");
@@ -242,7 +289,7 @@ function productParams(p: Product, extra?: Params) {
 }
 
 export function track(event: keyof typeof TIKTOK_NAME, product?: Product, opts?: { eventId?: string; extra?: Params }) {
-  if (!TRACKING_ENABLED || typeof window === "undefined") return;
+  if (!TRACKING_ENABLED || !adsAllowed() || typeof window === "undefined") return;
   const w = window as W;
   const p = product ? productParams(product, opts?.extra) : { meta: { ...opts?.extra }, tiktok: {} };
   // InitiateCheckout também vai pelo servidor (CAPI) com o mesmo event_id.
@@ -263,6 +310,7 @@ export function track(event: keyof typeof TIKTOK_NAME, product?: Product, opts?:
 
 /** ViewContent no máximo 1x por mensageiro por sessão. */
 export function trackViewMessenger(product: Product) {
+  if (!adsAllowed()) return;
   const s = safeStorage("session");
   const key = `trk:vc:${product.id}`;
   if (s?.getItem(key)) return;
@@ -276,7 +324,7 @@ export function purchaseEventId(letterId: string) {
 }
 /** Só com pagamento REAL aprovado (Mercado Pago). O checkout de teste nunca dispara Purchase. */
 export function trackPurchase(letterId: string, product: Product, proof: { approvedPaymentId: string }) {
-  if (!proof?.approvedPaymentId) return;
+  if (!proof?.approvedPaymentId || !adsAllowed()) return;
   const s = safeStorage("local");
   const key = `trk:purchase:${letterId}`;
   if (s?.getItem(key)) return;
@@ -286,7 +334,7 @@ export function trackPurchase(letterId: string, product: Product, proof: { appro
 
 /** Evento para mandar depois de um redirect (ex.: cadastro → volta para o app). */
 export function queueEvent(event: keyof typeof TIKTOK_NAME, extra?: Params) {
-  if (!TRACKING_ENABLED) return;
+  if (!TRACKING_ENABLED || !adsAllowed()) return;
   try {
     safeStorage("session")?.setItem(PENDING_KEY, JSON.stringify({ event, extra, at: Date.now() }));
   } catch {

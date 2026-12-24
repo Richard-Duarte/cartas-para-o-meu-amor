@@ -1,0 +1,85 @@
+.consent {
+  position: fixed;
+  z-index: 70;
+  left: max(1rem, env(safe-area-inset-left));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  width: min(25rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.15rem 1.25rem 1.2rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1.1rem;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: 0 18px 50px rgb(74 42 38 / 0.24);
+  font-family: var(--font-sans);
+  animation: consent-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.consent:focus { outline: none; }
+.consent h2 { font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; line-height: 1.25; }
+.consent p { margin-top: 0.45rem; font-size: 0.92rem; line-height: 1.5; color: var(--color-muted); }
+.consent-more a { color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+.consent-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.9rem; }
+.consent-actions button {
+  flex: 1 1 7rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 999px;
+  background: transparent;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.consent-actions button:hover { background: var(--color-ink); color: var(--color-paper); }
+.consent-actions .is-text { flex: 1 1 100%; min-height: 2.75rem; border-color: transparent; text-decoration: underline; text-underline-offset: 3px; }
+.consent-actions button:focus-visible,
+.consent input:focus-visible { outline: 3px solid var(--color-rose); outline-offset: 2px; }
+.consent-options { margin-top: 0.6rem; }
+.consent-option { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.8rem 0; border-top: 1px solid var(--color-line); }
+.consent-option p { margin-top: 0.15rem; font-size: 0.85rem; }
+.consent-always { flex: none; max-width: 5rem; font-size: 0.8rem; text-align: right; color: var(--color-muted); }
+.consent input[role="switch"] {
+  flex: none;
+  position: relative;
+  width: 3rem;
+  height: 1.75rem;
+  appearance: none;
+  border-radius: 999px;
+  background: #a4978f;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.consent input[role="switch"]::after {
+  content: "";
+  position: absolute;
+  inset: 0.2rem auto 0.2rem 0.2rem;
+  width: 1.35rem;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s;
+}
+.consent input[role="switch"]:checked { background: #c93f61; }
+.consent input[role="switch"]:checked::after { transform: translateX(1.25rem); }
+/* A pergunta não disputa espaço com o botão fixo do celular. */
+.has-consent .home-sticky-cta { display: none; }
+@keyframes consent-in { from { opacity: 0; transform: translateY(1.2rem); } }
+@media (prefers-reduced-motion: reduce) { .consent { animation: none; } }
+@media print { .consent { display: none; } }
+
+/* Páginas legais: resumo e tabelas que rolam sozinhas no celular. */
+.legal-resumo { margin-top: 1.2rem; padding: 1.1rem 1.25rem; border-radius: 1rem; background: rgb(244 184 197 / 0.25); }
+.legal-resumo ul { margin-top: 0.4rem; }
+.legal-tabela { margin-top: 0.9rem; overflow-x: auto; border: 1px solid var(--color-line); border-radius: 0.9rem; background: var(--color-paper); }
+.legal-tabela:focus-visible { outline: 3px solid var(--color-rose); outline-offset: 2px; }
+.legal-tabela table { width: 100%; min-width: 34rem; border-collapse: collapse; font-size: 0.92rem; line-height: 1.45; }
+.legal-tabela th,
+.legal-tabela td { padding: 0.75rem 0.9rem; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.legal-tabela th { font-weight: 600; background: rgb(244 184 197 / 0.22); }
+.legal-tabela tbody tr + tr td { border-top: 1px solid var(--color-line); }
+.legal-tabela td:first-child { width: 36%; }
+.legal-botao { min-height: 2.75rem; padding: 0 1.2rem; border-radius: 999px; background: var(--color-ink); color: var(--color-paper); font-weight: 600; }
+.site-footer-nav button { min-height: 2.75rem; text-align: left; }
+.site-footer-empresa { margin-top: 0.4rem; font-size: 0.85rem; line-height: 1.5; color: var(--color-muted); text-align: center; }
+.pay-legal { margin-top: 0.9rem; font-size: 0.88rem; line-height: 1.5; color: var(--color-muted); }
+.pay-legal a, .login-legal a { text-decoration: underline; text-underline-offset: 3px; color: var(--color-ink); }
+.login-legal { font-size: 0.88rem; line-height: 1.5; color: var(--color-muted); }

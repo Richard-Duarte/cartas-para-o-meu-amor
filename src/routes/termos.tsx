@@ -16,7 +16,7 @@ export const Route = createFileRoute("/termos")({
 function TermsPage() {
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
   return (
-    <LegalPage title="Termos de Uso" updated="28 de outubro de 2026">
+    <LegalPage title="Termos de Uso" updated="24 de dezembro de 2026">
       <p>
         Estes Termos de Uso regem o uso do site Carta para o meu amor (cartas-para-o-meu-amor.vercel.app e
         cartaparaomeuamor.com.br). Ao criar uma conta, escrever, enviar, receber ou responder uma carta, você declara
@@ -27,7 +27,7 @@ function TermsPage() {
       <h2>1. O serviço</h2>
       <ul>
         <li>
-          O Carta para o meu amor permite escrever uma carta digital (texto, desenho e papel escolhido) e enviá-la a
+          O Carta para o meu amor permite escrever uma carta digital (texto, fotos, adesivos, papel e efeito escolhidos) e enviá-la a
           outra pessoa por um <strong>mensageiro virtual</strong>, como pombo-correio, cegonha, cisne, cavalo, jegue,
           cachorro, gato, tartaruga ou avião.
         </li>
@@ -59,7 +59,14 @@ function TermsPage() {
         <li>
           Quem recebe uma carta também pode precisar entrar com uma conta para abri-la e acompanhá-la.
         </li>
-        <li>Você deve ter 18 anos ou mais, ou usar o serviço com autorização dos seus responsáveis legais.</li>
+        <li>
+          Você deve ter 18 anos ou mais, ou usar o serviço com autorização e acompanhamento dos seus responsáveis legais.
+          Podemos encerrar contas de menores sem essa autorização.
+        </li>
+        <li>
+          Quem tem o link de uma carta consegue abrir a página de acompanhamento sem entrar em uma conta. Compartilhe o
+          link com cuidado.
+        </li>
       </ul>
 
       <h2>3. Cartas anônimas</h2>
@@ -141,7 +148,7 @@ function TermsPage() {
       <h2>7. Preços e pagamento</h2>
       <ul>
         <li>
-          O preço depende do mensageiro e dos adicionais escolhidos (papel, carta anônima, agendamento). Ele aparece no
+          O preço depende do mensageiro e dos adicionais escolhidos (papel, efeito da carta, carta anônima, agendamento). Ele aparece no
           carrinho antes do pagamento, em reais e com centavos. Uma mudança de preço vale só para cartas novas: a carta já
           enviada mantém o valor pago.
         </li>
@@ -169,14 +176,16 @@ function TermsPage() {
       <h2>8. Cancelamento e reembolso</h2>
       <ul>
         <li>
-          A carta é um conteúdo digital entregue logo após a aprovação do pagamento: ela parte e passa a ser
-          acompanhada na hora. Por isso, o site não tem um botão de cancelar uma carta já enviada.
+          <strong>Direito de arrependimento:</strong> você pode desistir da compra em até 7 dias, sem explicar o motivo,
+          e receber de volta tudo o que pagou (Código de Defesa do Consumidor, art. 49).
         </li>
         <li>
-          Pelo Código de Defesa do Consumidor (art. 49), você pode pedir o arrependimento em até 7 dias da compra. Basta
-          escrever para {mail} com o e-mail da conta e a identificação da carta. Avaliamos cada pedido e, quando
-          cabível, fazemos o estorno pelo Mercado Pago, no mesmo meio de pagamento.
+          Para desistir, escreva para{" "}
+          <a href={`mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent("Quero desistir da compra")}`}>{CONTACT_EMAIL}</a>{" "}
+          com o e-mail da conta e o link da carta. Confirmamos o recebimento do pedido e pedimos o estorno ao Mercado Pago,
+          no mesmo meio de pagamento. No cartão, o valor pode aparecer só na fatura seguinte.
         </li>
+        <li>Depois da desistência, a carta sai do ar para você e para quem recebeu.</li>
         <li>
           Se houver cobrança em duplicidade, falha técnica que impeça a entrega ou cobrança de uma carta que não foi
           criada, fazemos o reembolso integral.
@@ -216,7 +225,8 @@ function TermsPage() {
       <p>
         Tratamos dados pessoais conforme a Lei Geral de Proteção de Dados (Lei 13.709/2018). O que coletamos, para que
         usamos, com quem compartilhamos e como exercer seus direitos de acesso, correção, exclusão e portabilidade
-        está na <Link to="/privacidade">Política de Privacidade</Link>.
+        está na <Link to="/privacidade">Política de Privacidade</Link>. Os cookies, inclusive os pixels de anúncio da Meta
+        e do TikTok, estão na <Link to="/cookies">Política de Cookies</Link>.
       </p>
 
       <h2>12. Mudanças nos termos</h2>

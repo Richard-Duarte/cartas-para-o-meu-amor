@@ -18,6 +18,8 @@ export const attributionSchema = z
     fbp: s(200),
     fbc: s(600),
     ttp: s(200),
+    /** A pessoa aceitou os cookies de anúncio: só assim a compra vai para a Meta/TikTok pelo servidor. */
+    ads_consent: z.boolean().optional(),
   })
   .partial()
   .optional()

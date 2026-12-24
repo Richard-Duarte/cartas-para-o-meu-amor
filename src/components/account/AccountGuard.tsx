@@ -5,6 +5,7 @@ import { useRouterState } from "@tanstack/react-router";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { signOut } from "@/lib/auth/client";
 import { myAccountStatus, requestUnblock, saveMyAttribution } from "@/lib/server/moderation";
+import { adsAllowed } from "@/lib/consent";
 import { captureAttribution, readFirstTouch } from "@/lib/tracking";
 import { isStandalone } from "@/lib/pwa";
 
@@ -15,7 +16,7 @@ const SENT_KEY = "trk:first-sent:";
 /** Manda o 1º toque (origem + aparelho) uma vez por conta. O servidor só grava em conta nova. */
 function syncAttribution(userId: string) {
   try {
-    if (localStorage.getItem(SENT_KEY + userId)) return;
+    if (!adsAllowed() || localStorage.getItem(SENT_KEY + userId)) return;
     captureAttribution(); // garante o 1º toque mesmo se este efeito rodar antes do boot
     const a = readFirstTouch() ?? {};
     const standalone = isStandalone();
@@ -102,7 +103,7 @@ function AccountGuardInner() {
   }, [user, isPending]);
 
   if (!status || !status.blocked) return null;
-  if (/^\/(admin|termos|privacidade)(\/|$)/.test(path)) return null;
+  if (/^\/(admin|termos|privacidade|cookies)(\/|$)/.test(path)) return null;
   return <BlockedScreen status={status} onChange={setStatus} />;
 }
 

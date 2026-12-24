@@ -514,6 +514,10 @@ function PayPage() {
             />
           ) : null}
           {error ? <p className="mt-3 text-sm text-rose">{error}</p> : null}
+          <p className="pay-legal">
+            Ao pagar, você aceita os <Link to="/termos">Termos de Uso</Link>. Mudou de ideia? Você pode desistir em até 7
+            dias e receber o dinheiro de volta.
+          </p>
         </div>
       </main>
     </div>

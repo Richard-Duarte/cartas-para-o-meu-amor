@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 
-export const CONTACT_EMAIL = "contato.cartaparaomeuamor@gmail.com";
+export { CONTACT_EMAIL } from "@/lib/empresa";
 
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: ReactNode }) {
   return (

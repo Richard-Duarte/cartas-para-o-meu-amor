@@ -1,4 +1,5 @@
 import { GlobalFooter } from "@/components/layout/SiteFooter";
+import { CookieConsent } from "@/components/legal/CookieConsent";
 import { AccountGuard } from "@/components/account/AccountGuard";
 import { createRootRoute, HeadContent, Outlet, Scripts, useRouter } from "@tanstack/react-router";
 import { useEffect } from "react";
@@ -128,6 +129,7 @@ export const Route = createRootRoute({
           <Outlet />
           <GlobalFooter />
           <AccountGuard />
+          <CookieConsent />
         </AuthProvider>
         <Scripts />
       </body>

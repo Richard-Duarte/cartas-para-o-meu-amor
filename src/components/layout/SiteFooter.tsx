@@ -1,6 +1,8 @@
 "use client";
 
 import { Link, useRouterState } from "@tanstack/react-router";
+import { openConsent } from "@/lib/consent";
+import { CONTACT_EMAIL, EMPRESA } from "@/lib/empresa";
 import { LogoMark } from "@/components/layout/LogoMark";
 
 export function SiteFooter() {
@@ -17,10 +19,19 @@ export function SiteFooter() {
           </Link>
           <Link to="/termos">Termos de Uso</Link>
           <Link to="/privacidade">Privacidade</Link>
+          <Link to="/cookies">Cookies</Link>
+          <button type="button" onClick={openConsent}>
+            Preferências de cookies
+          </button>
           <a href="mailto:contato.cartaparaomeuamor@gmail.com">Contato</a>
         </nav>
       </div>
       <p className="site-footer-note">Papel, selo e um bicho a caminho.</p>
+      {EMPRESA.nome || EMPRESA.documento ? (
+        <p className="site-footer-empresa">
+          {[EMPRESA.nome, EMPRESA.documento, EMPRESA.endereco, CONTACT_EMAIL].filter(Boolean).join(" · ")}
+        </p>
+      ) : null}
     </footer>
   );
 }

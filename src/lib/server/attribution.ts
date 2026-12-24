@@ -90,6 +90,8 @@ export async function postMetaEvents(metaId: string, token: string, data: unknow
 export async function sendServerPurchase(p: Purchase) {
   // Pagamento de teste (simulado) nunca vira Purchase: só pagamento real aprovado no Mercado Pago.
   if (paymentsMode() !== "mercadopago") return;
+  // LGPD: sem o "Aceitar" do aviso de cookies, nada da compra vai para redes de anúncio.
+  if (p.attribution?.ads_consent !== true) return;
   const eventId = `purchase-${p.letterId}`;
   const now = Math.floor(Date.now() / 1000);
   const value = Math.max(0, Math.round(p.valueBrl * 100) / 100);

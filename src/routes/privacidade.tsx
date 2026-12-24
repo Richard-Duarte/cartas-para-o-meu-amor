@@ -1,98 +1,198 @@
 import { shareMeta } from "@/lib/share-meta";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { CONTACT_EMAIL, LegalPage } from "@/components/legal/LegalPage";
+import { EMPRESA } from "@/lib/empresa";
+
+const TITLE = "Política de Privacidade · Carta para o meu amor";
+const DESCRIPTION = "Quais dados o Carta para o meu amor usa, para quê, com quem compartilha e como você exerce seus direitos.";
 
 export const Route = createFileRoute("/privacidade")({
   head: () => ({
     meta: [
-      { title: "Política de privacidade · Carta para o meu amor" },
-      { name: "description", content: "Como o Carta para o meu amor coleta, usa e protege os seus dados." },
-      ...shareMeta({ title: "Política de privacidade · Carta para o meu amor", description: "Como o Carta para o meu amor coleta, usa e protege os seus dados.", path: "/privacidade" }),
+      { title: TITLE },
+      { name: "description", content: DESCRIPTION },
+      ...shareMeta({ title: TITLE, description: DESCRIPTION, path: "/privacidade" }),
     ],
   }),
   component: PrivacyPage,
 });
 
+const mailto = (assunto: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(assunto)}`;
+
 function PrivacyPage() {
   return (
-    <LegalPage title="Política de privacidade" updated="27 de outubro de 2026">
+    <LegalPage title="Política de Privacidade" updated="24 de dezembro de 2026">
       <p>
         O Carta para o meu amor ("nós") leva cartas digitais de uma pessoa para outra. Esta política explica quais dados
-        usamos, para quê e como você exerce seus direitos pela Lei Geral de Proteção de Dados (LGPD, Lei 13.709/2018).
+        usamos, por que podemos usá-los, com quem os compartilhamos e como você exerce os direitos da Lei Geral de
+        Proteção de Dados (LGPD, Lei 13.709/2018).
+      </p>
+      <div className="legal-resumo">
+        <strong>Em poucas linhas</strong>
+        <ul>
+          <li>Não vendemos seus dados.</li>
+          <li>O texto das cartas nunca vai para redes de anúncio.</li>
+          <li>Pixels de anúncio só funcionam se você aceitar, e dá para voltar atrás no rodapé.</li>
+          <li>Você pode pedir cópia, correção ou exclusão dos seus dados por e-mail.</li>
+        </ul>
+      </div>
+
+      <h2>1. Quem cuida dos seus dados</h2>
+      <p>
+        O controlador é {EMPRESA.nome || "o responsável pelo site Carta para o meu amor"}
+        {EMPRESA.documento ? `, ${EMPRESA.documento}` : ""}
+        {EMPRESA.endereco ? `, ${EMPRESA.endereco}` : ""}. O canal para assuntos de privacidade
+        {EMPRESA.encarregado ? ` (encarregado: ${EMPRESA.encarregado})` : ""} é{" "}
+        <a href={mailto("Privacidade")}>{CONTACT_EMAIL}</a>.
       </p>
 
-      <h2>Dados que coletamos</h2>
+      <h2>2. O que usamos, para quê e com qual base legal</h2>
+      <div className="legal-tabela" role="region" aria-label="Dados, finalidades e bases legais" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Dados</th>
+              <th scope="col">Para quê</th>
+              <th scope="col">Base legal (LGPD, art. 7º)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Conta: nome, e-mail e senha protegida. Pelo Google, só nome, e-mail e foto do perfil.</td>
+              <td>Criar a conta e manter você conectado.</td>
+              <td>Execução de contrato (V)</td>
+            </tr>
+            <tr>
+              <td>Carta: texto, fotos, papel, efeito, mensageiro e os nomes de quem envia e de quem recebe.</td>
+              <td>Montar, entregar e mostrar a carta.</td>
+              <td>Execução de contrato (V)</td>
+            </tr>
+            <tr>
+              <td>Endereços ou pontos no mapa de saída e de chegada.</td>
+              <td>Calcular o trajeto e a hora da chegada e desenhar o mapa.</td>
+              <td>Execução de contrato (V)</td>
+            </tr>
+            <tr>
+              <td>E-mail e celular de quem envia e, se informados, de quem recebe.</td>
+              <td>Avisar que a carta está perto ou chegou.</td>
+              <td>Execução de contrato (V); para quem recebe, legítimo interesse (IX)</td>
+            </tr>
+            <tr>
+              <td>Pagamento: valor, método, status, identificador, endereço IP e navegador usados na compra.</td>
+              <td>Cobrar, evitar fraude, reembolsar e cumprir obrigações fiscais.</td>
+              <td>Contrato (V), obrigação legal (II) e legítimo interesse (IX)</td>
+            </tr>
+            <tr>
+              <td>Moderação: denúncias, motivo e data de bloqueio, e registro de cada leitura feita pela equipe.</td>
+              <td>Segurança, prevenção de abusos e defesa de direitos.</td>
+              <td>Legítimo interesse (IX) e exercício regular de direitos (VI)</td>
+            </tr>
+            <tr>
+              <td>Páginas visitadas, sem identificar quem visitou.</td>
+              <td>Contar visitas e achar problemas.</td>
+              <td>Dado sem identificação</td>
+            </tr>
+            <tr>
+              <td>
+                Anúncios: cookies da Meta e do TikTok, campanha e site de origem, tipo de aparelho, visitas, valor da
+                compra e e-mail embaralhado (hash SHA-256).
+              </td>
+              <td>Medir quais anúncios trazem visitas e compras.</td>
+              <td>Consentimento (I). Sem ele, nada disso é coletado nem enviado.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Os dados do cartão são digitados no ambiente do Mercado Pago e não passam pelos nossos servidores. Veja os
+        cookies um a um na <Link to="/cookies">Política de Cookies</Link>.
+      </p>
+
+      <h2>3. Se você recebeu uma carta</h2>
+      <p>
+        Quem escreveu nos informou seu nome e, às vezes, seu endereço, e-mail ou celular. Usamos isso só para entregar a
+        carta e avisar da chegada. Não mandamos propaganda para esses contatos. Se não quiser mais avisos ou quiser que a
+        gente apague seus dados, escreva para <a href={mailto("Recebi uma carta e quero sair dos avisos")}>{CONTACT_EMAIL}</a>.
+      </p>
+      <p>
+        <strong>Quem tem o link consegue abrir a página de acompanhamento sem entrar em uma conta.</strong> Compartilhe o
+        link só com quem deve ver a carta.
+      </p>
+
+      <h2>4. Quem pode ler as cartas</h2>
+      <p>
+        Você, quem recebe e quem tiver o link. Nossa equipe só abre uma carta quando há denúncia, suspeita de uso
+        indevido ou ordem legal, e cada leitura fica registrada. As regras estão nos{" "}
+        <Link to="/termos">Termos de Uso</Link>.
+      </p>
+
+      <h2>5. Com quem compartilhamos</h2>
       <ul>
+        <li><strong>Hospedagem e banco de dados:</strong> Vercel e Supabase.</li>
+        <li><strong>Pagamento:</strong> Mercado Pago.</li>
+        <li><strong>Login:</strong> Google, se você escolher entrar por ele.</li>
+        <li><strong>Avisos:</strong> Resend (e-mail) e WhatsApp.</li>
         <li>
-          <strong>Conta:</strong> nome e e-mail. Se você entra com o Google, recebemos do Google só o nome, o e-mail e
-          a foto do perfil (escopos <em>openid</em>, <em>email</em> e <em>profile</em>). Não temos acesso à sua senha do Google.
+          <strong>Endereço e mapa:</strong> ViaCEP e OpenStreetMap recebem o CEP ou o endereço que você busca. Esri e
+          Amazon Web Services fornecem as imagens e o relevo do mapa e recebem seu IP e a região exibida.
         </li>
-        <li>
-          <strong>Conteúdo da carta:</strong> o texto, o papel escolhido, o mensageiro e os nomes de quem envia e de
-          quem recebe.
-        </li>
-        <li>
-          <strong>Entrega e avisos:</strong> endereços (CEP, cidade, rua) quando você informa, para calcular o trajeto,
-          e telefone ou e-mail para avisar da chegada.
-        </li>
-        <li>
-          <strong>Pagamento:</strong> processado pelo Mercado Pago. Dados de cartão e de PIX ficam com o Mercado Pago;
-          guardamos só o valor, o método, o status e o identificador do pagamento.
-        </li>
-        <li>
-          <strong>Navegação e anúncios:</strong> usamos o Meta Pixel e parâmetros de campanha (utm, fbclid) para medir
-          visitas e compras. O conteúdo das cartas nunca é enviado a esses serviços. E-mails, quando usados para medir
-          conversões, vão criptografados (hash SHA-256).
-        </li>
-        <li>
-          <strong>Origem do acesso e aparelho:</strong> no primeiro acesso guardamos de onde você veio (parâmetros de
-          campanha como utm_source, utm_medium e utm_campaign, identificadores de clique como fbclid, ttclid e gclid, e o
-          site de origem) e, ao criar a conta, o tipo de aparelho, o sistema, o navegador e se o site foi aberto como app
-          instalado. Usamos isso só para medir de onde vêm os usuários e melhorar o serviço, com base no legítimo
-          interesse (LGPD, art. 7º, IX).
-        </li>
-        <li>
-          <strong>Moderação:</strong> quando uma conta é bloqueada, guardamos o motivo, a data, quem bloqueou e os
-          pedidos de desbloqueio, além do registro de cada vez que a equipe abriu ou baixou uma carta.
-        </li>
+        <li><strong>Letras do site:</strong> Google Fonts recebe seu IP para enviar as fontes.</li>
+        <li><strong>Selo da plataforma:</strong> o selo "Created with Grok" é carregado do site da Grok, que recebe seu IP.</li>
+        <li><strong>Anúncios, só com seu consentimento:</strong> Meta e TikTok.</li>
+        <li><strong>Autoridades:</strong> quando houver ordem judicial ou obrigação legal.</li>
       </ul>
 
-      <h2>Para que usamos</h2>
+      <h2>6. Dados fora do Brasil</h2>
+      <p>
+        Alguns desses fornecedores guardam ou processam dados em outros países, como os Estados Unidos. A transferência
+        acontece para prestar o serviço que você contratou ou, no caso dos anúncios, com o seu consentimento, conforme os
+        artigos 33 a 36 da LGPD.
+      </p>
+
+      <h2>7. Por quanto tempo guardamos</h2>
       <ul>
-        <li>criar e manter sua conta, entregar a carta e mostrar o acompanhamento;</li>
-        <li>avisar remetente e destinatário sobre a chegada;</li>
-        <li>processar pagamentos, prevenir fraude e cumprir obrigações legais;</li>
-        <li>
-          garantir a segurança e prevenir abusos: a nossa equipe pode ler o conteúdo das cartas quando houver denúncia,
-          suspeita de uso indevido ou ordem legal, e pode bloquear contas, informando o motivo e oferecendo um canal
-          para contestar (veja os <Link to="/termos">Termos de uso</Link>);</li>
-        <li>medir e melhorar o site e os anúncios.</li>
+        <li><strong>Conta e cartas:</strong> enquanto a conta existir ou até você pedir a exclusão.</li>
+        <li><strong>Pagamentos:</strong> pelo prazo que a lei fiscal e a do consumidor exigem, mesmo depois da exclusão da conta.</li>
+        <li><strong>Moderação:</strong> enquanto for necessário para segurança e defesa em processos.</li>
+        <li><strong>Escolha de cookies:</strong> 12 meses no seu navegador. Depois perguntamos de novo.</li>
       </ul>
 
-      <h2>Com quem compartilhamos</h2>
+      <h2>8. Seus direitos</h2>
       <p>
-        Só com quem ajuda a operar o serviço: hospedagem e banco de dados (Vercel e Supabase), pagamento (Mercado Pago),
-        login (Google), envio de avisos e medição (Meta). Não vendemos seus dados.
+        Você pode confirmar se tratamos seus dados, acessar, corrigir, pedir cópia ou portabilidade, anonimizar, excluir,
+        saber com quem compartilhamos, se opor a um uso e retirar o consentimento. É grátis. Escolha o pedido:
+      </p>
+      <ul>
+        <li><a href={mailto("LGPD: quero uma cópia dos meus dados")}>Receber uma cópia dos meus dados</a></li>
+        <li><a href={mailto("LGPD: quero corrigir meus dados")}>Corrigir meus dados</a></li>
+        <li><a href={mailto("LGPD: quero excluir minha conta e meus dados")}>Excluir minha conta e meus dados</a></li>
+      </ul>
+      <p>
+        Escreva do e-mail da conta, para sabermos que é você. Respondemos em até 15 dias. Se não resolver, você pode
+        reclamar à Autoridade Nacional de Proteção de Dados em{" "}
+        <a href="https://www.gov.br/anpd" target="_blank" rel="noreferrer">gov.br/anpd</a>.
       </p>
 
-      <h2>Por quanto tempo guardamos</h2>
+      <h2>9. Crianças e adolescentes</h2>
       <p>
-        Enquanto sua conta existir ou pelo tempo exigido por lei, no caso de registros de pagamento. Você pode pedir a
-        exclusão a qualquer momento.
+        O serviço é para maiores de 18 anos. Adolescentes só podem usar com autorização e acompanhamento do responsável.
+        Não fazemos anúncio dirigido a crianças e adolescentes. Se você é responsável e encontrou uma conta de menor sem
+        autorização, avise e nós a excluímos.
       </p>
 
-      <h2>Seus direitos (LGPD)</h2>
+      <h2>10. Segurança</h2>
       <p>
-        Você pode confirmar se tratamos seus dados, acessá-los, corrigi-los, pedir a portabilidade, a anonimização ou a
-        exclusão, revogar o consentimento e saber com quem os compartilhamos. Também pode reclamar à ANPD.
+        O site usa conexão criptografada, as senhas são guardadas embaralhadas e o acesso da equipe é restrito. Nenhum
+        sistema é infalível: se houver um incidente com risco relevante para você, avisaremos você e a ANPD.
       </p>
 
-      <h2>Contato</h2>
+      <h2>11. Mudanças</h2>
       <p>
-        Escreva para <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>. Respondemos em até 15 dias.
+        A data no topo mostra a versão em vigor. Se mudarmos a finalidade de um dado ou incluirmos um novo parceiro de
+        anúncio, pediremos seu consentimento de novo.
       </p>
       <p>
-        Veja também os <Link to="/termos">Termos de uso</Link>.
+        Veja também os <Link to="/termos">Termos de Uso</Link> e a <Link to="/cookies">Política de Cookies</Link>.
       </p>
     </LegalPage>
   );
