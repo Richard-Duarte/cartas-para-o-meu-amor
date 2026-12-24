@@ -15,6 +15,7 @@ import { buildScene, softTex } from './scenes.js';
 import { criarEnvelope, vestirEnvelope } from './envelope3d.js';
 import { criarPalcoEnvelope } from './palcoEnvelope.js';
 import { criarMapaVivo, distanciaKm } from './liveMap.js';
+import { criarChegada } from './chegadas.js';
 import { TIER } from './tier.js';
 import { criarPalpebras, dadosDosOlhos } from '../animals3d/palpebras.js';
 import { acabar } from '../animals3d/acabamento.js';
@@ -610,12 +611,10 @@ function startArrival(opts) {
   at(0.25, () => play('arrive', 0.55));
   const D = clipDur('Arrive');
   if (AID === 'plane') { SET.cloudBoost = 6; tween(D * 1000, (k) => (SET.cloudBoost = 6 - 5 * k)); }
-  if (SET.dust) for (let k = 0.05; k < 0.55; k += 0.06) at(D * k, () => { const p = new THREE.Vector3(); rootBone.getWorldPosition(p); p.y = 0.02; emit('dust', p, 3, { spread: 0.3, speed: 0.25, up: 0.6, life: 1.1, size: 0.09, op: 0.7 }); });
-  if (AID === 'horse') at(D * 0.9, () => emit('dust', new THREE.Vector3(0, 0.02, 0.1), 10, { spread: 0.4, speed: 0.5, up: 0.5, life: 1.3, size: 0.1, op: 0.75 }));
-  if (AID === 'swan') { for (let k = 0.6; k < 1; k += 0.08) at(D * k, () => ripple(0, 0.05, 0.004, 0.15)); at(D * 0.62, () => emit('splash', new THREE.Vector3(0, 0.05, 0.05), 14, { spread: 0.3, speed: 0.8, up: 0.8, g: 2, life: 0.8, size: 0.05 })); }
-  if (AID === 'turtle') at(D * 0.6, () => emit('star', new THREE.Vector3(0, 0.12, 0.05), 6, { spread: 0.2, speed: 0.3, life: 1, size: 0.05 }));
-  if (AID === 'pigeon' || AID === 'stork') at(D * 0.6, () => { emit('petal', new THREE.Vector3(0, 0.05, 0), 8, { spread: 0.3, speed: 0.3, up: 0.3, g: 0.25, life: 2, size: 0.04 }); });
-  perch.mixer.addEventListener('finished', function f(e) { if (e.action === a) { perch.mixer.removeEventListener('finished', f); xfade(idleA, 0.35); stageState = 'waiting'; } });
+  const onde = new THREE.Vector3(), chegada = criarChegada({ id: AID, cena: ss, D, at, agora: () => simT, segue: (fn) => fol.push(fn), raiz: () => rootBone.getWorldPosition(onde.clone()), camera: scam, orbita: orbit, palco: $('stage'), C0, T0, H: HGT, PT, onda: ripple, grupo: perch.root,
+    corre: () => { const c = perch.act('Travel'); return c && { fade: () => { xfade(c, 0.15); c.setEffectiveTimeScale(1.6); } }; } });
+  const espera = () => { xfade(idleA, 0.35); stageState = 'waiting'; };
+  perch.mixer.addEventListener('finished', function f(e) { if (e.action === a) { perch.mixer.removeEventListener('finished', f); if (!chegada.depois(espera)) espera(); } });
 }
 let petA = null;
 function hearts(ev) {
@@ -975,7 +974,7 @@ rafId = requestAnimationFrame(loop);
 requestAnimationFrame(() => { if (!alive) return; onMapResize(); });
 setTimeout(() => { if (alive) onMapResize(); }, 120);
 setTimeout(() => { if (alive) onMapResize(); }, 450);
-window.__demo = { vivo: () => vivo, vista, vivoFoto: () => { mr.render(ms, mc); return mapCanvas.toDataURL('image/png'); }, progresso: (p) => { progress = p; synced = true; },
+window.__demo = { vivo: () => vivo, vista, chega: () => { arrived = true; progress = 1; synced = true; startArrival(); }, dur: () => clipDur('Arrive'), raiz: () => { perch.root.updateMatrixWorld(true); const p = rootBone.getWorldPosition(new THREE.Vector3()); return [p.x, p.y, p.z].map((n) => +n.toFixed(2)); }, vivoFoto: () => { mr.render(ms, mc); return mapCanvas.toDataURL('image/png'); }, progresso: (p) => { progress = p; synced = true; },
 
 
   skip: () => $('skip').click(), state: () => ({ progress, stageState, envState: PE.estado, t: simClock, yaw: yawS, bank, tScale, x: yawG.position.x, z: yawG.position.z, y: bankG.position.y, gliding, calls: sr.info.render.calls, tris: sr.info.render.triangles, mcalls: mr.info.render.calls, cam: [+scam.position.x.toFixed(3), +scam.position.y.toFixed(3), +scam.position.z.toFixed(3)] }),

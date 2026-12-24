@@ -84,7 +84,7 @@ function paint(g, base, { dark = 0.62, jitter = 0.05, yMin, yMax, noise = 1.3, s
 }
 // noise-displaced subdivided sphere ("clay blob")
 function blobGeo(r, { detail = 4, amp = 0.16, freq = 1.6, sy = 1, sx = 1, sz = 1, flatBottom = false, s = R(0, 100) } = {}) {
-  let g = new THREE.IcosahedronGeometry(1, Math.max(0, Math.min(detail, 3) - TIER.dd)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
+  let g = new THREE.IcosahedronGeometry(1, Math.max(0, detail - TIER.dd)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const v = V3(p.getX(i), p.getY(i), p.getZ(i)); const n = fbm(v.x * freq + s, v.y * freq, v.z * freq + s * 0.3);
@@ -99,9 +99,16 @@ const noUV = (g) => { if (g.attributes.uv) g.deleteAttribute('uv'); return g; };
 
 // ---------- props ----------
 const PAL = {
-  leaf: ['#7f9a5e', '#8ba566', '#73905a', '#97a96d', '#6f8a58'], trunk: '#8a6c55', rock: ['#b4aca0', '#a9a397', '#bfb6a6'],
+  leaf: ['#7f9a5e', '#8ba566', '#73905a', '#97a96d', '#6f8a58'], trunk: '#c4a68c', rock: ['#b4aca0', '#a9a397', '#bfb6a6'],
   grassA: '#7f965f', grassB: '#b4c08a', bloom: ['#f2ede4', '#e9b9c4', '#e8cf7e', '#b7a6cf', '#f0c9a8'],
 };
+// folhas soltas na casca de cada tufo: tiram o aspecto de bola lisa e dão a silhueta de copa
+function folhas(tufos, n, s) {
+  const pos = [], nor = [], a = V3(), b = V3(), q = V3(), m = V3();
+  for (const g of tufos) { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < n; i++) { const k = Math.floor(R(0, P.count)); q.fromBufferAttribute(P, k); m.fromBufferAttribute(N, k); a.set(R(-1, 1), R(-1, 1), R(-1, 1)).cross(m).normalize(); b.crossVectors(m, a).multiplyScalar(0.55).addScaledVector(m, R(0.2, 0.9)); const t = s * R(0.7, 1.35); q.addScaledVector(m, -t * 0.2).addScaledVector(a, R(-1, 1) * t * 1.4);
+    const v = [[-1, 0], [0, -0.5], [0, 0.5], [0, 0.5], [0, -0.5], [1, 0]]; for (const [u, w] of v) { pos.push(q.x + a.x * u * t + b.x * w * t * 1.3, q.y + a.y * u * t + b.y * w * t * 1.3, q.z + a.z * u * t + b.z * w * t * 1.3); nor.push(m.x, m.y, m.z); } } }
+  const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return mergeGeometries([...tufos.map((g) => (g.index ? g.toNonIndexed() : g)), f]);
+}
 function tree(h = 3, o = {}) {
   const g = new THREE.Group(); const lean = o.lean ?? R(-0.08, 0.08);
   // trunk: smooth lathe with root flare, slightly curved by shear
@@ -115,17 +122,17 @@ function tree(h = 3, o = {}) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + R(-0.3, 0.3); const d = i === 0 ? 0 : cr * R(0.55, 0.85); const y = i === 0 ? cr * 0.35 : R(-0.2, 0.45) * cr;
     const rr = i === 0 ? cr * 1.0 : cr * R(0.55, 0.78);
-    parts.push(moved(blobGeo(rr, { detail: i === 0 ? 3 : 2, amp: 0.14, freq: 1.4, sy: 0.88 }), top.x + Math.cos(a) * d, top.y + y, top.z + Math.sin(a) * d));
+    parts.push(moved(blobGeo(rr, { detail: (i === 0 ? 5 : 4) - (o.longe ? 2 : 0), amp: 0.14, freq: 1.4, sy: 0.88 }), top.x + Math.cos(a) * d, top.y + y, top.z + Math.sin(a) * d));
   }
-  const cg = paint(mergeGeometries(parts), leafC, { dark: 0.55, jitter: 0.12, noise: 1.1 / cr });
-  const cm = new THREE.Mesh(cg, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5 })); g.add(cm);
+  const cg = paint(folhas(parts, o.longe ? 40 : TIER.name === 'low' ? 170 : 320, cr * 0.062), leafC, { dark: 0.78, jitter: 0.16, noise: 1.1 / cr });
+  const cm = new THREE.Mesh(cg, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5, side: THREE.DoubleSide })); g.add(cm);
   shade(g); g.userData.collider = { r: Math.max(r0 * 2.2, 0.18), h }; return g;
 }
 function bush(r = 0.5, color) {
   const parts = []; const n = 4; for (let i = 0; i < n; i++) { const a = (i / n) * 6.3 + R(-0.4, 0.4); parts.push(moved(blobGeo(r * R(0.55, 0.8), { detail: 3, amp: 0.15, sy: 0.85 }), Math.cos(a) * r * 0.45, r * R(0.35, 0.55), Math.sin(a) * r * 0.45)); }
   parts.push(moved(blobGeo(r * 0.75, { detail: 3, amp: 0.12, sy: 0.85 }), 0, r * 0.75, 0));
-  const g = paint(mergeGeometries(parts), color ?? PAL.leaf[Math.floor(R(0, 5))], { dark: 0.5, jitter: 0.12, yMin: 0, noise: 2 / r });
-  return shade(new THREE.Mesh(g, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5 })));
+  const g = paint(folhas(parts, TIER.name === 'low' ? 90 : 180, r * 0.075), color ?? PAL.leaf[Math.floor(R(0, 5))], { dark: 0.68, jitter: 0.16, yMin: 0, noise: 2 / r });
+  return shade(new THREE.Mesh(g, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5, side: THREE.DoubleSide })));
 }
 function rock(r = 0.3, color) {
   const g = paint(blobGeo(r, { detail: 4, amp: 0.22, freq: 1.3, sy: 0.6, flatBottom: true }), color ?? PAL.rock[Math.floor(R(0, 3))], { dark: 0.72, jitter: 0.06, noise: 3 / r });
@@ -214,7 +221,16 @@ function skyDome(top, mid, bottom, radius = 80) {
     side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
     uniforms: { top: { value: new THREE.Color(top) }, mid: { value: new THREE.Color(mid) }, bot: { value: new THREE.Color(bottom) } },
     vertexShader: 'varying vec3 vp; void main(){ vp=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-    fragmentShader: 'uniform vec3 top,mid,bot; varying vec3 vp; void main(){ float y=vp.y; vec3 c= y>0. ? mix(mid,top,pow(smoothstep(0.,1.,y),0.8)) : mix(mid,bot,smoothstep(0.,-0.3,y)); gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\n}',
+    fragmentShader: `uniform vec3 top,mid,bot; varying vec3 vp;
+      float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y); }
+      void main(){ float y=vp.y; vec3 c= y>0. ? mix(mid,top,pow(smoothstep(0.,.55,y),0.75)) : mix(mid,bot,smoothstep(0.,-0.3,y));
+        // sol baixo atrás da colina e nuvens finas de fim de tarde
+        float s=max(0.,dot(normalize(vp),normalize(vec3(-.55,.2,-.8)))); c+=vec3(1.,.72,.42)*(pow(s,7.)*.2+pow(s,90.)*.4)*step(-.05,y);
+        if(y>.015){ vec2 q=vp.xz/(y+.12)*vec2(.85,1.5); float n=n2(q)*.5+n2(q*2.1+3.)*.27+n2(q*4.3+7.)*.15+n2(q*8.7)*.08; float k=smoothstep(.5,.78,n)*smoothstep(.015,.12,y); c=mix(c,mix(vec3(1.,.93,.88),vec3(1.),smoothstep(.55,.85,n)),k*.8); }
+        gl_FragColor=vec4(min(c,1.),1.);
+#include <colorspace_fragment>
+}`,
   });
   const s = new THREE.Mesh(new THREE.SphereGeometry(radius, 32, 16), m); s.renderOrder = -10; return s;
 }
@@ -348,7 +364,7 @@ export function buildScene(id, _kit, hgt) {
   const ring = (n, r0, r1, y, mk, avoidFront = true) => { if (TIER.name === "low") n = Math.ceil(n * 0.65); for (let i = 0; i < n; i++) { let a = (i / n) * Math.PI * 2 + R(-0.2, 0.2); if (avoidFront && Math.abs(Math.atan2(Math.sin(a - Math.PI / 2), Math.cos(a - Math.PI / 2))) < 0.55) continue; const r = R(r0, r1); add(mk(i), Math.cos(a) * r, y, Math.sin(a) * r, R(0, 6.3)); } };
   S.groundY = 0;
   // soft, desaturated, warm palette shared by all sets (sky top, horizon, below-horizon), fog matches the horizon
-  S.sky = ['#9fc0dc', '#efe6d6', '#dcdcc8']; S.fog = [0xe8e2d2, 7, 34];
+  S.sky = ['#6fa8d8', '#f6e3cd', '#dcdcc8']; S.fog = [0xe8e2d2, 7, 34];
 
   if (id === 'pigeon') {
     const gy = -1.15; S.groundY = gy; S.perchY = 0;
@@ -362,7 +378,7 @@ export function buildScene(id, _kit, hgt) {
     for (const x of [-0.52, 0.52]) for (const z of [-0.2, 0.12]) { const l = rbox(0.06, 0.42, 0.06, 0.02, '#4b4743'); l.position.set(x, 0.21, z); bench.add(l); }
     bench.userData.collider = { r: 0.75, h: 0.8 }; add(bench, 2.0, gy, -1.7, -0.5);
     for (let i = 0; i < 7; i++) add(rock(R(0.08, 0.16)), -0.6 + i * 0.4, gy, 1.4 + Math.sin(i) * 0.2);
-    ring(16, 6, 12, gy, (i) => (i % 3 ? tree(R(2.6, 3.8)) : bush(R(0.5, 0.9))));
+    ring(16, 6, 12, gy, (i) => (i % 3 ? tree(R(2.6, 3.8), { longe: true }) : bush(R(0.5, 0.9))));
     add(hills(24, gy - 0.5));
     S.cam = [1.2, 0.55, 3.0]; S.target = [0, 0.28, 0];
   } else if (id === 'stork') {
@@ -375,7 +391,7 @@ export function buildScene(id, _kit, hgt) {
     add(tree(3.0, { lean: -0.03, crown: 0.28 }), -2.2, gy, -0.9);
     add(perchBranch(V3(-2.05, -0.12, -0.82), 0.075, 0.045, 0.035, V3(0.55, 0.05, 0.12)));
     add(bush(0.45), -0.9, gy, -1.2); add(bush(0.38), 1.0, gy, 1.5);
-    ring(14, 6, 13, gy, (i) => (i % 3 ? tree(R(2.6, 3.6)) : bush(R(0.5, 0.9))));
+    ring(14, 6, 13, gy, (i) => (i % 3 ? tree(R(2.6, 3.6), { longe: true }) : bush(R(0.5, 0.9))));
     add(hills(24, gy - 0.5));
     S.cam = [1.3, 0.45, 3.0]; S.target = [0.1, 0.3, 0];
   } else if (id === 'swan') {
@@ -390,7 +406,7 @@ export function buildScene(id, _kit, hgt) {
     for (let i = 0; i < 10; i++) { const a = R(0, 6.3), r = R(1.2, 3.1); add(lily(R(0.1, 0.17)), Math.cos(a) * r, 0.006, Math.sin(a) * r, R(0, 6)); if (i % 3 === 0) add(lotus(), Math.cos(a) * r, 0.006, Math.sin(a) * r); }
     add(reeds(70, 2.2, 4.3, 3.1, 3.7, 0)); add(reeds(30, 0.2, 0.9, 3.2, 3.7, 0));
     add(flowerField(160, 4.0, 7, 0.04, null));
-    ring(18, 5.5, 12, 0.04, (i) => (i % 3 ? tree(R(2.6, 3.8)) : bush(R(0.5, 0.9))));
+    ring(18, 5.5, 12, 0.04, (i) => (i % 3 ? tree(R(2.6, 3.8), { longe: true }) : bush(R(0.5, 0.9))));
     add(hills(24, -0.4));
     S.cam = [1.3, 0.75, 2.6]; S.target = [0, 0.25, 0]; S.ripples = true;
   } else if (id === 'plane') {
@@ -412,7 +428,7 @@ export function buildScene(id, _kit, hgt) {
     add(tree(3.4), 2.8, 0, -2.8); add(tree(3.0), -3.6, 0, -4.2); add(tree(2.6), 3.6, 0, 1.0);
     const log = shade(new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.8, 6, 16), clay('#8a6c55', { map: barkTex() }))); log.rotation.z = Math.PI / 2; log.position.y = 0.13; log.userData.collider = { r: 0.55, h: 0.3 }; add(log, 1.6, 0, 0.9, 0.8);
     add(rock(0.22), -2.0, 0, 1.4); add(rock(0.14), 1.2, 0, -1.6); add(bush(0.45), 2.2, 0, -0.6); add(mushroom(1.2), 1.3, 0, 1.3);
-    ring(18, 6, 13, 0, (i) => (i % 3 ? tree(R(2.6, 4)) : bush(R(0.5, 1.0))));
+    ring(18, 6, 13, 0, (i) => (i % 3 ? tree(R(2.6, 4), { longe: true }) : bush(R(0.5, 1.0))));
     add(hills(24, -0.5));
     S.cam = [1.5, 0.75, 2.3]; S.target = [0, 0.32, 0]; S.dust = true;
   } else if (id === 'donkey') {
@@ -431,9 +447,9 @@ export function buildScene(id, _kit, hgt) {
     add(pumpkin(1.1), -1.0, 0, 0.9, 0.4); add(pumpkin(0.8), -1.35, 0, 1.25); add(pumpkin(0.65), -0.75, 0, 1.35);
     // wheat as soft tufts
     add(grassTufts(400, 0, 1.6, 0, null, '#c9b06a', '#e5d39a', [0.25, 0.35]), 3.6, 0, -0.6);
-    ring(16, 7, 13, 0, (i) => (i % 3 ? tree(R(2.6, 4)) : bush(R(0.5, 1.0))));
+    ring(16, 7, 13, 0, (i) => (i % 3 ? tree(R(2.6, 4), { longe: true }) : bush(R(0.5, 1.0))));
     add(hills(24, -0.5, '#aab08a'));
-    S.sky = ['#a6c2da', '#f2e6d0', '#ddd8c0']; S.fog = [0xeee4d0, 7, 34]; S.cam = [1.4, 0.8, 2.4]; S.target = [0, 0.32, 0]; S.dust = true;
+    S.sky = ['#7fadd6', '#f8e2bf', '#ddd8c0']; S.fog = [0xeee4d0, 7, 34]; S.cam = [1.4, 0.8, 2.4]; S.target = [0, 0.32, 0]; S.dust = true;
   } else if (id === 'cat') {
     // jardim da casinha: o gato vem pela grama, pula o canteiro e pousa no tapete da varanda
     add(groundMesh(0, 40, grassTex()));
@@ -459,7 +475,7 @@ export function buildScene(id, _kit, hgt) {
     // pires de leite
     const pir = new THREE.Group(); pir.add(shade(new THREE.Mesh(lathe([[0.001, 0], [0.05, 0], [0.095, 0.022], [0.1, 0.026], [0.092, 0.028], [0.05, 0.01], [0.001, 0.009]], 36), clay('#f4f7fa', { rough: 0.3 })))); const leite = new THREE.Mesh(new THREE.CircleGeometry(0.074, 32), clay('#fffdf8', { rough: 0.25 })); leite.rotation.x = -Math.PI / 2; leite.position.y = 0.019; pir.add(leite); add(pir, -0.72, 0, 0.5);
     add(tree(3.2), -3.0, 0, -3.6); add(tree(2.7), 3.7, 0, -0.4); add(bush(0.42), 2.6, 0, 0.7); add(bush(0.36, '#8ba566'), -1.9, 0, -1.2);
-    ring(16, 6, 12, 0, (i) => (i % 3 ? tree(R(2.6, 3.8)) : bush(R(0.5, 0.9)))); add(hills(24, -0.5));
+    ring(16, 6, 12, 0, (i) => (i % 3 ? tree(R(2.6, 3.8), { longe: true }) : bush(R(0.5, 0.9)))); add(hills(24, -0.5));
     S.cam = [1.35, 0.72, 2.35]; S.target = [0, 0.32, 0];
   } else if (id === 'dog') {
     // quintal do Spitz: casinha com coração, cerca branca, caixa de correio e brinquedos
@@ -487,8 +503,8 @@ export function buildScene(id, _kit, hgt) {
     const bola = new THREE.Group(); bola.add(shade(new THREE.Mesh(new THREE.SphereGeometry(0.078, 28, 20), clay('#e7b45c', { rough: 0.5 })))); for (const r of [0.6, -0.6]) { const t = shade(new THREE.Mesh(new THREE.TorusGeometry(0.0785, 0.005, 6, 44), clay('#fffaf0'))); t.rotation.set(r, 0.4, 0); bola.add(t); } bola.position.y = 0.078; add(bola, 0.78, 0, 0.5);
     const tig = shade(new THREE.Mesh(lathe([[0.001, 0], [0.12, 0], [0.1, 0.07], [0.092, 0.075], [0.08, 0.07], [0.07, 0.04], [0.001, 0.036]], 34), clay('#8fb1c4', { rough: 0.35 }))); add(tig, -0.95, 0, -0.32); const ra = shade(new THREE.Mesh(blobGeo(0.07, { detail: 3, amp: 0.25, freq: 6, sy: 0.35 }), clay('#9a6a45'))); ra.position.y = 0.05; add(ra, -0.95, 0, -0.32);
     add(tree(3.3), 3.2, 0, -3.6); add(tree(2.8), -3.8, 0, -3.4); add(bush(0.42, '#8ba566'), 1.9, 0, -1.7); add(bush(0.36), -2.6, 0, 0.1); add(bush(0.3, '#97a96d'), 1.75, 0, 0.95);
-    ring(16, 6.4, 12, 0, (i) => (i % 3 ? tree(R(2.6, 3.8)) : bush(R(0.5, 0.9)))); add(hills(24, -0.5, '#a5b48a'));
-    S.sky = ['#9cc3e2', '#f3e8d6', '#dfdcc6']; S.cam = [1.4, 0.7, 2.35]; S.target = [0, 0.31, 0]; S.dust = true;
+    ring(16, 6.4, 12, 0, (i) => (i % 3 ? tree(R(2.6, 3.8), { longe: true }) : bush(R(0.5, 0.9)))); add(hills(24, -0.5, '#a5b48a'));
+    S.sky = ['#6eb0e2', '#f7e6d0', '#dfdcc6']; S.cam = [1.4, 0.7, 2.35]; S.target = [0, 0.31, 0]; S.dust = true;
   } else { // turtle
     // R7m: soleGap ~2cm float — sink the perch so feet meet the stone/ground
     S.sink = -0.02;
@@ -501,11 +517,19 @@ export function buildScene(id, _kit, hgt) {
     add(mushroom(1.1), -0.7, -0.035, -0.4); add(mushroom(0.8, '#d6a067'), -0.82, -0.035, -0.3); add(mushroom(0.7), -0.9, -0.035, 0.3);
     add(flowerField(260, 0.7, 5, -0.035, (x, z) => (x - 1.15) ** 2 + (z + 0.55) ** 2 < 1.5 || (z > -0.4 && Math.abs(x) < 0.7 && z < 1.6)));
     add(bush(0.4), -1.3, -0.035, -1.1); add(bush(0.3), 0.4, -0.035, -1.8);
-    ring(16, 3.5, 9, -0.035, (i) => (i % 2 ? bush(R(0.4, 0.8)) : tree(R(2.2, 3.2))));
+    ring(16, 3.5, 9, -0.035, (i) => (i % 2 ? bush(R(0.4, 0.8)) : tree(R(2.2, 3.2), { longe: true })));
     add(hills(22, -0.5));
     S.cam = [1.1, 0.6, 1.9]; S.target = [0, 0.15, 0]; S.ripples = true;
   }
-  mergeStatic(root, new Set([S.clouds].filter(Boolean)));
+  if (id !== 'plane') { // vida no ar: pólen dourado contra o sol e duas borboletas
+    const y0 = S.groundY ?? 0, n = TIER.name === 'low' ? 26 : 50, pol = [], tx = softTex('soft'); S.ar = new THREE.Group(); root.add(S.ar);
+    for (let i = 0; i < n; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, color: i % 4 ? 0xffe3a6 : 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending })); const b = { x: R(-2.6, 2.6), y: y0 + R(0.15, 2.1), z: R(-2.8, 1.2), f: R(0, 6.3), v: R(0.15, 0.4) }; s.scale.setScalar(R(0.018, 0.045)); S.ar.add(s); pol.push([s, b]); }
+    const asa = new THREE.Shape(); asa.moveTo(0, 0); asa.bezierCurveTo(0.01, 0.05, 0.07, 0.06, 0.065, 0.02); asa.bezierCurveTo(0.062, 0, 0.03, 0, 0.02, -0.004); asa.bezierCurveTo(0.05, -0.01, 0.045, -0.045, 0.02, -0.04); asa.bezierCurveTo(0.008, -0.036, 0, -0.015, 0, 0); const ag = new THREE.ShapeGeometry(asa, 8); ag.rotateX(-Math.PI / 2);
+    const borb = ['#f08aa3', '#f3c15e'].map((c, i) => { const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: c, side: THREE.DoubleSide, roughness: 0.6, emissive: c, emissiveIntensity: 0.15 }); const d = new THREE.Mesh(ag, m), e = new THREE.Mesh(ag, m); e.scale.x = -1; g.add(d, e); S.ar.add(g); return { g, d, e, f: i * 2.7, r: 0.8 + i * 0.35 }; });
+    ticks.push((t) => { for (const [s, b] of pol) { s.position.set(b.x + Math.sin(t * b.v + b.f) * 0.3, b.y + Math.sin(t * b.v * 1.7 + b.f * 2) * 0.12, b.z + Math.cos(t * b.v * 0.8 + b.f) * 0.25); s.material.opacity = 0.3 + 0.35 * Math.sin(t * 1.3 + b.f * 3); }
+      for (const b of borb) { const a = t * 0.42 + b.f, x = Math.cos(a) * b.r, z = Math.sin(a * 1.3) * b.r * 0.7 - 0.25; b.g.position.set(x, y0 + 0.62 + Math.sin(t * 1.9 + b.f) * 0.14 + b.f * 0.06, z); b.g.rotation.y = -a; const w = Math.sin(t * 17 + b.f) * 0.95 + 0.2; b.d.rotation.z = w; b.e.rotation.z = -w; } });
+  }
+  mergeStatic(root, new Set([S.clouds, S.ar].filter(Boolean)));
   S.dome = skyDome(...S.sky); root.add(S.dome);
   S.root = root; S.tick = (t, dt) => ticks.forEach((f) => f(t, dt));
   return S;
