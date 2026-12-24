@@ -38,14 +38,14 @@ export function criarPalcoEnvelope({ $, renderer, tween, reduced, vivo, options,
   const FOLHA_Z = ED / 2 + 0.03;
   const proporcao = (a) => { altura = Math.min(FOLHA_H, (EW - 0.14) / a); folha.scale.set(altura * a, altura, 1); };
   proporcao(0.75); folha.position.set(0, FOLHA_Y(), FOLHA_Z); env.add(folha);
-  let folhaPronta = Promise.resolve(false), vez = 0;
+  let folhaPronta = Promise.resolve(false), vez = 0, folhaOk = false, esperando = false;
   function pintaFolha() {
-    if (!options.paintSheet) return folhaPronta; const eu = ++vez; const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
+    if (!options.paintSheet) return folhaPronta; const eu = ++vez; folhaOk = false; const c = document.createElement('canvas'); c.width = 900; c.height = 1200;
     folhaPronta = Promise.race([Promise.resolve(options.paintSheet(c)), new Promise((r) => setTimeout(() => r(false), 5000))]).then((r) => {
       if (!r || !vivo() || eu !== vez) return false;
       try { c.getContext('2d').getImageData(0, 0, 1, 1); } catch (e) { return false; } // imagem de outro domínio sem CORS
       const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; folhaM.map = t; folhaM.needsUpdate = true; folhaT.dispose(); folhaT = t;
-      const y0 = folha.position.y - FOLHA_Y(); proporcao((r && r.aspecto) || c.width / c.height); folha.position.y = FOLHA_Y() + y0; return true;
+      const y0 = folha.position.y - FOLHA_Y(); proporcao((r && r.aspecto) || c.width / c.height); folha.position.y = FOLHA_Y() + y0; folhaOk = true; return true;
     }).catch(() => false);
     return folhaPronta;
   }
@@ -61,6 +61,8 @@ export function criarPalcoEnvelope({ $, renderer, tween, reduced, vivo, options,
   const dica = () => options.hint || 'Toque no selo para abrir';
 
   function abre() {
+    // Tocou antes de a folha ficar pronta: espera um instante, para nunca sair um papel errado.
+    if (!folhaOk && options.paintSheet && estado === 'closed') { if (esperando) return; esperando = true; folhaPronta.then(() => { esperando = false; folhaOk = true; if (vivo() && estado === 'closed') abre(); }); return; }
     if (estado !== 'closed') return; estado = 'opening'; $('envHint').textContent = 'Abrindo…'; const y0 = FOLHA_Y();
     tween(220, (k, u) => (flutua = 1 - u));
     tween(280, (k, u) => E.selo(easeOutBack(u)), () => tween(520, (k, u) => E.selo(1 + easeOutCubic(u)), () => { E.selo(2);

@@ -8,7 +8,7 @@ import {
   type Geo,
   type MessengerId,
 } from "./messengers";
-import { pagesPlainText, type LetterPage } from "./pages";
+import { bodyBlock, headingBlock, pagesPlainText, type LetterPage } from "./pages";
 import { publicOrigin } from "./site-url";
 
 export type LetterKind = "text" | "drawing";
@@ -229,23 +229,35 @@ export function shownFromName(
 }
 
 /** Demonstração: cada mensageiro mostra um envelope, um selo e uma abertura diferentes. */
-const DEMO_LOOK: Record<string, [envelope: string, seal: string, effect: string]> = {
-  pigeon: ["aereo", "pomba", "tinta"],
-  horse: ["kraft", "chave", "maquina"],
-  donkey: ["cordel", "flor", "dobradura"],
-  stork: ["perola", "infinito", "petalas"],
-  swan: ["renda", "rosa", "aquarela"],
-  turtle: ["jardim", "flor", "borboletas"],
-  plane: ["noite", "lua", "estrelas"],
-  cat: ["veludo", "patinha", "vela"],
-  dog: ["rosa", "laco", "borboletas"],
+const DEMO_LOOK: Record<string, [envelope: string, seal: string, effect: string, paper: string]> = {
+  pigeon: ["aereo", "pomba", "tinta", "classico"],
+  horse: ["kraft", "chave", "maquina", "cafe"],
+  donkey: ["cordel", "flor", "dobradura", "cordel"],
+  stork: ["perola", "infinito", "petalas", "votos"],
+  swan: ["renda", "rosa", "aquarela", "aquarela"],
+  turtle: ["jardim", "flor", "borboletas", "ipe"],
+  plane: ["noite", "lua", "estrelas", "vagalumes"],
+  cat: ["veludo", "patinha", "vela", "frajola"],
+  dog: ["rosa", "laco", "borboletas", "girassol"],
 };
+const DEMO_TEXT = "Hoje passei em frente àquela padaria e senti o cheiro do pão que você sempre comprava.\n\nParei um minuto na calçada, só para lembrar da sua risada.\n\nGuarda um domingo para mim? Eu levo o café.";
+function demoPages(): LetterPage[] {
+  return [
+    {
+      id: "demo",
+      blocks: [
+        { ...headingBlock(), id: "oi", text: "Meu amor,", x: 14, y: 15, size: 30 },
+        { ...bodyBlock(), id: "corpo", text: DEMO_TEXT, x: 14, y: 27, w: 72, h: 46, size: 18, fit: false, align: "left" },
+      ],
+    },
+  ];
+}
 type DemoLook = { envelopeId?: string; sealId?: string; effectId?: string; designId?: string };
 
 export function seedDemoLetter(opts?: { delivered?: boolean; messengerId?: string; look?: DemoLook }): Letter {
   const messengerId = getMessenger(opts?.messengerId || "pigeon").id;
-  const [envelopeId, sealId, effectId] = DEMO_LOOK[messengerId] ?? [];
-  const look = { envelopeId, sealId, effectId, ...opts?.look };
+  const [envelopeId, sealId, effectId, designId] = DEMO_LOOK[messengerId] ?? [];
+  const look = { envelopeId, sealId, effectId, designId: designId ?? "classico", body: DEMO_TEXT, pages: demoPages(), ...opts?.look };
   if (!opts?.delivered) {
     const existing = readAll().find((l) => l.id === "demo");
     if (existing && !letterProgress(existing).arrived && existing.messengerId === messengerId) {
@@ -282,8 +294,6 @@ export function seedDemoLetter(opts?: { delivered?: boolean; messengerId?: strin
     id: "demo",
     fromName: "Você",
     toName: "Meu amor",
-    body: "Escrevi isto pensando em você. A carta vem a caminho — o mensageiro que você escolheu atravessa o mapa até a porta.",
-    designId: "rosa",
     messengerId,
     fromCityId: "sp",
     toCityId: "rj",
@@ -338,6 +348,16 @@ export function markSentHere(id: string) {
     localStorage.setItem(SENT_KEY, JSON.stringify([...ids].slice(-500)));
   } catch {
     /* sem storage: segue */
+  }
+}
+
+/** Já enviou alguma carta neste navegador? (o tutorial só começa sozinho para quem não enviou) */
+export function hasSentHere() {
+  if (typeof window === "undefined") return true;
+  try {
+    return JSON.parse(localStorage.getItem(SENT_KEY) || "[]").length > 0;
+  } catch {
+    return false;
   }
 }
 

@@ -10,6 +10,9 @@ import { AnonymityChoice, deliveryCanContinue, DeliveryChoices } from "@/compone
 import { CartSummary } from "@/components/cart/CartSummary";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { EnvelopeStudio } from "@/components/letters/EnvelopeStudio";
+import { LetterTour } from "@/components/letters/LetterTour";
+import { tourRestart } from "@/lib/tour";
+import { hasSentHere } from "@/lib/letters";
 import { MessengerPicker } from "@/components/messengers/MessengerPicker";
 import { MeasuredBar } from "@/components/ui/MeasuredBar";
 import { addressLine, emptyAddress, type Address } from "@/lib/address";
@@ -39,7 +42,7 @@ import { pagesPlainText } from "@/lib/pages";
 import { trackViewMessenger } from "@/lib/tracking";
 import { scrollToSection } from "@/lib/scroll-to-section";
 
-type WriteSearch = { papel?: string; ref?: string; anonimo?: string; passo?: number; ajustar?: string; voltar?: string; responder?: string };
+type WriteSearch = { papel?: string; ref?: string; anonimo?: string; passo?: number; ajustar?: string; voltar?: string; responder?: string; tutorial?: string };
 
 export const Route = createFileRoute("/escrever")({
   component: WritePage,
@@ -50,6 +53,7 @@ export const Route = createFileRoute("/escrever")({
     // "Ajustar" no carrinho: volta direto ao passo, com tudo preservado, e o
     // "Continuar" leva de novo ao pagamento.
     passo: [2, 3, 4, 5].includes(Number(s.passo)) ? Number(s.passo) : undefined,
+    tutorial: String(s.tutorial ?? "") === "1" ? "1" : undefined,
     ajustar: s.ajustar === "papel" ? "papel" : undefined,
     voltar: s.voltar === "pagar" ? "pagar" : undefined,
     // "Enviar resposta": id da carta recebida. O destino vem do servidor.
@@ -150,6 +154,16 @@ function WritePage() {
   useEffect(() => {
     if (search.ajustar === "papel") setForcePapers(true);
   }, [search.ajustar]);
+
+  // Tutorial: sozinho na primeira carta; pelo menu (?tutorial=1) quando a pessoa pedir.
+  const [newHere] = useState(() => !hasSentHere());
+  useEffect(() => {
+    if (search.tutorial !== "1") return;
+    tourRestart();
+    const url = new URL(window.location.href);
+    url.searchParams.delete("tutorial");
+    window.history.replaceState(window.history.state, "", url.href);
+  }, [search.tutorial]);
 
   function loadExtras(d: LetterDraft) {
     setEnvelopeId(getExtra("envelope", d.envelopeId).id);
@@ -515,10 +529,13 @@ function WritePage() {
 
   const chosen = MESSENGERS.find((m) => m.id === messengerId) ?? MESSENGERS[0];
 
+  const tour = ready ? <LetterTour step={step} isNew={newHere} /> : null;
+
   if (step === 1) {
     return (
       <div className="write-shell min-h-dvh">
         <SiteHeader />
+        {tour}
         <motion.main key="step-1" className="write-main mx-auto max-w-lg px-5" {...stageMotion}>
           <p className="text-xs uppercase tracking-widest text-rose">
             {replyTo ? "Resposta" : anonymous ? "Nova carta anônima" : "Nova carta"}
@@ -579,6 +596,7 @@ function WritePage() {
         {/* No celular o editor ocupa a tela toda; cabeçalho e passos ficam só no computador. */}
         <div className="write-chrome">
           <SiteHeader />
+          {tour}
           <div className="canva-steps-wrap">{stepsNav}</div>
         </div>
         <div className="paper-arrive">
@@ -611,6 +629,7 @@ function WritePage() {
   return (
     <div className="write-shell write-shell-flow min-h-dvh">
       <SiteHeader />
+      {tour}
       <main className="write-main mx-auto max-w-5xl px-5">
         {stepsNav}
 
@@ -726,7 +745,7 @@ function WritePage() {
                       </div>
                     </dl>
                   ) : (
-                  <div className="grid gap-4 lg:grid-cols-2 lg:gap-5">
+                  <div className="grid gap-4 lg:grid-cols-2 lg:gap-5" data-tour="endereco">
                     <AddressFields
                       label={wording.to.label}
                       hint={wording.to.hint}
@@ -748,7 +767,7 @@ function WritePage() {
                   </div>
                   )
                 )}
-                <div ref={envioRef} className="scroll-target">
+                <div ref={envioRef} className="scroll-target" data-tour="envio">
                   <DeliveryChoices {...deliveryProps} />
                 </div>
                 {addressless || scheduled ? null : (

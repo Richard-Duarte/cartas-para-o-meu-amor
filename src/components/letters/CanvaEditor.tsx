@@ -35,7 +35,8 @@ import {
   Undo2,
   X,
 } from "lucide-react";
-import { DESIGNS, getDesign } from "@/lib/designs";
+import { DESIGNS, getDesign, inTheme, PAPER_THEMES, type PaperTheme } from "@/lib/designs";
+import { ensureLetterFonts } from "@/lib/letter-fonts";
 import { formatBrl } from "@/lib/cart";
 import {
   EDITOR_FONT_GROUPS,
@@ -214,6 +215,7 @@ export function CanvaEditor({
   const zoomRef = useRef(100);
   zoomRef.current = zoom;
   const [query, setQuery] = useState("");
+  const [theme, setTheme] = useState<PaperTheme>("todos");
   const [stickerQ, setStickerQ] = useState("");
   const [stickerGroup, setStickerGroup] = useState<(typeof STICKER_GROUPS)[number]["id"] | "todos">("todos");
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -695,10 +697,26 @@ export function CanvaEditor({
 
   const filteredDesigns = DESIGNS.filter(
     (d) =>
-      !query ||
-      d.name.toLowerCase().includes(query.toLowerCase()) ||
-      d.tagline.toLowerCase().includes(query.toLowerCase()),
+      inTheme(d, theme) &&
+      (!query ||
+        d.name.toLowerCase().includes(query.toLowerCase()) ||
+        d.tagline.toLowerCase().includes(query.toLowerCase())),
   );
+  // As fontes da folha chegam quando são usadas; as do menu, quando ele abre.
+  const fontsKey = [design.fontFamily, ...pages.flatMap((p) => p.blocks.map((b) => b.fontFamily ?? ""))].join("|");
+  useEffect(() => {
+    void ensureLetterFonts(fontsKey.split("|"));
+  }, [fontsKey]);
+  const themeChips = (
+    <div className="canva-chips" role="group" aria-label="Filtrar papéis">
+      {PAPER_THEMES.map((t) => (
+        <button key={t.id} type="button" aria-pressed={theme === t.id} className={cn(theme === t.id && "is-on")} onClick={() => setTheme(t.id)}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+  const noPapers = filteredDesigns.length ? null : <p className="canva-panel-note">Nenhum papel por aqui. Tente outro tema ou outra busca.</p>;
   const filteredStickers = STICKERS.filter((s) => {
     const g = stickerGroup === "todos" || s.group === stickerGroup;
     const q = !stickerQ || s.name.toLowerCase().includes(stickerQ.toLowerCase());
@@ -804,6 +822,8 @@ export function CanvaEditor({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
+              {themeChips}
+              {noPapers}
               <div className="canva-thumbs">
                 {filteredDesigns.map((d) => (
                   <button
@@ -1383,6 +1403,8 @@ export function CanvaEditor({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {themeChips}
+          {noPapers}
           <div className="canva-picker-grid">
             {filteredDesigns.map((d) => (
               <button
@@ -1696,6 +1718,9 @@ function FontPicker({
   const [open, setOpen] = useState(false);
   const menuSheet = usePresence(open);
   const [menu, setMenu] = useState({ top: 0, left: 0 });
+  useEffect(() => {
+    if (open) void ensureLetterFonts(EDITOR_FONT_GROUPS.flatMap((g) => g.fonts.map((f) => f.id)));
+  }, [open]);
   const root = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const current =

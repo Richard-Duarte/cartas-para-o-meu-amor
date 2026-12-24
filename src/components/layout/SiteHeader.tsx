@@ -10,6 +10,7 @@ import { signOut } from "@/lib/auth/client";
 import { SignedIn, SignedOut } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { useGoogleAdmin } from "@/lib/auth/use-admin";
+import { tourRestart } from "@/lib/tour";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -172,6 +173,15 @@ export function SiteHeader({ className }: Props) {
             <Link to="/acompanhar" className="site-header-link">
               Acompanhar
             </Link>
+            {writing ? (
+              <button type="button" className="site-header-link" onClick={tourRestart}>
+                Tutorial
+              </button>
+            ) : (
+              <Link to="/escrever" search={{ tutorial: "1" }} className="site-header-link">
+                Tutorial
+              </Link>
+            )}
             {isPending ? (
               <span className="inline-block h-8 w-8 animate-pulse rounded-full bg-ink/10" />
             ) : (
@@ -281,6 +291,23 @@ export function SiteHeader({ className }: Props) {
         <Link to="/acompanhar" style={{ "--i": 2 } as CSSProperties} onClick={() => setOpen(false)}>
           Acompanhar
         </Link>
+        {writing ? (
+          <button
+            type="button"
+            className="site-menu-link"
+            style={{ "--i": 2 } as CSSProperties}
+            onClick={() => {
+              setOpen(false);
+              tourRestart();
+            }}
+          >
+            Tutorial
+          </button>
+        ) : (
+          <Link to="/escrever" search={{ tutorial: "1" }} style={{ "--i": 2 } as CSSProperties} onClick={() => setOpen(false)}>
+            Tutorial
+          </Link>
+        )}
         <Link to="/" hash="app" style={{ "--i": 2 } as CSSProperties} onClick={() => setOpen(false)}>
           Baixe o app
         </Link>

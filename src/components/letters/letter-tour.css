@@ -1,0 +1,67 @@
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  pointer-events: none;
+}
+.tour-foco {
+  position: absolute;
+  border: 2px solid var(--color-rose);
+  border-radius: 16px;
+  box-shadow: 0 0 0 200vmax rgb(26 20 16 / 0.46);
+  transition: top 0.35s, left 0.35s, width 0.35s, height 0.35s;
+}
+.tour-carta {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(21rem, calc(100vw - 24px));
+  padding: 1.15rem 1.2rem 0.9rem;
+  border-radius: 6px 18px 18px;
+  background: var(--color-paper);
+  box-shadow: 0 18px 50px rgb(26 20 16 / 0.28);
+  outline: none;
+  pointer-events: auto;
+  animation: tour-entra 0.3s ease-out;
+}
+.tour-carta h2 {
+  margin: 0;
+  font: 600 1.28rem/1.2 var(--font-display);
+}
+.tour-carta p {
+  margin: 0.45rem 0 0;
+  color: #54463e;
+  font-size: 0.98rem;
+  line-height: 1.5;
+}
+.tour-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.8rem;
+}
+.tour-acoes button {
+  min-height: 44px;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  color: var(--color-muted);
+  font-size: 0.92rem;
+}
+.tour-acoes .tour-pular { margin-right: auto; padding-left: 0; text-decoration: underline; text-underline-offset: 3px; }
+.tour-acoes .tour-ir { padding: 0 1.1rem; background: var(--color-ink); color: var(--color-paper); font-weight: 600; }
+@keyframes tour-entra { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tour-foco { transition: none; }
+  .tour-carta { animation: none; }
+}
