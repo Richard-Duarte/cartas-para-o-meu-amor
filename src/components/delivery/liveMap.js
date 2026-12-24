@@ -1,0 +1,164 @@
+/* eslint-disable */
+// @ts-nocheck
+// Mapa ao vivo em 3D: relevo e mar de verdade (dados de elevação abertos, Terrain Tiles na AWS), pintados como
+// papel, com as ruas da Esri por cima quando elas carregam. A câmera acompanha o mensageiro; "Rota inteira"
+// sobe até a viagem toda caber. Desenha na mesma cena e no mesmo renderizador do animal (engine.js).
+// Se nenhum pedaço do mapa carregar, chama `aoFalhar` e quem usa volta para o mapa plano.
+import * as THREE from 'three';
+import { softTex } from './scenes.js';
+import { formaCoracao } from '../mundo/carta.js';
+
+const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), preso = (x, a, b) => Math.min(b, Math.max(a, x)), suave = (k) => k * k * (3 - 2 * k);
+const merc = (lat, lng) => { const s = Math.sin(preso(lat, -85, 85) * PI / 180); return [lng / 360 + 0.5, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * PI)]; };
+export function distanciaKm(a, b) { const r = PI / 180, d1 = (b[0] - a[0]) * r, d2 = (b[1] - a[1]) * r, h = Math.sin(d1 / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(d2 / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
+const RELEVO = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const RUAS = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
+const NEVOA = new THREE.Color('#fbe3d8');
+// cores por altitude: papel tingido à mão
+const TERRA = [[0, [222, 226, 200]], [60, [214, 222, 192]], [350, [222, 221, 194]], [800, [231, 217, 190]], [1500, [226, 200, 172]], [2600, [236, 222, 208]], [4200, [252, 248, 244]]];
+const MAR = [[0, [174, 209, 214]], [200, [170, 206, 213]], [6000, [146, 191, 206]]];
+function cor(T, h, o) { let i = 1; while (i < T.length - 1 && h > T[i][0]) i++; const [a, A] = T[i - 1], [b, B] = T[i], k = preso((h - a) / (b - a), 0, 1); o[0] = A[0] + (B[0] - A[0]) * k; o[1] = A[1] + (B[1] - A[1]) * k; o[2] = A[2] + (B[2] - A[2]) * k; }
+
+/**
+ * @param {{ cena: THREE.Scene, bez: (t:number)=>number[], de: number[], para: number[], voa: boolean, U: number, leve: boolean, reduzido: boolean,
+ *           cartao: HTMLElement, tela: HTMLCanvasElement, rotulos: string[], aoFalhar: () => void }} o  U = escala do animal na cena
+ */
+export function criarMapaVivo(o) {
+  const { U } = o, G = new THREE.Group(); G.scale.setScalar(U); o.cena.add(G); let vivo = true;
+  const A = merc(...o.bez(0)), B = merc(...o.bez(1)), M0 = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], km = distanciaKm(o.de, o.para);
+  const compr = preso(19 + 4 * Math.log2(Math.max(km, 0.01) / 5), 6, 52), K = compr / Math.max(1e-9, Math.hypot(B[0] - A[0], B[1] - A[1]));
+  const mundo = ([x, y], h = 0) => V((x - M0[0]) * K, h, (y - M0[1]) * K);
+  const porMetro = K / (40075016 * Math.cos((o.de[0] + o.para[0]) / 2 * PI / 180)), rel = Math.min(5 * porMetro, 0.0004);
+  const zFino = preso(Math.round(Math.log2(K / 1.5)), 3, 16), zGrosso = Math.max(0, zFino - 6), fog = new THREE.Fog(NEVOA, 9 * U, 26 * U);
+
+  // ---- pedaços do mapa (árvore de detalhe)
+  const N = 24, pecas = new Map(), fila = []; let baixando = 0, bons = 0, ruins = 0, ruas = 0, quadroN = 0;
+  const lerPng = async (url, cru) => { const r = await fetch(url, { mode: 'cors' }); if (!r.ok) throw new Error(r.status); return createImageBitmap(await r.blob(), cru ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } : undefined); };
+  const alturas = new Map(); // relevo cru, no máximo zoom 15
+  function relevo(z, x, y) {
+    const k = `${z}/${x}/${y}`; let p = alturas.get(k); if (p) return p;
+    p = lerPng(RELEVO(z, x, y), true).then((im) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close && im.close(); const d = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536); for (let i = 0; i < 65536; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return h; });
+    p.catch(() => alturas.delete(k)); alturas.set(k, p); if (alturas.size > 90) alturas.delete(alturas.keys().next().value); return p;
+  }
+  async function monta(p) {
+    const dz = Math.max(0, p.z - 15), f = 1 << dz, H = await relevo(p.z - dz, p.x >> dz, p.y >> dz); if (!vivo) return; const ox = (p.x % f) * 256 / f, oy = (p.y % f) * 256 / f;
+    const h = (u, v) => { const X = preso(ox + u / f, 0, 255), Y = preso(oy + v / f, 0, 255), x0 = X | 0, y0 = Y | 0, x1 = Math.min(255, x0 + 1), y1 = Math.min(255, y0 + 1), a = X - x0, b = Y - y0; return (H[y0 * 256 + x0] * (1 - a) + H[y0 * 256 + x1] * a) * (1 - b) + (H[y1 * 256 + x0] * (1 - a) + H[y1 * 256 + x1] * a) * b; };
+    p.h = (u, v) => h(u * 256, v * 256);
+    // pintura: cor por altitude + luz da tarde nas encostas + fibra de papel
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), im = g.createImageData(256, 256), D = im.data, q = [0, 0, 0], mpp = 40075016 * Math.cos(o.de[0] * PI / 180) / 2 ** p.z / 256, forca = p.z < 8 ? 4 : p.z < 10 ? 2.4 : p.z < 12 ? 1.5 : 1.1;
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const e = h(x, y), i = (y * 256 + x) * 4, sx = (h(x + 1, y) - h(x - 1, y)) / (2 * mpp) * forca, sy = (h(x, y + 1) - h(x, y - 1)) / (2 * mpp) * forca; let l;
+      if (e <= 0) { cor(MAR, -e, q); l = 1; } else { cor(TERRA, e, q); const n = 1 / Math.hypot(sx, sy, 1); l = 0.62 + 0.52 * preso((-sx * -0.55 - sy * -0.5 + 0.67) * n, 0, 1) / 0.72; l = preso(l, 0.64, 1.07); }
+      const gr = 1 + (((x * 73856093) ^ (y * 19349663) ^ (p.x * 83492791)) & 15) / 15 * 0.022 - 0.011; D[i] = q[0] * l * gr; D[i + 1] = q[1] * (l < 1 ? 0.06 + 0.94 * l : l) * gr - (l < 1 ? (1 - l) * 14 : 0); D[i + 2] = q[2] * (0.1 + 0.9 * l) * gr; D[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    const lado = K / 2 ** p.z, pos = [], uv = [], ix = [], W = N + 3; // moldura abaixada em volta: esconde a emenda entre níveis
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const u = preso((i - 1) / N, 0, 1), v = preso((j - 1) / N, 0, 1), fora = i === 0 || j === 0 || i === W - 1 || j === W - 1; pos.push(u * lado, Math.max(0, h(u * 256, v * 256)) * rel - (fora ? lado * 0.05 : 0), v * lado); uv.push(u, 1 - v); }
+    for (let j = 0; j < W - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; ix.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    p.malha = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); p.malha.position.copy(mundo([p.x / 2 ** p.z, p.y / 2 ** p.z])); p.malha.visible = false; p.malha.renderOrder = -3; p.malha.matrixAutoUpdate = false; p.malha.updateMatrix(); G.add(p.malha); p.pronta = true; bons++;
+    if (p.z >= 4) lerPng(RUAS(p.z, p.x, p.y)).then((r) => { if (!vivo || !p.malha) return; g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.85; g.drawImage(r, 0, 0, 256, 256); r.close && r.close(); t.needsUpdate = true; if (!ruas++) creditos(); }).catch(() => {});
+    refazFita = true;
+  }
+  function peca(z, x, y) { const n = 2 ** z; if (y < 0 || y >= n) return null; x = ((x % n) + n) % n; const k = `${z}/${x}/${y}`; let p = pecas.get(k); if (!p) { p = { k, z, x, y, lado: K / n, centro: mundo([(x + 0.5) / n, (y + 0.5) / n]), pronta: false, pedida: false, erros: 0, uso: 0 }; pecas.set(k, p); } p.uso = quadroN; return p; }
+  function pede(p, prio) { if (p.pedida || p.pronta || p.erros > 1) return; p.pedida = true; p.prio = prio; fila.push(p); }
+  function puxa() { fila.sort((a, b) => a.prio - b.prio); while (baixando < 6 && fila.length) { const p = fila.shift(); baixando++; monta(p).catch(() => { p.pedida = false; p.erros++; ruins++; if (!bons && ruins >= 4 && vivo) { vivo = false; o.aoFalhar(); } }).finally(() => { baixando--; if (vivo) puxa(); }); } }
+  const olho = V();
+  const longe = (p) => Math.hypot(Math.max(0, Math.abs(olho.x - p.centro.x) - p.lado / 2), olho.y, Math.max(0, Math.abs(olho.z - p.centro.z) - p.lado / 2));
+  function escolhe(p, lista) {
+    const d = longe(p); if (d > alcance) return true; const divide = p.z < zFino && d < p.lado * (o.leve ? 1.9 : 2.5); if (!p.pronta) { pede(p, (d + 0.4) / p.lado); if (!divide) return p.erros > 1; }
+    if (divide) { const f = [0, 1, 2, 3].map((i) => peca(p.z + 1, p.x * 2 + (i & 1), p.y * 2 + (i >> 1))), sub = []; let ok = true; for (const c of f) ok = escolhe(c, sub) && ok; if (ok || !p.pronta) { lista.push(...sub); return ok; } }
+    lista.push(p); return true;
+  }
+  let alcance = 30, mostradas = [];
+  function atualizaPecas() {
+    const z = zGrosso, n = 2 ** z, lado = K / n, i0 = Math.floor(((olho.x - alcance) / K + M0[0]) * n), i1 = Math.floor(((olho.x + alcance) / K + M0[0]) * n), j0 = Math.floor(((olho.z - alcance) / K + M0[1]) * n), j1 = Math.floor(((olho.z + alcance) / K + M0[1]) * n), L = [];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const p = peca(z, i, j); p && escolhe(p, L); }
+    for (const p of mostradas) if (p.malha) p.malha.visible = false; for (const p of L) p.malha.visible = true; mostradas = L; puxa();
+    if (pecas.size > 420) for (const [k, p] of pecas) if (quadroN - p.uso > 240 && !p.pedida || (p.pronta && quadroN - p.uso > 600)) { if (p.malha) { G.remove(p.malha); p.malha.geometry.dispose(); p.malha.material.map.dispose(); p.malha.material.dispose(); } pecas.delete(k); }
+  }
+  /** Altura do chão desenhado num ponto (o pedaço mais fino que já chegou). */
+  function chao(m) { for (let z = zFino; z >= zGrosso; z--) { const n = 2 ** z, X = m[0] * n, Y = m[1] * n, p = pecas.get(`${z}/${Math.floor(X)}/${Math.floor(Y)}`); if (p && p.h) return Math.max(0, p.h(X - Math.floor(X), Y - Math.floor(Y))) * rel; } return 0; }
+
+  // ---- fita de cetim da rota
+  const FN = 260, fitaG = new THREE.BufferGeometry(), fp = new Float32Array((FN + 1) * 6), fu = new Float32Array((FN + 1) * 4), pts = []; let total = 0, refazFita = true;
+  for (let i = 0; i <= FN; i++) { const m = merc(...o.bez(i / FN)), p = mundo(m); if (i) total += p.distanceTo(pts[i - 1].p); pts.push({ m, p, s: total }); }
+  { const ix = []; for (let i = 0; i < FN; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } fitaG.setIndex(ix); } fitaG.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fitaG.setAttribute('uv', new THREE.BufferAttribute(fu, 2));
+  const fitaU = { feito: { value: 0 }, corre: { value: 0 }, fogC: { value: NEVOA }, fogD: { value: new THREE.Vector2(9, 26) } };
+  const fita = new THREE.Mesh(fitaG, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, uniforms: fitaU,
+    vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv = uv; vec4 m = modelViewMatrix * vec4( position, 1. ); vD = -m.z; gl_Position = projectionMatrix * m; }',
+    fragmentShader: `varying vec2 vUv; varying float vD; uniform float feito, corre; uniform vec3 fogC; uniform vec2 fogD;
+      float cora( vec2 p ) { p.x = abs( p.x ); p.y += .5; if ( p.x + p.y > 1. ) return length( p - vec2( .25, .75 ) ) - .3536; vec2 a = p - vec2( 0., 1. ), b = p - .5 * max( p.x + p.y, 0. ); return sqrt( min( dot( a, a ), dot( b, b ) ) ) * sign( p.x - p.y ); }
+      void main() { float a = abs( vUv.y ), s = vUv.x + corre, ja = step( vUv.x, feito ); vec3 c = mix( vec3( .96, .62, .69 ), vec3( .88, .30, .44 ), ja );
+        c *= 1.05 - .2 * a * a + .07 * sin( vUv.y * 5. + 1. ); float px = fwidth( vUv.y ) + .001, ponto = smoothstep( .07 + px, .07, abs( a - .74 ) ) * smoothstep( .32, .28, abs( fract( s * 5.5 ) - .5 ) );
+        c = mix( c, mix( vec3( 1., .93, .9 ), vec3( .98, .82, .5 ), ja ), ponto * .95 ); vec2 q = vec2( vUv.y * 1.25, ( fract( s * .85 ) - .5 ) * 6.6 ); c = mix( c, vec3( 1., .95, .92 ), smoothstep( .04, -.04, cora( q * 1.35 ) ) * .85 );
+        c = mix( c, fogC, smoothstep( fogD.x, fogD.y, vD ) ); gl_FragColor = vec4( c, 1. );
+        #include <colorspace_fragment>
+      }` })); fita.renderOrder = -2; fita.frustumCulled = false; G.add(fita);
+  let larg = 0.17; const alto = new Float32Array(FN + 1); // altura da fita: segue o relevo sem tremer
+  const naFita = (t) => { const i = preso(t, 0, 1) * FN, a = Math.floor(i), b = Math.min(FN, a + 1); return alto[a] + (alto[b] - alto[a]) * (i - a); };
+  function pintaFita() { refazFita = false; const d = V(), cru = pts.map((q) => chao(q.m)); for (let i = 0; i <= FN; i++) { let s = 0, w = 0; for (let j = -7; j <= 7; j++) { const q = cru[preso(i + j, 0, FN)], k = 8 - Math.abs(j); s += q * k; w += k; } alto[i] = Math.max(s / w, cru[i] * 0.8) + 0.02; } for (let i = 0; i <= FN; i++) { const a = pts[Math.max(0, i - 1)].p, b = pts[Math.min(FN, i + 1)].p, q = pts[i], y = alto[i]; d.set(b.x - a.x, 0, b.z - a.z).normalize(); fp.set([q.p.x - d.z * larg, y, q.p.z + d.x * larg, q.p.x + d.z * larg, y, q.p.z - d.x * larg], i * 6); fu.set([q.s, -1, q.s, 1], i * 4); } fitaG.attributes.position.needsUpdate = fitaG.attributes.uv.needsUpdate = true; for (const p of pinos) p.g.position.y = chao(p.m); }
+
+  // ---- saída e chegada
+  const pinos = [0, 1].map((i) => {
+    const m = i ? B : A, g = new THREE.Group(), geo = new THREE.ExtrudeGeometry(formaCoracao(0.34), { depth: 0.09, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 5, curveSegments: 20 }); geo.center();
+    const cora = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: i ? 0xe0446a : 0xf7cfd6, roughness: 0.38 })); cora.position.y = 0.52; g.add(cora);
+    const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 10), new THREE.MeshStandardMaterial({ color: 0xc79a4b, roughness: 0.35, metalness: 0.7 })); haste.position.y = 0.18; g.add(haste);
+    const som = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: softTex('soft'), color: 0x4a2a20, transparent: true, opacity: 0.35, depthWrite: false, depthTest: false })); som.rotation.x = -PI / 2; som.position.y = 0.015; som.renderOrder = -1; g.add(som);
+    g.position.copy(mundo(m)); G.add(g); const el = document.createElement('span'); el.className = 'pino-vivo'; el.textContent = o.rotulos[i]; o.cartao.appendChild(el); return { m, g, cora, el };
+  });
+  const cred = document.createElement('small'); cred.className = 'credito-vivo'; o.cartao.appendChild(cred);
+  function creditos() { cred.textContent = `Relevo: Terrain Tiles (Tilezen), SRTM, GMTED, ETOPO1${ruas ? ' · Ruas: Esri, HERE, Garmin, © OpenStreetMap' : ''}`; } creditos();
+
+  // ---- vida em volta: sombra do animal, nuvens para quem voa, tufos para quem anda
+  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex('soft'), color: 0x3a2018, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false })); sombra.rotation.x = -PI / 2; sombra.renderOrder = -1; G.add(sombra);
+  const soltos = [], perto = new THREE.Group(); G.add(perto); const acaso = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+  if (o.voa) for (let i = 0; i < 9; i++) { const g = new THREE.Group(); for (let j = 0; j < 6; j++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softTex('soft'), color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false })); s.position.set((j / 5 - 0.5) * 1.5, Math.sin(j * 1.9) * 0.1, (acaso() - 0.5) * 0.4); s.scale.setScalar(0.65 + acaso() * 0.5); g.add(s); } const lado = i % 2 ? 1 : -1; soltos.push({ g, x: lado * (1.7 + acaso() * 2.6), y: 0.25 + acaso() * 1.5, z: acaso() * 12 - 6, vel: 0.55, vao: 12, op: 0.5 }); perto.add(g); }
+  else { const lam = new THREE.ConeGeometry(0.016, 0.16, 4), mt = new THREE.MeshLambertMaterial({ color: 0x9fb46a }), mf = new THREE.MeshLambertMaterial({ color: 0xf08aa0 }), bola = new THREE.SphereGeometry(0.026, 10, 8);
+    for (let i = 0; i < (o.leve ? 22 : 40); i++) { const g = new THREE.Group(); for (let j = 0; j < 4; j++) { const l = new THREE.Mesh(lam, mt); l.position.set((acaso() - 0.5) * 0.09, 0.07, (acaso() - 0.5) * 0.09); l.rotation.set((acaso() - 0.5) * 0.7, 0, (acaso() - 0.5) * 0.7); g.add(l); } if (i % 4 === 0) { const b = new THREE.Mesh(bola, mf); b.position.y = 0.16; g.add(b); } const lado = i % 2 ? 1 : -1; soltos.push({ g, x: lado * (0.34 + acaso() ** 1.6 * 1.9), y: 0, z: acaso() * 7 - 3.5, vel: 1, vao: 7 }); perto.add(g); } }
+
+  // ---- câmera
+  const cam = new THREE.PerspectiveCamera(36, 1, 0.1 * U, 160 * U); let geral = 0, alvoGeral = 0, giro = 0, giroV = 0, arrasta = null, rumo = null, altoAgora = null, mergulho = 0;
+  const pos = V(), alvoP = V(), tmp = V(), tmp2 = V(), pan = V();
+  const tl = o.tela; tl.style.pointerEvents = 'auto'; tl.style.touchAction = 'pan-y'; tl.style.cursor = 'grab';
+  const off = []; const ouve = (e, n, f) => { e.addEventListener(n, f); off.push(() => e.removeEventListener(n, f)); };
+  ouve(tl, 'pointerdown', (e) => { arrasta = e.clientX; giroV = 0; tl.setPointerCapture && tl.setPointerCapture(e.pointerId); tl.style.cursor = 'grabbing'; });
+  ouve(tl, 'pointermove', (e) => { if (arrasta === null) return; const d = (e.clientX - arrasta) * 0.007; arrasta = e.clientX; giro -= d; giroV = -d * 30; });
+  for (const n of ['pointerup', 'pointercancel']) ouve(tl, n, () => { arrasta = null; tl.style.cursor = 'grab'; });
+  const meio = V(), tam = V(); { const bx = new THREE.Box3(); for (const q of pts) bx.expandByPoint(q.p); bx.getCenter(meio); bx.getSize(tam); }
+
+  return {
+    grupo: G, camera: cam, km, fog, total,
+    get geral() { return alvoGeral > 0.5; }, set geral(v) { alvoGeral = v ? 1 : 0; },
+    /** 0..1: a câmera desce até o rosto do mensageiro, antes de trocar para o palco. */
+    set mergulho(k) { mergulho = k; },
+    ponto: (t) => { const p = mundo(merc(...o.bez(t))); return { x: p.x * 100, y: p.z * 100 }; },
+    /** Coloca animal e câmera. `passo` = velocidade da passada (unidades por segundo) para o chão correr junto. */
+    quadro(t, tempo, dt, { animal, passo = 0.6, largura, altura }) {
+      t = preso(t, 0.5 / total, 1 - 0.85 / total); quadroN++; const m = merc(...o.bez(t)), d = 0.004, a = mundo(merc(...o.bez(Math.max(0, t - d)))), b = mundo(merc(...o.bez(Math.min(1, t + d)))), alvoRumo = Math.atan2(b.x - a.x, b.z - a.z);
+      if (rumo === null) rumo = alvoRumo; rumo += Math.atan2(Math.sin(alvoRumo - rumo), Math.cos(alvoRumo - rumo)) * (1 - Math.exp(-dt * 2));
+      geral += (alvoGeral - geral) * (o.reduzido ? 1 : 1 - Math.exp(-dt * 2.6)); if (Math.abs(alvoGeral - geral) < 0.002) geral = alvoGeral; const gk = suave(geral);
+      const asp = largura / Math.max(1, altura), beira = Math.min(1, t / 0.06, (1 - t) / 0.06), voo = o.voa ? 0.16 + 0.72 * suave(preso(beira, 0, 1)) : 0;
+      // rota inteira: a viagem cabe na tela e o animal cresce com a distância
+      const fovY = cam.fov * PI / 180, dG = Math.max((tam.x / 2 + 2.2) / (Math.tan(fovY / 2) * asp), (tam.z / 2 + 2.4) / Math.tan(fovY / 2) * 1.12, 6), cresce = 1 + gk * preso(dG / 6.4 - 1, 0, 9);
+      mundo(m).add(tmp.set(0, 0, 0)); pos.copy(mundo(m)); { const y = naFita(t); altoAgora = altoAgora === null ? y : altoAgora + (y - altoAgora) * (1 - Math.exp(-dt * 5)); pos.y = altoAgora; }
+      animal.position.set(pos.x * U, (pos.y + voo * cresce + 0.01) * U, pos.z * U); animal.scale.setScalar(cresce);
+      if (arrasta === null) { giro += giroV * dt; giroV *= Math.exp(-dt * 3); }
+      const az = rumo + PI * 0.34 + giro + (o.reduzido ? 0 : Math.sin(tempo * 0.09) * 0.16), r0 = (asp < 1.15 ? 4.5 : 3.7) * (1 - 0.42 * mergulho), el = 0.36 - 0.14 * mergulho;
+      tmp.set(pos.x + Math.sin(az) * Math.cos(el) * r0, pos.y + voo + 0.25 + Math.sin(el) * r0, pos.z + Math.cos(az) * Math.cos(el) * r0); alvoP.set(pos.x, pos.y + voo + 0.34 + (asp < 1.15 ? -0.12 : -0.05), pos.z);
+      if (gk > 0) { const inc = 0.5; tmp2.set(meio.x, Math.cos(inc) * dG, meio.z + Math.sin(inc) * dG); tmp.lerp(tmp2, gk); pan.set(meio.x, 0, meio.z); alvoP.lerp(pan, gk); }
+      cam.position.copy(tmp).multiplyScalar(U); cam.aspect = asp; cam.lookAt(alvoP.x * U, alvoP.y * U, alvoP.z * U); cam.updateProjectionMatrix(); olho.copy(tmp); alcance = 27 + gk * (dG * 1.6); fog.near = (9 + gk * dG * 1.4) * U; fog.far = (25 + gk * dG * 2.4) * U; fitaU.fogD.value.set(fog.near, fog.far); // distância na cena já vem com a escala U
+      const L = 0.17 * (1 + gk * preso(dG / 16, 0, 2.4)); if (Math.abs(L - larg) > 0.01) { larg = L; refazFita = true; }
+      if (quadroN % 6 === 1) atualizaPecas(); if (refazFita && quadroN % 4 === 0) pintaFita();
+      const i = preso(t, 0, 1) * FN, i0 = Math.floor(i), i1 = Math.min(FN, i0 + 1); fitaU.feito.value = pts[i0].s + (pts[i1].s - pts[i0].s) * (i - i0); const v = o.reduzido ? 0 : passo * (1 - gk); fitaU.corre.value += v * dt;
+      sombra.position.set(pos.x, pos.y + 0.02, pos.z); sombra.scale.setScalar((0.62 + voo * 0.35) * cresce); sombra.material.opacity = 0.42 - voo * 0.22;
+      perto.position.set(pos.x, pos.y, pos.z); perto.rotation.y = alvoRumo; perto.visible = gk < 0.6;
+      for (const s of soltos) { s.z -= v * s.vel * dt; if (s.z < -s.vao / 2) s.z += s.vao; const k = suave(preso((s.vao / 2 - Math.abs(s.z)) / 1.4, 0, 1)) * (1 - preso(gk * 2, 0, 1)); s.g.position.set(s.x, s.y, s.z); if (o.voa) for (const q of s.g.children) q.material.opacity = s.op * k; else { const c = Math.cos(alvoRumo), n = Math.sin(alvoRumo), h = chao([(pos.x + s.x * c + s.z * n) / K + M0[0], (pos.z - s.x * n + s.z * c) / K + M0[1]]); s.g.position.y = h - pos.y; s.g.scale.setScalar(h > 0.0015 ? Math.max(0.001, k) : 0.001); } }
+      cam.updateMatrixWorld(); pinos.forEach((p, n) => { p.cora.rotation.y = tempo * 0.8 + n; p.cora.position.y = 0.52 + Math.sin(tempo * 1.6 + n) * 0.02; p.g.scale.setScalar(1 + gk * preso(dG / 9 - 1, 0, 5)); const s = p.g.scale.x; tmp.set(p.g.position.x, p.g.position.y + 0.86 * s, p.g.position.z).multiplyScalar(U).project(cam); const vis = tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.98 && olho.distanceTo(p.g.position) < fog.far / U * 0.7; p.el.style.opacity = vis ? 1 : 0; if (vis) p.el.style.transform = `translate(${((tmp.x + 1) / 2 * largura).toFixed(1)}px,${((1 - tmp.y) / 2 * altura).toFixed(1)}px) translate(-50%,-100%)`; });
+      return { rumo: alvoRumo, cresce };
+    },
+    estado: () => ({ bons, ruins, ruas, pecas: pecas.size, na_tela: mostradas.length, baixando, zFino, compr, km }),
+    dispose() { vivo = false; off.forEach((f) => f()); for (const p of pinos) p.el.remove(); cred.remove(); tl.style.pointerEvents = tl.style.touchAction = tl.style.cursor = ''; o.cena.remove(G); G.traverse((x) => { x.geometry && x.geometry.dispose(); const m = x.material; m && [m].flat().forEach((k) => { k.map && k.map !== softTex('soft') && k.map.dispose(); k.dispose(); }); }); pecas.clear(); alturas.clear(); },
+  };
+}

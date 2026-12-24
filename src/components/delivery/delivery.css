@@ -877,3 +877,30 @@
   box-shadow: 0 12px 28px -10px rgb(232 90 122 / 0.85), 0 0 0 4px rgb(255 255 255 / 0.65), inset 0 1px 0 rgb(255 255 255 / 0.35);
   font-family: inherit;
 }
+
+/* ---------- mapa ao vivo em 3D ---------- */
+.delivery-preview .map-card.is-vivo { background: linear-gradient(#fdf1e6, #fbe3d8 46%); }
+.delivery-preview .map-card.is-vivo #map { display: none; }
+.delivery-preview .viagem { display: block; margin-top: 5px; color: #6b5b52; font: 500 0.88rem/1.3 var(--font-sans); font-variant-numeric: tabular-nums; }
+.delivery-preview .viagem[hidden], .delivery-preview .vistas[hidden] { display: none; }
+.delivery-preview .vistas { display: flex; flex: none; align-self: center; padding: 3px; border-radius: 999px; background: rgb(251 246 240 / 0.92); }
+.delivery-preview .vistas button { min-height: 44px; padding: 0 16px; border-radius: 999px; color: #6b5b52; font: 600 0.9rem/1 var(--font-sans); }
+.delivery-preview .vistas button[aria-pressed="true"] { background: #1a1410; color: #fbf6f0; }
+.delivery-preview .pino-vivo {
+  position: absolute; top: 0; left: 0; z-index: 550; max-width: 9rem; overflow: hidden; padding: 4px 11px; border-radius: 999px;
+  background: rgb(251 246 240 / 0.94); color: #1a1410; font: 600 0.84rem/1.3 var(--font-sans); text-overflow: ellipsis; white-space: nowrap;
+  opacity: 0; pointer-events: none; transition: opacity 0.3s;
+}
+.delivery-preview .credito-vivo { position: absolute; right: 12px; bottom: 5px; left: 12px; z-index: 601; color: #5b4c44; font: 400 0.66rem/1.3 var(--font-sans); text-align: right; pointer-events: none; }
+.delivery-preview .iris {
+  --coracao: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 92'%3E%3Cpath d='M50 92C20 68 0 50 0 27 0 11 12 0 27 0c10 0 18 5 23 13C55 5 63 0 73 0c15 0 27 11 27 27 0 23-20 41-50 65z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--coracao) 50% 48% / var(--iris) auto no-repeat;
+  mask: var(--coracao) 50% 48% / var(--iris) auto no-repeat;
+}
+@media (max-width: 640px) {
+  .delivery-preview .map-card.is-vivo { height: min(62svh, 520px); }
+  .delivery-preview .map-card.is-vivo .map-ui { flex-wrap: wrap; justify-content: flex-start; }
+  .delivery-preview .map-card.is-vivo .eta { flex: 1 1 100%; }
+  .delivery-preview .is-vivo .btn { flex: 1 1 auto; min-height: 44px; padding: 8px 14px; }
+  .delivery-preview .is-vivo .vistas button { padding: 0 13px; }
+}

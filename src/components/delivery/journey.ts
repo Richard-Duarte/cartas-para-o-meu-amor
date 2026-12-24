@@ -5,6 +5,9 @@ import { letterProgress, shownFromName, type Letter } from "@/lib/letters";
 import { FLIES, getCity, getMessenger, messengerMode, messengerModelId, type Geo } from "@/lib/messengers";
 
 export type JourneySnapshot = {
+  /** Velocidade do mensageiro (km/h) e duração da viagem (h): o painel do mapa faz a conta. */
+  ritmo: number;
+  horas: number;
   progress: number;
   arrived: boolean;
   waiting: boolean;
@@ -62,7 +65,7 @@ export function journeySnapshot(letter: Letter, now = Date.now()): JourneySnapsh
     label = `${flying ? "Em voo" : "A caminho"} · ${pct}% · chega em ${formatRemaining(stats.arriveAt - now)}`;
   else
     label = `${flying ? "Em voo" : "A caminho"} · ${pct}% · chega ${formatArrivalCompact(new Date(stats.arriveAt))}`;
-  return { progress: stats.progress, arrived: stats.arrived, waiting: stats.waiting, label };
+  return { progress: stats.progress, arrived: stats.arrived, waiting: stats.waiting, label, ritmo: getMessenger(letter.messengerId).speedKmh, horas: Math.max(0, stats.arriveAt - stats.departAt) / 3_600_000 };
 }
 
 export function letterOverlay(letter: Letter) {

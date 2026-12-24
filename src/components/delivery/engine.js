@@ -14,6 +14,7 @@ import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { buildScene, softTex } from './scenes.js';
 import { criarEnvelope, vestirEnvelope } from './envelope3d.js';
 import { criarPalcoEnvelope } from './palcoEnvelope.js';
+import { criarMapaVivo, distanciaKm } from './liveMap.js';
 import { TIER } from './tier.js';
 import { criarPalpebras, dadosDosOlhos } from '../animals3d/palpebras.js';
 import { acabar } from '../animals3d/acabamento.js';
@@ -22,7 +23,7 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const SHELL = `
 <section class="card map-card"><div id="map"></div><canvas id="mapfx"></canvas>
-  <div class="map-ui"><div class="eta"><span id="eta">Em voo…</span><div class="bar"><i id="prog"></i></div></div><button id="skip" class="btn" type="button">Simular chegada</button></div></section>
+  <div class="map-ui"><div class="eta"><span id="eta">Em voo…</span><div class="bar"><i id="prog"></i></div><span id="viagem" class="viagem" hidden></span></div><div id="vistas" class="vistas" role="group" aria-label="Como ver o mapa" hidden><button type="button" data-vista="vivo" aria-pressed="true">Ao vivo</button><button type="button" data-vista="rota" aria-pressed="false">Rota inteira</button></div><button id="skip" class="btn" type="button">Simular chegada</button></div></section>
 <section id="arrival" class="arrival hidden">
   <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage"></canvas></div><p id="hint" class="hint">Toque no animal para receber a carta · arraste para girar</p></div>
   <div class="card env-card"><p class="eyebrow">sua carta</p><h2 id="envTitle">Aguardando…</h2><div class="stage"><canvas id="envc"></canvas></div><p id="envHint" class="hint dim">Receba a carta</p></div>
@@ -266,15 +267,14 @@ if (Math.hypot(routeFrom[0] - routeTo[0], routeFrom[1] - routeTo[1]) < 0.00005) 
   routeTo = [routeTo[0] + 0.0004, routeTo[1] + 0.0004];
 }
 const span = Math.hypot(routeTo[0] - routeFrom[0], routeTo[1] - routeFrom[1]) || 1;
-const bow = span * 0.18;
+const bow = span * (AN.fly ? 0.18 : 0.05); // quem anda faz uma curva mais fechada: menos chance de passar pelo mar
 const CTRL = [(routeFrom[0] + routeTo[0]) / 2 + (-(routeTo[1] - routeFrom[1]) / span) * bow, (routeFrom[1] + routeTo[1]) / 2 + ((routeTo[0] - routeFrom[0]) / span) * bow];
 const bez = (t) => [0, 1].map((k) => (1 - t) ** 2 * routeFrom[k] + 2 * (1 - t) * t * CTRL[k] + t * t * routeTo[k]);
 const route = Array.from({ length: 80 }, (_, i) => bez(i / 79));
-let map = null, sceneApi = null, routeBounds = null;
-if (SCENE) {
-  sceneApi = mountJourneyScene($('map'), { kind: SCENE, fromLabel: options.from.label, fromAnon: Boolean(options.from.anonymous), toLabel: options.to.label, reduced, frame: root.querySelector('.map-card') });
-  root.querySelector('.map-card').classList.add('is-scene');
-} else {
+let map = null, sceneApi = null, routeBounds = null, refreshLeaflet = null, vivo = null;
+// Mapa plano: só quando o 3D não está disponível (ou os dados do relevo não chegam).
+function montaMapaPlano() {
+  if (map || SCENE || !alive) return;
   map = L.map($('map'), { zoomControl: false, attributionControl: true, scrollWheelZoom: false });
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', { attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap', maxZoom: 17, maxNativeZoom: 16 }).addTo(map);
   L.polyline(route, { color: '#e85a7a', weight: 3, dashArray: '6 9', opacity: 0.8 }).addTo(map);
@@ -291,7 +291,7 @@ if (SCENE) {
   pin(fromLL, options.from.label || 'Origem');
   pin(toLL, options.to.label || 'Destino');
   routeBounds = L.latLngBounds([fromLL, toLL, ...route]);
-  var refreshLeaflet = function () {
+  refreshLeaflet = function () {
     if (!alive) return;
     try {
       map.invalidateSize({ animate: false, pan: false });
@@ -300,9 +300,13 @@ if (SCENE) {
   };
   map.fitBounds(routeBounds, { paddingTopLeft: [56, 104], paddingBottomRight: [56, 56], maxZoom: 17 });
 }
+if (SCENE) {
+  sceneApi = mountJourneyScene($('map'), { kind: SCENE, fromLabel: options.from.label, fromAnon: Boolean(options.from.anonymous), toLabel: options.to.label, reduced, frame: root.querySelector('.map-card') });
+  root.querySelector('.map-card').classList.add('is-scene');
+}
 function refreshMapLayout() {
   if (!alive) return;
-  if (!SCENE && typeof refreshLeaflet === 'function') refreshLeaflet();
+  if (refreshLeaflet) refreshLeaflet();
   ARC = null;
 }
 const mapCanvas = $('mapfx'), mapEl = root.querySelector('.map-card');
@@ -321,6 +325,15 @@ try {
   aGlide = clips.Glide ? flyer.act('Glide') : null;
   if (aTravel) aTravel.play();
   if (aGlide) { aGlide.play(); aGlide.setEffectiveWeight(0); }
+  if (!SCENE) {
+    const plana = mc, card = root.querySelector('.map-card');
+    try {
+      vivo = criarMapaVivo({ cena: ms, bez, de: fromLL, para: toLL, voa: AN.fly, U: flyer.root.scale.x, leve: TIER.name === 'low', reduzido: reduced, cartao: card, tela: mapCanvas, rotulos: [options.from.label || 'Origem', options.to.label || 'Destino'],
+        aoFalhar: () => { if (!vivo) return; const v = vivo; vivo = null; mc = plana; ms.fog = null; yawG.scale.setScalar(1); flyer.root.position.y = -20; card.classList.remove('is-vivo'); $('vistas').hidden = true; v.dispose(); montaMapaPlano(); fit(mr, mc, mapEl); ARC = null; } });
+      mc = vivo.camera; ms.fog = vivo.fog; flyer.root.position.y = 0; card.classList.add('is-vivo'); $('vistas').hidden = false; fit(mr, mc, mapEl);
+      $('vistas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; vista(b.dataset.vista === 'rota'); });
+    } catch (e) { console.warn('[delivery-live-map]', e); vivo = null; mc = plana; }
+  }
 } catch (err) {
   console.error('[delivery-map3d]', err);
   map3dOk = false;
@@ -332,6 +345,14 @@ try {
   bankG = { rotation: { z: 0 }, position: { y: 0 }, add() {} };
   aTravel = null; aGlide = null;
   if (mapCanvas) mapCanvas.style.display = 'none';
+}
+if (!vivo && !SCENE) montaMapaPlano();
+function vista(rota) { if (!vivo) return; vivo.geral = rota; mapFrames = 240; for (const b of $('vistas').children) b.setAttribute('aria-pressed', String((b.dataset.vista === 'rota') === rota)); }
+if (vivo) listen(mapCanvas, 'pointermove', () => { mapFrames = Math.max(mapFrames, 160); });
+const numero = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: n < 10 ? 1 : 0 });
+function painelViagem(j) { // velocidade e o que falta, contas da própria carta
+  const el = $('viagem'); if (SCENE || !j || !j.ritmo) return; const km = vivo ? vivo.km : distanciaKm(fromLL, toLL), v = Math.min(j.ritmo, j.horas > 0 ? km / j.horas : j.ritmo); el.hidden = j.waiting || progress >= 1;
+  const falta = km * (1 - progress), txt = `${numero(v)} km/h · ${falta < 1 ? `faltam ${numero(Math.round(falta * 1000))} m` : `faltam ${numero(falta)} km`}`; if (el.textContent !== txt) el.textContent = txt;
 }
 let gliding = false, phaseT = 0, phaseLim = 3;
 function updateFlightMode(dt) {
@@ -345,7 +366,7 @@ function screenToWorld(px, py) {
   const v = new THREE.Vector3(); ray.ray.intersectPlane(plane, v); return v;
 }
 // sub-pixel container point (Leaflet's latLngToContainerPoint rounds to whole pixels -> visible stepping)
-const pt = (t) => { if (sceneApi) return sceneApi.point(t); const ll = bez(Math.min(1, Math.max(0, t))); return map.project(L.latLng(ll[0], ll[1])).subtract(map.getPixelOrigin()).add(map._getMapPanePos()); };
+const pt = (t) => { if (sceneApi) return sceneApi.point(t); if (vivo) return vivo.ponto(Math.min(1, Math.max(0, t))); const ll = bez(Math.min(1, Math.max(0, t))); return map.project(L.latLng(ll[0], ll[1])).subtract(map.getPixelOrigin()).add(map._getMapPanePos()); };
 // arc-length table (screen px) so the speed along the curve is uniform, plus an eased velocity profile
 let ARC = null;
 function buildArc() { const n = 240; const P = [], L = [0]; for (let i = 0; i <= n; i++) P.push(pt(i / n)); for (let i = 1; i <= n; i++) L.push(L[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y)); ARC = { n, L, len: L[n] }; }
@@ -823,6 +844,24 @@ listen(window, 'keydown', (e) => { if (e.key === 'Escape') fechaCarta(); });
 
 // ---------- loop (fixed-step capable for deterministic QA) ----------
 let lastNow = null, paused = false, simClock = 0, mapFrames = 40;
+// ---------- do mapa para o palco: a câmera desce até o mensageiro, o mapa se fecha em coração e o palco se abre em coração
+let pousando = false;
+const irisEm = (el, k) => { if (k === null) { el.style.removeProperty('--iris'); el.classList.remove('iris'); return; } el.classList.add('iris'); el.style.setProperty('--iris', `${Math.max(0.01, k * k * 420).toFixed(2)}%`); };
+function pousa() {
+  pousando = true; $('skip').hidden = true; vista(false); mapFrames = 900;
+  tween(1500, (k, u) => { if (vivo) vivo.mergulho = u * u * (3 - 2 * u); if (u > 0.5) irisEm(mapEl, 1 - (u - 0.5) / 0.5); }, () => {
+    const sw = $('stageWrap'); irisEm(sw, 0); arrived = true; pousando = false; startArrival(); tellDelivered();
+    tween(420, () => {}, () => { tween(1100, (k, u) => irisEm(sw, u), () => irisEm(sw, null)); yawG.visible = false; if (vivo) { vivo.mergulho = 0; vista(true); } irisEm(mapEl, null); });
+  });
+}
+function tickVivo(dt, t) {
+  const tc = arcT(arcFrac(progress)), r = vivo.quadro(tc, t, dt, { animal: yawG, largura: mapEl.clientWidth, altura: mapEl.clientHeight, passo: progress <= 0 ? 0 : AN.fly ? 1.5 : (GAIT ? GAIT.speed : 0.3) * 0.9 });
+  if (yawS === null || reduced) yawS = r.rumo; const dy = Math.atan2(Math.sin(r.rumo - yawS), Math.cos(r.rumo - yawS)); yawS += dy * (1 - Math.exp(-dt * 4)); yawG.rotation.y = yawS;
+  const calmo = reduced ? 0 : 1; bankG.rotation.z = AN.fly ? (Math.sin(t * 0.43) * 0.09 + Math.sin(t * 0.21 + 2) * 0.06) * calmo : 0; bankG.rotation.x = AN.fly ? (gliding ? 0.06 : -0.03) * calmo : 0; bankG.position.y = AN.fly ? (Math.sin(t * 0.55) * 7 + Math.sin(t * 0.23 + 1) * 5) * calmo : 0;
+  if (!AN.fly && aTravel) aTravel.setEffectiveTimeScale(progress <= 0 || reduced ? 0 : 0.9);
+  if (arrived) { yawG.visible = false; } else { updateFlightMode(dt); flyer.mixer.update(dt); flyer.ac.tick(t, 0); }
+  if (mapBundle) { yawG.updateMatrixWorld(true); beakTip(mapBundle.position, flyer); mapBundle.position.y -= 0.17 * (HGT / 0.62) * FLY_SCALE * r.cresce; mapBundle.scale.setScalar((HGT / 0.62) * FLY_SCALE * r.cresce); mapBundle.rotation.set(0, yawS, 0); mapBundle.visible = yawG.visible; }
+}
 let semDesenho = false; // só nas conferências (window.__demo): anda o tempo sem pintar
 function advance(dt) {
   simClock += dt; simMs = simClock * 1000; simT = simClock; const t = simClock;
@@ -844,7 +883,8 @@ function advance(dt) {
     if (progress >= 1) $('eta').textContent = (SCENE ? `Chegou para ${options.to.label || 'você'}` : `Chegou em ${options.to.label || 'o destino'}`);
     else if (skipping) $('eta').textContent = `${AN.fly ? "Em voo" : "A caminho"} · ${Math.round(progress * 100)}% do caminho`;
     else $('eta').textContent = (options.getJourney && options.getJourney().label) || '';
-    if (map3dOk && mc && aTravel) {
+    painelViagem(journey);
+    if (map3dOk && mc && aTravel && !vivo) {
       const f = arcFrac(progress), tc = arcT(f), d = 0.004;
       const a = pt(tc), b = pt(Math.min(1, tc + d)), c = pt(Math.max(0, tc - d));
       const wa = screenToWorld(a.x, a.y), wb = screenToWorld(b.x, b.y), wc = screenToWorld(c.x, c.y);
@@ -865,7 +905,8 @@ function advance(dt) {
       flyer.mixer.update(dt); flyer.ac.tick(t, 0);
       if (mapBundle) { yawG.updateMatrixWorld(true); beakTip(mapBundle.position, flyer); mapBundle.position.y -= 0.17 * (HGT / 0.62) * FLY_SCALE; mapBundle.rotation.set(0, yawS + Math.sin(t * 1.7) * 0.15, bank * 0.5 + Math.sin(t * 2.3) * 0.06); mapBundle.visible = yawG.visible; }
     }
-    if (progress >= 1) {
+    if (progress >= 1 && !pousando) {
+      if (vivo && !reduced && onScreen(mapEl)) { pousa(); return; }
       arrived = true;
       $('skip').hidden = true;
       if (map3dOk) tween(500, (k) => flyer.root.scale.setScalar(FLY_SCALE * (1 - 0.08 * k)), () => { yawG.visible = false; if (mapBundle) mapBundle.visible = false; });
@@ -873,6 +914,7 @@ function advance(dt) {
       tellDelivered();
     }
   }
+  if (vivo && onScreen(mapEl) && (!arrived || mapFrames > 0)) tickVivo(dt, t);
   if (!semDesenho && map3dOk && ms && mc && onScreen(mapEl) && (!arrived || mapFrames-- > 0)) mr.render(ms, mc);
   if (!$('arrival').classList.contains('hidden')) {
     if (stageReady) stageTick(dt, t);
@@ -901,6 +943,7 @@ if ((boot.arrived || boot.progress >= 1) && options.firstArrival) {
   $('eta').textContent = (SCENE ? `Chegou para ${options.to.label || 'você'}` : `Chegou em ${options.to.label || 'o destino'}`);
   startArrival({ quiet: true });
   if (boot.arrived) tellDelivered();
+  vista(true);
 }
 let rafId = 0;
 function loop(now) {
@@ -932,12 +975,12 @@ rafId = requestAnimationFrame(loop);
 requestAnimationFrame(() => { if (!alive) return; onMapResize(); });
 setTimeout(() => { if (alive) onMapResize(); }, 120);
 setTimeout(() => { if (alive) onMapResize(); }, 450);
-window.__demo = {
+window.__demo = { vivo: () => vivo, vista, vivoFoto: () => { mr.render(ms, mc); return mapCanvas.toDataURL('image/png'); }, progresso: (p) => { progress = p; synced = true; },
 
 
   skip: () => $('skip').click(), state: () => ({ progress, stageState, envState: PE.estado, t: simClock, yaw: yawS, bank, tScale, x: yawG.position.x, z: yawG.position.z, y: bankG.position.y, gliding, calls: sr.info.render.calls, tris: sr.info.render.triangles, mcalls: mr.info.render.calls, cam: [+scam.position.x.toFixed(3), +scam.position.y.toFixed(3), +scam.position.z.toFixed(3)] }),
   pause: () => { paused = true; }, resume: () => { paused = false; lastNow = null; },
-  step: (sec, fps = 30) => { const n = Math.max(1, Math.round(sec * fps)); semDesenho = true; try { for (let i = 0; i < n; i++) advance(1 / fps); } finally { semDesenho = false; } return simClock; },
+  step: (sec, fps = 30, pinta) => { const n = Math.max(1, Math.round(sec * fps)); semDesenho = true; try { for (let i = 0; i < n; i++) { if (pinta && i === n - 1) semDesenho = false; advance(1 / fps); } } finally { semDesenho = false; } return simClock; },
   foto: (qual = 'stage', az, el, dist, alvo) => { if (qual === 'stage') { if (az !== undefined) { const c = alvo === 'env' && perch.envelope ? new THREE.Box3().setFromObject(perch.envelope).getCenter(new THREE.Vector3()) : orbit.target; scam.position.setFromSpherical(new THREE.Spherical(dist, el, az)).add(c); scam.lookAt(c); } sr.render(ss, scam); return $('stage').toDataURL('image/jpeg', 0.9); } if (qual === 'mapa') { mr.render(ms, mc); return $('mapfx').toDataURL(); } er.render(PE.cena, ecam); return $('envc').toDataURL('image/jpeg', 0.9); },
   clickStage: () => { const r = $('stage').getBoundingClientRect(); $('stage').dispatchEvent(new MouseEvent('click', { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true })); },
   eyecam: (az, dist) => { orbit.enabled = false; perch.root.updateMatrixWorld(true); const h = headPos(new THREE.Vector3()); const bt = beakTip(new THREE.Vector3()); let c = AID === 'plane' || !BEAKBONE ? h : h.clone().lerp(bt, 0.25); if (lids.length) { setLids(1); const bx = new THREE.Box3(); lids.forEach((l) => { l.computeBoundingBox && l.computeBoundingBox(); bx.union(new THREE.Box3().setFromObject(l, true)); }); if (!bx.isEmpty()) c = bx.getCenter(new THREE.Vector3()); } const yaw = perch.root.rotation.y; scam.position.set(c.x + Math.sin(yaw + az) * dist, c.y + dist * 0.15, c.z + Math.cos(yaw + az) * dist); scam.lookAt(c); scam.updateMatrixWorld(); },
@@ -981,6 +1024,7 @@ return () => {
   try { if (mapRo) mapRo.disconnect(); } catch (e) {}
   try { orbit.dispose(); } catch (e) {}
   try { PE.dispose(); carregados.forEach((c) => c.dispose()); } catch (e) {}
+  try { if (vivo) vivo.dispose(); } catch (e) {}
   try { if (map) map.remove(); } catch (e) {}
   try { if (sceneApi) sceneApi.dispose(); } catch (e) {}
   loseAllRenderers();
