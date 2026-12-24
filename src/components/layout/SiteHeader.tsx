@@ -104,11 +104,11 @@ export function SiteHeader({ className }: Props) {
     const update = () => {
       frame = 0;
       const y = Math.max(0, window.scrollY);
-      if (ghost) setScrolled(y > 8);
+      // Na página inicial o cabeçalho sai de cena transparente e só volta com fundo.
+      if (ghost) setScrolled(y > 96);
       const dy = y - lastY;
       lastY = y;
-      const marquee = document.querySelector(".marquee");
-      const free = !open && !noticesOpen && Boolean(marquee) && marquee!.getBoundingClientRect().top <= 80 && y >= 24;
+      const free = ghost && !open && !noticesOpen && y >= 24;
       if (!free) {
         window.clearTimeout(idle);
         if (offset !== 0) {

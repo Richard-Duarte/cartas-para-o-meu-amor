@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./components/admin/admin-moderacao.css";
+@import "./components/home/jornada.css";
 
 @theme {
   --color-cream: #f6ede4;
@@ -1670,8 +1671,8 @@ body.env-locked {
 }
 
 .closing-cta h2 {
-  margin: 0.7rem auto 0;
-  max-width: 14ch;
+  margin: 0 auto;
+  max-width: 22ch;
   font-family: var(--font-logo);
   font-size: clamp(2.3rem, 6vw, 4.2rem);
   font-style: italic;
@@ -1679,7 +1680,7 @@ body.env-locked {
   line-height: 1.08;
 }
 
-.closing-cta p:nth-of-type(2) {
+.closing-cta p {
   margin: 1rem auto 0;
   max-width: 32rem;
   color: var(--color-muted);

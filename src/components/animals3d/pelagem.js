@@ -15,9 +15,9 @@ export const PELO = {
   dog:    { comp: 0.098, dens: 235, mecha: 0.85, junta: 0.9, raiz: 0.36, ponta: ['#ffe9c8', 0.42], brilho: 0.5, cam: 30, pele: 0.55 },
   horse:  { comp: 0.03, dens: 330, mecha: 0.3, junta: 0.45, raiz: 0.62, ponta: ['#ffd9a0', 0.16], brilho: 0.8, cam: 16, pele: 0.52 },
   donkey: { comp: 0.034, dens: 290, mecha: 0.55, junta: 0.6, raiz: 0.55, ponta: ['#fff3e2', 0.2], brilho: 0.45, cam: 18, pele: 0.52 },
-  pigeon: { comp: 0.034, dens: 170, mecha: 0.75, junta: 0.8, raiz: 0.6, ponta: ['#fff7f2', 0.22], brilho: 0.4, cam: 14, pele: 0.72 },
-  stork:  { comp: 0.0145, dens: 330, mecha: 0.45, junta: 0.55, raiz: 0.82, ponta: ['#ffffff', 0.3], brilho: 0.22, cam: 14, pele: 0.93 },
-  swan:   { comp: 0.026, dens: 260, mecha: 0.6, junta: 0.7, raiz: 0.82, ponta: ['#ffffff', 0.3], brilho: 0.25, cam: 14, pele: 0.93 },
+  pigeon: { comp: 0.034, dens: 170, mecha: 0.75, junta: 0.8, raiz: 0.6, ponta: ['#fff7f2', 0.22], brilho: 0.4, cam: 20, pele: 0.72 },
+  stork:  { comp: 0.0145, dens: 330, mecha: 0.45, junta: 0.55, raiz: 0.82, ponta: ['#ffffff', 0.3], brilho: 0.22, cam: 21, pele: 0.93 },
+  swan:   { comp: 0.026, dens: 260, mecha: 0.6, junta: 0.7, raiz: 0.82, ponta: ['#ffffff', 0.3], brilho: 0.25, cam: 21, pele: 0.93 },
 };
 const MAX = 36;
 

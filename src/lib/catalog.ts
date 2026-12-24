@@ -1,4 +1,4 @@
-import { replaceDesigns, type Design } from "./designs";
+import { DESIGNS, replaceDesigns, type Design } from "./designs";
 import { setAnonymousFee, setScheduleFee } from "./delivery";
 import { FLIES, MESSENGERS, replaceMessengers, type Messenger } from "./messengers";
 import { listCatalog } from "./server/shop";
@@ -11,7 +11,7 @@ export async function bootCatalog() {
       name: t.name,
       tagline: t.tagline,
       src: t.src,
-      tilt: i % 2 ? 2.2 : -2.2,
+      tilt: DESIGNS.find((d) => d.id === t.id)?.tilt ?? (i % 2 ? 2.2 : -2.2),
       paid: t.paid,
       priceBrl: Number(t.price_brl) || 0,
       ink: t.ink === "light" ? "light" : "dark",

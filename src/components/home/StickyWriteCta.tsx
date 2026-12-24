@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
 
 /**
- * Botão "Escrever uma carta" fixo no polegar (celular), depois que o vídeo de abertura sai
+ * Botão "Escrever uma carta" fixo no polegar (celular), depois que a viagem de abertura sai
  * da tela. Some perto do convite final para não repetir o mesmo botão.
  */
 export function StickyWriteCta() {
@@ -13,7 +13,7 @@ export function StickyWriteCta() {
   const reduce = useReducedMotion();
 
   useEffect(() => {
-    const hero = document.querySelector(".cinematic-hero");
+    const hero = document.querySelector(".jornada");
     const ends = Array.from(document.querySelectorAll(".closing-cta, .site-footer"));
     if (!hero || typeof IntersectionObserver !== "function") return;
     let heroVisible = true;
@@ -45,7 +45,7 @@ export function StickyWriteCta() {
           transition={{ duration: reduce ? 0.2 : 0.45, ease: [0.22, 1, 0.36, 1] }}
         >
           <Link to="/escrever" className="home-sticky-cta-btn">
-            Escrever uma carta
+            Escrever minha carta
           </Link>
         </motion.div>
       ) : null}

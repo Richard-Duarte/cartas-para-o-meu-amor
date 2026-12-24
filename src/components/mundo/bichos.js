@@ -9,7 +9,7 @@ import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { acabar } from '../animals3d/acabamento.js';
 import { criarPalpebras, dadosDosOlhos } from '../animals3d/palpebras.js';
 
-export const VERSAO_MODELOS = 3;
+export const VERSAO_MODELOS = 4;
 /** Distância que o animal anda em um ciclo do clipe Travel (medida na sola, em unidades do modelo). */
 export const PASSO = { horse: 0.412 * 1.03, donkey: 0.285 * 1.03, dog: 0.752, cat: 0.746, turtle: 0.103 * 3.33 };
 const fonte = new Map(); let loader = null;

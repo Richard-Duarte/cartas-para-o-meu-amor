@@ -104,7 +104,7 @@ const ave = (o) => (q) => { const [x, y, z] = q.p, osso = q.osso.replace('tripo:
   if (o.nu(q)) return [0, 0, [0, -1, 0]]; const cab = y > o.cab; const v = cab ? add(nor(add(q.p, o.bico, -1)), [0, -0.3, -0.4]) : [x * 1.2, -0.62, -0.75]; return [(cab ? o.cc : o.cb) * noOlho(q) * (o.parcial ? o.parcial(q) : 1), 0.8, v]; };
 const perna = /Limb/;
 REGRAS.pigeon = ave({ cab: 0.32, bico: [0, 0.34, 0.27], cc: 0.5, cb: 0.95, asa: /^(bone_[78]|Spine_[45]|bone_2[679]|bone_3[0-2])$/, cauda: /^bone_(2[679]|3)/, nu: (q) => (q.h > 14 && q.h < 60 && q.s > 0.42) || q.p[1] < 0.045 || perna.test(q.osso) });
-REGRAS.stork = ave({ cab: 0.6, bico: [0, 0.66, 0.2], cc: 0.42, cb: 0.9, asa: /^(bone_(6|7|8|10|11|37|38)|bone_9)$/, cauda: /^bone_3/, nu: (q) => q.s > 0.3 || q.p[1] < 0.24 || perna.test(q.osso), parcial: (q) => sm(0.5, 0.62, q.v) });
+REGRAS.stork = ave({ cab: 0.6, bico: [0, 0.66, 0.2], cc: 0.42, cb: 0.9, asa: /^(bone_(6|7|8|10|11|37|38)|bone_9)$/, cauda: /^bone_3/, nu: (q) => q.s > 0.3 || q.p[1] < 0.24 || perna.test(q.osso), parcial: (q) => sm(0.5, 0.62, q.v) * (q.p[1] > 0.55 ? 1 - sm(0.07, 0.16, q.s) : 1) });
 REGRAS.swan = ave({ cab: 0.42, bico: [0, 0.5, 0.17], cc: 0.42, cb: 0.85, asa: /^bone_([789]|1[123])$/, cauda: /^bone_2/, nu: (q) => q.s > 0.24 || q.p[1] < 0.045 });
 
 const regra = REGRAS[ID]; if (!regra) throw new Error('sem regra para ' + ID);

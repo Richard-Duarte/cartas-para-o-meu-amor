@@ -228,7 +228,7 @@ export function MessengerShowcase() {
       ref={rootRef}
       className="messenger-showcase"
       aria-roledescription="carrossel"
-      aria-label="Os sete mensageiros"
+      aria-label={`Os ${n} mensageiros`}
       onKeyDown={(e) => {
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         const t = e.target as HTMLElement;
@@ -238,7 +238,6 @@ export function MessengerShowcase() {
       }}
     >
       <div className="messenger-showcase-head">
-        <p className="section-kicker">Os sete</p>
         <h2>Escolha quem leva o que você não consegue dizer em voz alta.</h2>
       </div>
       <div
