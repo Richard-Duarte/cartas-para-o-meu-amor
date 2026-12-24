@@ -12,7 +12,7 @@ export const SITE_DESCRIPTION =
   "O correio mais lento. O recado mais certo. Escreva uma carta, escolha um mensageiro e acompanhe a entrega no mapa.";
 
 /** Arquivo versionado: troque o nome (v3, v4…) quando mudar a imagem. */
-export const SHARE_IMAGE_PATH = "/og/og-cartas-v2.jpg";
+export const SHARE_IMAGE_PATH = "/og/og-cartas-v3.jpg";
 
 export function absoluteUrl(path: string): string {
   return `${SITE_ORIGIN}${path.startsWith("/") ? path : `/${path}`}`;
@@ -38,7 +38,7 @@ export function shareMeta({
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: `${SITE_NAME}: envelope com coração e os mensageiros (pombo, cavalo, tartaruga, cegonha, cisne, burrinho, gato e cachorro). ${SITE_TAGLINE}`,
+      content: `${SITE_NAME}: um gato preto e branco, um Spitz Alemão e um pombo em volta de um envelope vinho com selo de coração.`,
     },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },
