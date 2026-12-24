@@ -378,7 +378,7 @@ function PayPage() {
       <SiteHeader />
       <main className="checkout">
         <div>
-          <p className="text-xs uppercase tracking-widest text-rose">Passo 5</p>
+          <p className="text-xs uppercase tracking-widest text-rose">Passo 6</p>
           <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">O lacre antes da viagem.</h1>
           {addressless ? (
             <p className="checkout-anon max-w-xl">
@@ -418,7 +418,7 @@ function PayPage() {
               toName={draft.toName}
               body={pagesPlainText(draft.pages)}
               pages={draft.pages}
-              date={`${draft.toAddress?.city?.trim() || "Hoje"}, ${formatDateBr(new Date())}`}
+              date={`${draft.fromAddress?.city?.trim() || "Hoje"}, ${formatDateBr(new Date())}`}
               allowDownload={false}
             />
           </div>

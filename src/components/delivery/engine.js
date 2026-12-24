@@ -301,7 +301,8 @@ function montaMapaPlano() {
   };
   map.fitBounds(routeBounds, { paddingTopLeft: [56, 104], paddingBottomRight: [56, 56], maxZoom: 17 });
 }
-if (SCENE) {
+function montaCena() {
+  if (sceneApi || !alive) return;
   sceneApi = mountJourneyScene($('map'), { kind: SCENE, fromLabel: options.from.label, fromAnon: Boolean(options.from.anonymous), toLabel: options.to.label, reduced, frame: root.querySelector('.map-card') });
   root.querySelector('.map-card').classList.add('is-scene');
 }
@@ -326,11 +327,13 @@ try {
   aGlide = clips.Glide ? flyer.act('Glide') : null;
   if (aTravel) aTravel.play();
   if (aGlide) { aGlide.play(); aGlide.setEffectiveWeight(0); }
-  if (!SCENE) {
+  {
     const plana = mc, card = root.querySelector('.map-card');
     try {
-      vivo = criarMapaVivo({ cena: ms, bez, de: fromLL, para: toLL, voa: AN.fly, U: flyer.root.scale.x, leve: TIER.name === 'low', reduzido: reduced, cartao: card, tela: mapCanvas, rotulos: [options.from.label || 'Origem', options.to.label || 'Destino'],
-        aoFalhar: () => { if (!vivo) return; const v = vivo; vivo = null; mc = plana; ms.fog = null; yawG.scale.setScalar(1); flyer.root.position.y = -20; card.classList.remove('is-vivo'); $('vistas').hidden = true; v.dispose(); montaMapaPlano(); fit(mr, mc, mapEl); ARC = null; } });
+      // carta anônima: rota num lugar inventado, sem nenhuma coordenada real
+      const A = [0.2, 0], B = [0.7, 3.1], curva = (t) => [A[0] + (B[0] - A[0]) * t + 0.42 * Math.sin(t * Math.PI) - 0.16 * Math.sin(t * Math.PI * 2), B[1] * t];
+      vivo = criarMapaVivo({ cena: ms, inventado: Boolean(SCENE), bez: SCENE ? curva : bez, de: SCENE ? A : fromLL, para: SCENE ? B : toLL, voa: AN.fly, U: flyer.root.scale.x, leve: TIER.name === 'low', reduzido: reduced, cartao: card, tela: mapCanvas, rotulos: [options.from.label || 'Origem', options.to.label || 'Destino'],
+        aoFalhar: () => { if (!vivo) return; const v = vivo; vivo = null; mc = plana; ms.fog = null; yawG.scale.setScalar(1); flyer.root.position.y = -20; card.classList.remove('is-vivo'); $('vistas').hidden = true; v.dispose(); (SCENE ? montaCena : montaMapaPlano)(); fit(mr, mc, mapEl); ARC = null; } });
       mc = vivo.camera; ms.fog = vivo.fog; flyer.root.position.y = 0; card.classList.add('is-vivo'); $('vistas').hidden = false; fit(mr, mc, mapEl);
       $('vistas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; vista(b.dataset.vista === 'rota'); });
     } catch (e) { console.warn('[delivery-live-map]', e); vivo = null; mc = plana; }
@@ -347,7 +350,7 @@ try {
   aTravel = null; aGlide = null;
   if (mapCanvas) mapCanvas.style.display = 'none';
 }
-if (!vivo && !SCENE) montaMapaPlano();
+if (!vivo) (SCENE ? montaCena : montaMapaPlano)();
 function vista(rota) { if (!vivo) return; vivo.geral = rota; mapFrames = 240; for (const b of $('vistas').children) b.setAttribute('aria-pressed', String((b.dataset.vista === 'rota') === rota)); }
 if (vivo) listen(mapCanvas, 'pointermove', () => { mapFrames = Math.max(mapFrames, 160); });
 const numero = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: n < 10 ? 1 : 0 });

@@ -81,7 +81,7 @@ export function letterOverlay(letter: Letter) {
       : letter.drawingDataUrl
         ? ["Um desenho para você."]
         : ["…"];
-  const place = letter.addressless ? "" : letter.toAddress?.city || getCity(letter.toCityId).name;
+  const place = letter.addressless ? "" : letter.fromAddress?.city || getCity(letter.fromCityId).name;
   const when = formatDateBr(letter.startedAt);
   const name = letter.toName?.trim().replace(/,$/, "") || "Meu amor";
   return {

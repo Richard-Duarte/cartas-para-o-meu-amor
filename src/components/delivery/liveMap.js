@@ -20,7 +20,7 @@ const MAR = [[0, [174, 209, 214]], [200, [170, 206, 213]], [6000, [146, 191, 206
 function cor(T, h, o) { let i = 1; while (i < T.length - 1 && h > T[i][0]) i++; const [a, A] = T[i - 1], [b, B] = T[i], k = preso((h - a) / (b - a), 0, 1); o[0] = A[0] + (B[0] - A[0]) * k; o[1] = A[1] + (B[1] - A[1]) * k; o[2] = A[2] + (B[2] - A[2]) * k; }
 
 /**
- * @param {{ cena: THREE.Scene, bez: (t:number)=>number[], de: number[], para: number[], voa: boolean, U: number, leve: boolean, reduzido: boolean,
+ * @param {{ cena: THREE.Scene, bez: (t:number)=>number[], de: number[], para: number[], voa: boolean, inventado?: boolean, U: number, leve: boolean, reduzido: boolean,
  *           cartao: HTMLElement, tela: HTMLCanvasElement, rotulos: string[], aoFalhar: () => void }} o  U = escala do animal na cena
  */
 export function criarMapaVivo(o) {
@@ -35,9 +35,20 @@ export function criarMapaVivo(o) {
   const N = 24, pecas = new Map(), fila = []; let baixando = 0, bons = 0, ruins = 0, ruas = 0, quadroN = 0;
   const lerPng = async (url, cru) => { const r = await fetch(url, { mode: 'cors' }); if (!r.ok) throw new Error(r.status); return createImageBitmap(await r.blob(), cru ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } : undefined); };
   const alturas = new Map(); // relevo cru, no máximo zoom 15
+  // Carta anônima: um lugar que não existe, para o mapa não entregar de onde ela veio. Mesmo relevo, sem rede.
+  const acasoXY = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, liso = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = suave(x - a), v = suave(y - b); return (acasoXY(a, b) * (1 - u) + acasoXY(a + 1, b) * u) * (1 - v) + (acasoXY(a, b + 1) * (1 - u) + acasoXY(a + 1, b + 1) * u) * v; };
+  function inventa(z, x, y) {
+    const n = 2 ** z, G0 = new Float32Array(65 * 65), h = new Float32Array(65536);
+    for (let j = 0; j < 65; j++) for (let i = 0; i < 65; i++) {
+      const X = ((x + i / 64) / n - M0[0]) * K, Z = ((y + j / 64) / n - M0[1]) * K; let s = 0, a = 0.5, q = 0.13; for (let o8 = 0; o8 < 6; o8++) { const w = liso(X * q + 31 + o8 * 17, Z * q + 9 + o8 * 5); s += a * (o8 > 1 ? 1 - Math.abs(w * 2 - 1) : w); a *= 0.5; q *= 2.05; }
+      let e = (s - 0.47) * 3400; const t = preso((X - pts[0].p.x) / (pts[FN].p.x - pts[0].p.x), 0, 1), d = Z - pts[Math.round(t * FN)].p.z, perto = Math.exp(-d * d / (o.voa ? 1.2 : 5)); const chaoFirme = 70 + s * 260; if (!o.voa || t < 0.04 || t > 0.96) e = e * (1 - perto) + chaoFirme * perto; G0[j * 65 + i] = e;
+    }
+    for (let Y = 0; Y < 256; Y++) for (let X = 0; X < 256; X++) { const i = X >> 2, j = Y >> 2, u = (X & 3) / 4, v = (Y & 3) / 4, k = j * 65 + i; h[Y * 256 + X] = (G0[k] * (1 - u) + G0[k + 1] * u) * (1 - v) + (G0[k + 65] * (1 - u) + G0[k + 66] * u) * v; }
+    return new Promise((ok) => setTimeout(() => ok(h), 0));
+  }
   function relevo(z, x, y) {
     const k = `${z}/${x}/${y}`; let p = alturas.get(k); if (p) return p;
-    p = lerPng(RELEVO(z, x, y), true).then((im) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close && im.close(); const d = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536); for (let i = 0; i < 65536; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return h; });
+    p = o.inventado ? inventa(z, x, y) : lerPng(RELEVO(z, x, y), true).then((im) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close && im.close(); const d = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536); for (let i = 0; i < 65536; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return h; });
     p.catch(() => alturas.delete(k)); alturas.set(k, p); if (alturas.size > 90) alturas.delete(alturas.keys().next().value); return p;
   }
   async function monta(p) {
@@ -58,7 +69,7 @@ export function criarMapaVivo(o) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     p.malha = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); p.malha.position.copy(mundo([p.x / 2 ** p.z, p.y / 2 ** p.z])); p.malha.visible = false; p.malha.renderOrder = -3; p.malha.matrixAutoUpdate = false; p.malha.updateMatrix(); G.add(p.malha); p.pronta = true; bons++;
-    if (p.z >= 4) lerPng(RUAS(p.z, p.x, p.y)).then((r) => { if (!vivo || !p.malha) return; g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.85; g.drawImage(r, 0, 0, 256, 256); r.close && r.close(); t.needsUpdate = true; if (!ruas++) creditos(); }).catch(() => {});
+    if (p.z >= 4 && !o.inventado) lerPng(RUAS(p.z, p.x, p.y)).then((r) => { if (!vivo || !p.malha) return; g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.85; g.drawImage(r, 0, 0, 256, 256); r.close && r.close(); t.needsUpdate = true; if (!ruas++) creditos(); }).catch(() => {});
     refazFita = true;
   }
   function peca(z, x, y) { const n = 2 ** z; if (y < 0 || y >= n) return null; x = ((x % n) + n) % n; const k = `${z}/${x}/${y}`; let p = pecas.get(k); if (!p) { p = { k, z, x, y, lado: K / n, centro: mundo([(x + 0.5) / n, (y + 0.5) / n]), pronta: false, pedida: false, erros: 0, uso: 0 }; pecas.set(k, p); } p.uso = quadroN; return p; }
@@ -80,6 +91,9 @@ export function criarMapaVivo(o) {
   }
   /** Altura do chão desenhado num ponto (o pedaço mais fino que já chegou). */
   function chao(m) { for (let z = zFino; z >= zGrosso; z--) { const n = 2 ** z, X = m[0] * n, Y = m[1] * n, p = pecas.get(`${z}/${Math.floor(X)}/${Math.floor(Y)}`); if (p && p.h) return Math.max(0, p.h(X - Math.floor(X), Y - Math.floor(Y))) * rel; } return 0; }
+
+  // papel liso por baixo de tudo: o chão existe antes do primeiro pedaço do mapa chegar
+  const base = new THREE.Mesh(new THREE.CircleGeometry(150, 48), new THREE.MeshBasicMaterial({ color: 0xe9e4cb, toneMapped: false })); base.rotation.x = -PI / 2; base.position.y = -0.09; base.renderOrder = -5; G.add(base);
 
   // ---- fita de cetim da rota
   const FN = 260, fitaG = new THREE.BufferGeometry(), fp = new Float32Array((FN + 1) * 6), fu = new Float32Array((FN + 1) * 4), pts = []; let total = 0, refazFita = true;
@@ -109,7 +123,7 @@ export function criarMapaVivo(o) {
     g.position.copy(mundo(m)); G.add(g); const el = document.createElement('span'); el.className = 'pino-vivo'; el.textContent = o.rotulos[i]; o.cartao.appendChild(el); return { m, g, cora, el };
   });
   const cred = document.createElement('small'); cred.className = 'credito-vivo'; o.cartao.appendChild(cred);
-  function creditos() { cred.textContent = `Relevo: Terrain Tiles (Tilezen), SRTM, GMTED, ETOPO1${ruas ? ' · Ruas: Esri, HERE, Garmin, © OpenStreetMap' : ''}`; } creditos();
+  function creditos() { if (!o.inventado) cred.textContent = `Relevo: Terrain Tiles (Tilezen), SRTM, GMTED, ETOPO1${ruas ? ' · Ruas: Esri, HERE, Garmin, © OpenStreetMap' : ''}`; } creditos();
 
   // ---- vida em volta: sombra do animal, nuvens para quem voa, tufos para quem anda
   const sombra = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex('soft'), color: 0x3a2018, transparent: true, opacity: 0.4, depthWrite: false, depthTest: false })); sombra.rotation.x = -PI / 2; sombra.renderOrder = -1; G.add(sombra);
@@ -141,18 +155,18 @@ export function criarMapaVivo(o) {
       geral += (alvoGeral - geral) * (o.reduzido ? 1 : 1 - Math.exp(-dt * 2.6)); if (Math.abs(alvoGeral - geral) < 0.002) geral = alvoGeral; const gk = suave(geral);
       const asp = largura / Math.max(1, altura), beira = Math.min(1, t / 0.06, (1 - t) / 0.06), voo = o.voa ? 0.16 + 0.72 * suave(preso(beira, 0, 1)) : 0;
       // rota inteira: a viagem cabe na tela e o animal cresce com a distância
-      const fovY = cam.fov * PI / 180, dG = Math.max((tam.x / 2 + 2.2) / (Math.tan(fovY / 2) * asp), (tam.z / 2 + 2.4) / Math.tan(fovY / 2) * 1.12, 6), cresce = 1 + gk * preso(dG / 6.4 - 1, 0, 9);
+      const fovY = cam.fov * PI / 180, dG = Math.max((tam.x / 2 * 1.16 + 1.6) / (Math.tan(fovY / 2) * asp), (tam.z / 2 * 1.3 + 2) / Math.tan(fovY / 2) * 1.12, 6), cresce = 1 + gk * preso(dG / 6.4 - 1, 0, 9);
       mundo(m).add(tmp.set(0, 0, 0)); pos.copy(mundo(m)); { const y = naFita(t); altoAgora = altoAgora === null ? y : altoAgora + (y - altoAgora) * (1 - Math.exp(-dt * 5)); pos.y = altoAgora; }
       animal.position.set(pos.x * U, (pos.y + voo * cresce + 0.01) * U, pos.z * U); animal.scale.setScalar(cresce);
       if (arrasta === null) { giro += giroV * dt; giroV *= Math.exp(-dt * 3); }
       const az = rumo + PI * 0.34 + giro + (o.reduzido ? 0 : Math.sin(tempo * 0.09) * 0.16), r0 = (asp < 1.15 ? 4.5 : 3.7) * (1 - 0.42 * mergulho), el = 0.36 - 0.14 * mergulho;
-      tmp.set(pos.x + Math.sin(az) * Math.cos(el) * r0, pos.y + voo + 0.25 + Math.sin(el) * r0, pos.z + Math.cos(az) * Math.cos(el) * r0); alvoP.set(pos.x, pos.y + voo + 0.34 + (asp < 1.15 ? -0.12 : -0.05), pos.z);
-      if (gk > 0) { const inc = 0.5; tmp2.set(meio.x, Math.cos(inc) * dG, meio.z + Math.sin(inc) * dG); tmp.lerp(tmp2, gk); pan.set(meio.x, 0, meio.z); alvoP.lerp(pan, gk); }
+      tmp.set(pos.x + Math.sin(az) * Math.cos(el) * r0, pos.y + voo + 0.25 + Math.sin(el) * r0, pos.z + Math.cos(az) * Math.cos(el) * r0); alvoP.set(pos.x, pos.y + voo + 0.34 + (asp < 1.15 ? 0.06 : 0.08), pos.z);
+      if (gk > 0) { const inc = 0.5; const zc = meio.z - dG * (asp < 1.15 ? 0.09 : 0.045); tmp2.set(meio.x, Math.cos(inc) * dG, zc + Math.sin(inc) * dG); tmp.lerp(tmp2, gk); pan.set(meio.x, 0, zc); alvoP.lerp(pan, gk); }
       cam.position.copy(tmp).multiplyScalar(U); cam.aspect = asp; cam.lookAt(alvoP.x * U, alvoP.y * U, alvoP.z * U); cam.updateProjectionMatrix(); olho.copy(tmp); alcance = 27 + gk * (dG * 1.6); fog.near = (9 + gk * dG * 1.4) * U; fog.far = (25 + gk * dG * 2.4) * U; fitaU.fogD.value.set(fog.near, fog.far); // distância na cena já vem com a escala U
       const L = 0.17 * (1 + gk * preso(dG / 16, 0, 2.4)); if (Math.abs(L - larg) > 0.01) { larg = L; refazFita = true; }
       if (quadroN % 6 === 1) atualizaPecas(); if (refazFita && quadroN % 4 === 0) pintaFita();
       const i = preso(t, 0, 1) * FN, i0 = Math.floor(i), i1 = Math.min(FN, i0 + 1); fitaU.feito.value = pts[i0].s + (pts[i1].s - pts[i0].s) * (i - i0); const v = o.reduzido ? 0 : passo * (1 - gk); fitaU.corre.value += v * dt;
-      sombra.position.set(pos.x, pos.y + 0.02, pos.z); sombra.scale.setScalar((0.62 + voo * 0.35) * cresce); sombra.material.opacity = 0.42 - voo * 0.22;
+      base.position.x = pos.x; base.position.z = pos.z; sombra.position.set(pos.x, pos.y + 0.02, pos.z); sombra.scale.setScalar((0.62 + voo * 0.35) * cresce); sombra.material.opacity = 0.42 - voo * 0.22;
       perto.position.set(pos.x, pos.y, pos.z); perto.rotation.y = alvoRumo; perto.visible = gk < 0.6;
       for (const s of soltos) { s.z -= v * s.vel * dt; if (s.z < -s.vao / 2) s.z += s.vao; const k = suave(preso((s.vao / 2 - Math.abs(s.z)) / 1.4, 0, 1)) * (1 - preso(gk * 2, 0, 1)); s.g.position.set(s.x, s.y, s.z); if (o.voa) for (const q of s.g.children) q.material.opacity = s.op * k; else { const c = Math.cos(alvoRumo), n = Math.sin(alvoRumo), h = chao([(pos.x + s.x * c + s.z * n) / K + M0[0], (pos.z - s.x * n + s.z * c) / K + M0[1]]); s.g.position.y = h - pos.y; s.g.scale.setScalar(h > 0.0015 ? Math.max(0.001, k) : 0.001); } }
       cam.updateMatrixWorld(); pinos.forEach((p, n) => { p.cora.rotation.y = tempo * 0.8 + n; p.cora.position.y = 0.52 + Math.sin(tempo * 1.6 + n) * 0.02; p.g.scale.setScalar(1 + gk * preso(dG / 9 - 1, 0, 5)); const s = p.g.scale.x; tmp.set(p.g.position.x, p.g.position.y + 0.86 * s, p.g.position.z).multiplyScalar(U).project(cam); const vis = tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.98 && olho.distanceTo(p.g.position) < fog.far / U * 0.7; p.el.style.opacity = vis ? 1 : 0; if (vis) p.el.style.transform = `translate(${((tmp.x + 1) / 2 * largura).toFixed(1)}px,${((1 - tmp.y) / 2 * altura).toFixed(1)}px) translate(-50%,-100%)`; });
