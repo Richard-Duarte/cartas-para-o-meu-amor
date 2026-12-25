@@ -1164,7 +1164,7 @@ export function CanvaEditor({
           </button>
           {panel === "design" ? (
             <>
-              <p className="canva-panel-title">Templates</p>
+              <p className="canva-panel-title">Papéis</p>
               <input
                 className="canva-search"
                 placeholder="Buscar papéis"

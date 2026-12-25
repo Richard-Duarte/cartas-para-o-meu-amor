@@ -251,7 +251,7 @@ function Pronto({ falta, onTirar }: { falta: number; onTirar?: () => void }) {
           Tirar o vídeo
         </button>
       ) : null}
-      <button type="button" disabled={falta > 0} className="min-h-12 grow rounded-full bg-rose px-8 text-paper disabled:opacity-60" onClick={() => fechar()}>
+      <button type="button" disabled={falta > 0} className="min-h-12 grow rounded-full bg-rosa-botao px-8 text-paper disabled:opacity-60" onClick={() => fechar()}>
         {falta > 0 ? (falta === 1 ? "Escolha mais uma foto" : `Escolha pelo menos ${falta} fotos`) : "Pronto"}
       </button>
     </div>

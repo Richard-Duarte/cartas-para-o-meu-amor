@@ -78,7 +78,7 @@ function Miniatura({ layout, ids }: { layout: string; ids: string[] }) {
 function Pronto({ falta, onPronto }: { falta: number; onPronto: () => void }) {
   const fechar = useFecharFolha();
   return (
-    <button type="button" disabled={falta > 0} className="min-h-12 w-full rounded-full bg-rose px-8 text-paper disabled:opacity-60" onClick={() => fechar(onPronto)}>
+    <button type="button" disabled={falta > 0} className="min-h-12 w-full rounded-full bg-rosa-botao px-8 text-paper disabled:opacity-60" onClick={() => fechar(onPronto)}>
       {falta > 0 ? (falta === 1 ? "Escolha mais uma foto" : `Escolha pelo menos ${falta} fotos`) : "Colocar na carta"}
     </button>
   );

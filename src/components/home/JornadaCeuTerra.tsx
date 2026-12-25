@@ -217,7 +217,7 @@ export function JornadaCeuTerra() {
       relogio += dt;
       // Perto do fim a cena não pode ficar para trás: ela termina antes de a página seguir.
       if (primeira) mola.vai(alvo);
-      else mola.passo(alvo, Math.min(cru, 0.1), solta < 3 ? solta : Infinity);
+      else mola.passo(alvo, Math.min(cru, 0.1), solta < 0.6 ? solta + 0.4 : Infinity);
       p = avanco(mola.x);
       if (primeira || !calmo) textos();
       primeira = false;

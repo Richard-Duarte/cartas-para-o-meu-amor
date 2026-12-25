@@ -12,6 +12,8 @@
   --color-gold: #c4a35a;
   /* Rosa e dourado para LETRAS: passam de 4,5:1 no creme. Os claros ficam para fundos e traços. */
   --color-rosa-tinta: #b92c53;
+  /* Rosa de botão: letra clara por cima passa de 4,5:1. */
+  --color-rosa-botao: #cc375c;
   --color-ouro-tinta: #77601f;
   --color-line: rgb(26 20 16 / 0.12);
   --color-pigeon: #e85a7a;
@@ -235,8 +237,8 @@ body.nav-open .map-look-switch {
 }
 
 .map-expand:hover {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -288,8 +290,8 @@ body.nav-open .map-look-switch {
 }
 
 .map-stage-close:hover {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -608,7 +610,7 @@ body.env-locked {
   margin-left: -32px;
   margin-top: -32px;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
   font-family: var(--font-logo);
   font-style: italic;
@@ -861,8 +863,8 @@ body.env-locked {
 }
 
 .site-header-burger:hover {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -891,8 +893,8 @@ body.env-locked {
 
 .notice-bell:hover,
 .notice-bell.is-open {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -904,7 +906,7 @@ body.env-locked {
   height: 1.15rem;
   padding: 0 0.28rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: #fff;
   font-size: 0.65rem;
   font-weight: 700;
@@ -1080,8 +1082,8 @@ body.env-locked {
 }
 
 .notice-all:not(:disabled):hover {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -1123,8 +1125,8 @@ body.env-locked {
 
 .site-header.is-ghost .site-header-burger:hover,
 .site-header.is-ghost.is-scrolled .site-header-burger:hover {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -1238,8 +1240,8 @@ body.env-locked {
 }
 
 .site-menu-close:hover {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -1700,7 +1702,7 @@ body.env-locked {
   align-items: center;
   margin-top: 1.8rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   padding: 0 1.7rem;
   color: var(--color-paper);
   box-shadow: 0 14px 30px rgb(232 90 122 / 0.28);
@@ -1862,7 +1864,7 @@ body.env-locked {
 
 .write-step.is-on .write-step-n,
 .write-step.is-done .write-step-n {
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -2751,7 +2753,7 @@ body.env-locked {
   width: 100%;
   padding: 0 1.2rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -3500,7 +3502,7 @@ body.env-locked {
   min-height: 2.2rem;
   padding: 0 1rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
   font-size: 0.88rem;
 }
@@ -4532,7 +4534,7 @@ body.env-locked {
   min-height: 3rem;
   padding: 0 1.6rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -4816,8 +4818,8 @@ body.env-locked {
 }
 
 .canva-dock-tabs button.is-on {
-  background: var(--color-rose);
-  border-color: var(--color-rose);
+  background: var(--color-rosa-botao);
+  border-color: var(--color-rosa-botao);
   color: var(--color-paper);
 }
 
@@ -5745,7 +5747,7 @@ body.is-placing {
   top: 0.5rem;
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
   font-size: 0.65rem;
   letter-spacing: 0.08em;
@@ -5998,7 +6000,7 @@ html {
     margin-left: 0.2rem;
     padding: 0 1.05rem;
     border-radius: 999px;
-    background: var(--color-rose);
+    background: var(--color-rosa-botao);
     color: var(--color-paper);
     font-size: 0.92rem;
     font-weight: 600;
@@ -6240,7 +6242,7 @@ html {
   min-height: 3rem;
   padding: 0 1.2rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
   font-size: 0.95rem;
   font-weight: 600;
@@ -6441,8 +6443,8 @@ html {
 }
 @media (hover: hover) {
   .messenger-carousel-arrow:hover {
-    border-color: var(--color-rose);
-    background: var(--color-rose);
+    border-color: var(--color-rosa-botao);
+    background: var(--color-rosa-botao);
     color: var(--color-paper);
   }
 }
@@ -6513,7 +6515,7 @@ html {
   min-height: 3.1rem;
   margin: 0 auto;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
   font-weight: 600;
   box-shadow: 0 14px 30px rgb(232 90 122 / 0.32);
@@ -7359,7 +7361,7 @@ img.messenger-picker-live-media {
   left: 50%;
   transform: translateX(-50%);
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   padding: 0.18rem 0.7rem;
   color: var(--color-paper);
   font-size: 0.72rem;
@@ -7539,7 +7541,7 @@ img.messenger-picker-live-media {
   justify-content: center;
   margin-top: 1rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
   font-weight: 600;
 }
@@ -7589,7 +7591,7 @@ img.messenger-picker-live-media {
   width: 3.1rem;
   height: 3.1rem;
   border-radius: 999px;
-  background: var(--color-rose);
+  background: var(--color-rosa-botao);
   color: var(--color-paper);
   font-family: var(--font-display);
   font-size: 0.72rem;
@@ -7815,7 +7817,7 @@ html[data-qualidade="leve"] .eta { background: rgb(251 246 240 / 0.96); }
   touch-action: none;
 }
 .canva-alca::after { content: ""; position: absolute; inset: -5px; }
-.canva-alca.is-mover { cursor: move; background: var(--color-rose); color: #fff; }
+.canva-alca.is-mover { cursor: move; background: var(--color-rosa-botao); color: #fff; }
 .canva-alca:active { scale: 1.1; }
 /* Lado do texto: pastilha fina, para não confundir com o canto que aumenta a letra. */
 .canva-box.is-text .canva-handle.is-e,

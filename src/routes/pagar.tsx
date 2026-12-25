@@ -397,7 +397,7 @@ function PayPage() {
         <SiteHeader />
         <main className="mx-auto max-w-lg px-5 py-16">
           <h1 className="font-display text-3xl">Carrinho vazio</h1>
-          <Link to="/escrever" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-rose px-6 text-paper">
+          <Link to="/escrever" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-rosa-botao px-6 text-paper">
             Escrever
           </Link>
         </main>

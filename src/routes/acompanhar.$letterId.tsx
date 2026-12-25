@@ -155,7 +155,7 @@ function TrackPage() {
         <main className="mx-auto max-w-lg px-5 py-16" data-testid="letter-unavailable">
           <h1 className="font-display text-3xl">Esta carta não está disponível</h1>
           <p className="mt-3 text-muted">Ela não pode ser aberta no momento.</p>
-          <Link to="/" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-rose px-6 text-paper">
+          <Link to="/" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-rosa-botao px-6 text-paper">
             Voltar ao início
           </Link>
         </main>
@@ -170,7 +170,7 @@ function TrackPage() {
         <main className="mx-auto max-w-lg px-5 py-16">
           <h1 className="font-display text-3xl">Carta não encontrada</h1>
           <p className="mt-3 text-muted">O link pode ter expirado, ou ela ainda não foi enviada.</p>
-          <Link to="/acompanhar" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-rose px-6 text-paper">
+          <Link to="/acompanhar" className="mt-6 inline-flex min-h-11 items-center rounded-full bg-rosa-botao px-6 text-paper">
             Minhas cartas
           </Link>
         </main>

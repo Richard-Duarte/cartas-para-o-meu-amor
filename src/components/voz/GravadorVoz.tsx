@@ -215,7 +215,7 @@ function Usar({ voz, onPronto, onRefazer }: { voz: Voz; onPronto: (v: Voz) => vo
       <button type="button" className="voz-refaz" onClick={onRefazer}>
         <RotateCcw size={18} aria-hidden="true" /> Regravar
       </button>
-      <button type="button" className="min-h-12 rounded-full bg-rose px-6 text-paper" onClick={() => fechar(() => onPronto(voz))}>
+      <button type="button" className="min-h-12 rounded-full bg-rosa-botao px-6 text-paper" onClick={() => fechar(() => onPronto(voz))}>
         Colocar na carta
       </button>
     </div>

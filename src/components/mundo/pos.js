@@ -64,13 +64,14 @@ export function criarPos(R, o = {}) {
       for ( int i = 1; i < 24; i++ ) { float r = sqrt( float( i ) / 24. ), a = float( i ) * 2.39996 + g; vec4 c = texture2D( t, vUv + vec2( cos( a ), sin( a ) ) * r * raio * px ); float k = c.a * 2. - 1.; float al = k < 0. ? -k : min( abs( k ), max( abs( k0 ), .02 ) + .06 ); float w = smoothstep( r - .16, r + .1, al ); s += c.rgb * w; W += w; per = max( per, k < 0. ? -k * w : 0. ); }
       gl_FragColor = vec4( s / W, per ); }`, { t: v(null), px, raio: v(13) });
   const mRaio = o.raios && passe(`varying vec2 vUv; uniform sampler2D t; uniform vec2 sol; void main() { vec2 d = ( sol - vUv ) / 30. * .92; vec2 u = vUv + d * fract( 52.98 * fract( dot( gl_FragCoord.xy, vec2( .0671, .00584 ) ) ) ); vec3 s = vec3( 0. ); float p = 1.; for ( int i = 0; i < 30; i++ ) { vec3 c = max( texture2D( t, clamp( u, .002, .998 ) ).rgb - .9, 0. ); c = c / ( 1. + .12 * max( c.r, max( c.g, c.b ) ) ); s += c * p; p *= .955; u += d; } gl_FragColor = vec4( s / 14., 1. ); }`, { t: v(null), sol: U.sol });
+  // borda cheia fica nítida; fio de pelo solto (poucos vizinhos em foco) acompanha o fundo, senão recorta pedaços nítidos dele
   const mFim = passe(`varying vec2 vUv; uniform sampler2D t, tb, tf, tr; uniform vec2 px, sol, irisEm; uniform vec3 corRaio, sombra, ganho, corLavar, irisCor;
     uniform float exposicao, brilho, raios, vinheta, grao, sat, contraste, lavar, iris, tempo, opaco, asp, temFoco, temRaio; ${TOM} ${CORACAO}
     ${o.foco ? COC : ''}
     float h( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
     void main() {
       vec4 q = texture2D( t, vUv ); vec3 c = q.rgb;
-      ${o.foco ? 'if ( abertura > 0. ) { vec4 f = texture2D( tf, vUv ); float k = coc( vUv ), m = abs( k ); for ( int i = 0; i < 8; i++ ) { float a = float( i ) * .7854; m = min( m, abs( coc( vUv + vec2( cos( a ), sin( a ) ) * px * 1.25 ) ) ); } k = m; c = mix( c, f.rgb, smoothstep( .06, .3, max( abs( k ), f.a * .95 ) ) ); }' : ''}
+      ${o.foco ? 'if ( abertura > 0. ) { vec4 f = texture2D( tf, vUv ); float k = coc( vUv ), m = abs( k ), g = m, n = 1. - smoothstep( .05, .12, m ); for ( int i = 0; i < 8; i++ ) { float a = float( i ) * .7854, v = abs( coc( vUv + vec2( cos( a ), sin( a ) ) * px * 1.25 ) ); m = min( m, v ); g = max( g, v ); n += 1. - smoothstep( .05, .12, v ); } k = mix( g, m, smoothstep( 2.5, 6., n ) ); c = mix( c, f.rgb, smoothstep( .06, .3, max( abs( k ), f.a * .95 ) ) ); }' : ''}
       c += texture2D( tb, vUv ).rgb * brilho;
       ${o.raios ? 'c += texture2D( tr, vUv ).rgb * corRaio * raios;' : ''}
       c = mix( c, corLavar * 1.05, lavar ); c *= exposicao * ganho; c = tomNeutro( c );

@@ -24,7 +24,7 @@ test("a mola tem peso, não passa do ponto e para", () => {
     assert.ok(t > 1.2 && t < 3.2, `${hz} Hz: ${t}`);
   }
 });
-test("gesto forte tem teto, e no fim o atraso é limitado", () => {
+test("gesto forte tem teto, e no fim o atraso se desfaz sem estalo", () => {
   const m = criarMola();
   let maior = 0;
   for (let i = 0; i < 300; i++) {
@@ -33,5 +33,11 @@ test("gesto forte tem teto, e no fim o atraso é limitado", () => {
   }
   assert.ok(maior < 6);
   const n = criarMola();
-  assert.ok(Math.abs(n.passo(5, 1 / 60, 0.2) - 4.8) < 1e-9);
+  let salto = 0;
+  for (let i = 0; i < 180; i++) {
+    const a = n.x;
+    salto = Math.max(salto, n.passo(1.6, 1 / 60, 0.4) - a);
+  }
+  assert.ok(salto < 0.09, `${salto}`);
+  assert.ok(1.6 - n.x < 0.05);
 });

@@ -177,7 +177,7 @@
 }
 .hist-btn:hover { background: var(--color-blush); }
 .hist-btn:focus-visible { outline: 2px solid var(--color-rose); outline-offset: 2px; }
-.hist-btn.is-primary { background: var(--color-rose); border-color: var(--color-rose); color: #fff; }
+.hist-btn.is-primary { background: var(--color-rosa-botao); border-color: var(--color-rosa-botao); color: #fff; }
 .hist-btn.is-primary:hover { filter: brightness(0.95); }
 .hist-split { position: relative; display: inline-flex; }
 .hist-split > .hist-btn:first-child { border-radius: 999px 0 0 999px; border-right-width: 0; }

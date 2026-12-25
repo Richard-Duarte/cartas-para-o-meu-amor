@@ -680,7 +680,7 @@ function WritePage() {
                   <button
                     type="button"
                     onClick={() => (backToPay && canDeliver ? void goPay() : go(4))}
-                    className="min-h-11 rounded-full bg-rose px-8 text-paper"
+                    className="min-h-11 rounded-full bg-rosa-botao px-8 text-paper"
                   >
                     {backToPay && canDeliver ? "Voltar ao resumo" : "Continuar"}
                   </button>
@@ -708,7 +708,7 @@ function WritePage() {
                   <button
                     type="button"
                     onClick={() => (backToPay && canDeliver ? void goPay() : go(5))}
-                    className="min-h-11 rounded-full bg-rose px-8 text-paper"
+                    className="min-h-11 rounded-full bg-rosa-botao px-8 text-paper"
                   >
                     {backToPay && canDeliver ? "Voltar ao resumo" : music || montage ? "Escolher o entregador" : "Seguir sem surpresas"}
                   </button>
@@ -736,7 +736,7 @@ function WritePage() {
                   <button
                     type="button"
                     onClick={() => (backToPay && canDeliver ? void goPay() : go(6))}
-                    className="min-h-11 rounded-full bg-rose px-8 text-paper"
+                    className="min-h-11 rounded-full bg-rosa-botao px-8 text-paper"
                   >
                     {backToPay && canDeliver ? "Voltar ao resumo" : "Endereço de entrega"}
                   </button>
@@ -842,7 +842,7 @@ function WritePage() {
                     disabled={!canDeliver || paying}
                     aria-busy={paying}
                     onClick={() => void goPay()}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rose px-8 text-paper disabled:opacity-40"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rosa-botao px-8 text-paper disabled:opacity-40"
                   >
                     {paying ? <Loader2 size={16} className="animate-spin" /> : null}
                     {payLabel}

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { authClient, authEnabled } from "@/lib/auth/client";
 import { SocialSignInButtons } from "@/components/auth/SocialButtons";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { emailDeSenhaPronto } from "@/lib/auth/providers-config";
 import { CONTACT_EMAIL } from "@/lib/empresa";
 import { queueEvent } from "@/lib/tracking";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -54,6 +55,12 @@ function Login() {
     if (!emailRef.current?.reportValidity()) return;
     setBusy(true);
     setError("");
+    setAviso("");
+    if (!(await emailDeSenhaPronto().catch(() => true))) {
+      setBusy(false);
+      setError(`A troca de senha por e-mail está fora do ar. Escreva para ${CONTACT_EMAIL}.`);
+      return;
+    }
     const { error: err } = await authClient.requestPasswordReset({ email, redirectTo: "/nova-senha" });
     setBusy(false);
     if (err) setError(err.status === 429 ? "Muitos pedidos seguidos. Espere um minuto e tente de novo." : "Não deu para pedir agora. Tente de novo.");

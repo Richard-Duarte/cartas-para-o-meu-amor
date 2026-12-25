@@ -76,7 +76,7 @@ export function PassoSurpresas({ music, onMusic, montage, onMontage, nomes }: Pr
 function Pronto() {
   const fechar = useFecharFolha();
   return (
-    <button type="button" className="min-h-12 w-full rounded-full bg-rose px-8 text-paper" onClick={() => fechar()}>
+    <button type="button" className="min-h-12 w-full rounded-full bg-rosa-botao px-8 text-paper" onClick={() => fechar()}>
       Pronto
     </button>
   );

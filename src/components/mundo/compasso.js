@@ -8,12 +8,12 @@
 import { CAPITULOS } from './capitulos.js';
 import { trilha } from './util.js';
 
-const TELAS_DE = { inicio: 1.2, plane: 2.2, pigeon: 1.8, stork: 2.2, swan: 3.4, terra: 1.1, horse: 1.8, donkey: 1.7, dog: 1.8, cat: 1.7, turtle: 1.8, fim: 1.6 };
+const TELAS_DE = { inicio: 1.2, plane: 2.2, pigeon: 1.8, stork: 2.2, swan: 3.4, terra: 1.1, horse: 1.8, donkey: 1.7, dog: 1.8, cat: 1.7, turtle: 1.8, fim: 2 };
 const PASSAGENS = [[0.1, 0.13], [0.16, 0.19], [0.255, 0.275], [0.355, 0.42], [0.52, 0.545], [0.62, 0.64], [0.695, 0.715], [0.765, 0.785], [0.838, 0.855], [0.892, 0.93]];
 /** Telas de rolagem da viagem inteira. */
 export const TELAS = Object.values(TELAS_DE).reduce((a, b) => a + b, 0);
 /** Sobra no fim, em telas: a última cena assenta antes de a página seguir. */
-export const CAUDA = 0.6;
+export const CAUDA = 1.5;
 
 const nos = [[0, 0]];
 for (const c of CAPITULOS) {
@@ -32,12 +32,12 @@ export function criarMola({ tempo = 0.42, teto = 1.25, folga = 1.1 } = {}) {
   return {
     get x() { return x; }, get parada() { return v === 0; },
     vai(para) { x = para; v = 0; },
-    /** `atraso` = quanto a cena pode ficar para trás (telas). */
+    /** `atraso` = quanto a cena pode ficar para trás (telas); o que passar disso é recuperado aos poucos, nunca num estalo. */
     passo(alvo, dt, atraso = Infinity) {
       if (dt <= 0) return x; const w = 2 / tempo, k = w * dt, e = 1 / (1 + k + 0.48 * k * k + 0.235 * k * k * k), max = Math.max(teto, Math.abs(alvo - x) / folga) * tempo, d = Math.min(max, Math.max(-max, x - alvo)), t = (v + w * d) * dt, antes = x;
       v = (v - w * t) * e; x = x - d + (d + t) * e;
       if ((alvo - antes > 0) === (x > alvo)) { x = alvo; v = 0; }
-      if (Math.abs(alvo - x) > atraso) x = alvo - Math.sign(alvo - x) * atraso;
+      const sobra = Math.abs(alvo - x) - atraso; if (sobra > 0) x += Math.sign(alvo - x) * sobra * (1 - Math.exp(-2.5 * dt));
       if (Math.abs(alvo - x) < 0.0006 && Math.abs(v) < 0.004) { x = alvo; v = 0; }
       return x;
     },
