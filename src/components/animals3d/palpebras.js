@@ -4,6 +4,29 @@
 // construída aqui, a partir da posição dos olhos gravada em /models/<id>_eyes.json.
 import * as THREE from 'three';
 
+// Olho fechado: a cor é a da pelagem em volta do olho, e uma linha curva de cílios mostra que ele está dormindo, não faltando.
+const PELE = { cat: ['#1b181c', '#6d6670'], dog: ['#b8703a', '#3a1f12'], horse: ['#8c5a38', '#3a1a0c'], donkey: ['#8d8175', '#332c28'], pigeon: ['#b5a99e', '#3b3331'], turtle: ['#a5a55a', '#3e4622'], swan: [null, '#3a3230'], stork: [null, '#3a3230'] };
+function peleDoOlho(id, corLida) {
+  const [c, l] = PELE[id] || [null, '#2c2422'], U = { uFecha: { value: 0 }, uCilio: { value: new THREE.Color(l) } };
+  const m = new THREE.MeshStandardMaterial({ color: c ? new THREE.Color(c) : new THREE.Color().setRGB(...(corLida || [0.7, 0.67, 0.64]), THREE.SRGBColorSpace), roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  m.userData.palpebra = U.uFecha;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, U); s.vertexShader = 'attribute vec2 aLid; varying vec2 vLid;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLid = aLid;');
+    s.fragmentShader = 'uniform float uFecha; uniform vec3 uCilio; varying vec2 vLid;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 q = vLid; float g = fract( sin( dot( floor( q * 26. ), vec2( 12.9, 78.2 ) ) ) * 43758.5 ); diffuseColor.rgb *= .93 + .14 * g;
+        float y = abs( q.y + .34 - .46 * q.x * q.x ), w = .1 * ( 1. - .55 * abs( q.x ) ), aa = fwidth( q.y ) + .02;
+        diffuseColor.rgb = mix( diffuseColor.rgb, uCilio, ( 1. - smoothstep( w, w + aa, y ) ) * ( 1. - smoothstep( .8, .92, abs( q.x ) ) ) * smoothstep( .8, 1., uFecha ) ); }`);
+  };
+  m.customProgramCacheKey = () => 'palpebra'; return m;
+}
+/** Pálpebra que já vem no modelo: grava onde cada vértice fica no olho fechado (-1 a 1), para desenhar os cílios. */
+function medeLid(o) {
+  const g = o.geometry; if (g.attributes.aLid) return; const p = g.attributes.position, m = g.morphAttributes.position?.at(-1), rel = g.morphTargetsRelative, n = p.count, X = [], Y = [];
+  for (let i = 0; i < n; i++) { X.push(m ? m.getX(i) + (rel ? p.getX(i) : 0) : p.getX(i)); Y.push(m ? m.getY(i) + (rel ? p.getY(i) : 0) : p.getY(i)); }
+  const a = Math.min(...X), b = Math.max(...X), c = Math.min(...Y), d = Math.max(...Y), L = new Float32Array(n * 2); for (let i = 0; i < n; i++) { L[i * 2] = ((X[i] - a) / (b - a || 1)) * 2 - 1; L[i * 2 + 1] = ((Y[i] - c) / (d - c || 1)) * 2 - 1; }
+  g.setAttribute('aLid', new THREE.BufferAttribute(L, 2));
+}
+
 const cache = new Map();
 /** Dados dos olhos (uma busca por mensageiro). */
 export function dadosDosOlhos(id) {
@@ -17,7 +40,7 @@ export function criarPalpebras(raiz, AID, EYES, headBone = null) {
 const LID_IN_MODEL = { turtle: 1, dog: 1, cat: 1 }[AID];
 const lids = [];
 /* R7n turtle: modelled eyelids (Lid_0/Lid_1, skinned to the head, morphs Blink25..Blink100) replace the runtime lids */
-const TLIDS = []; if (LID_IN_MODEL) raiz.traverse((o) => { if (o.isMesh && /^Lid_/.test(o.name) && o.morphTargetInfluences) { o.frustumCulled = false; o.visible = false; o.userData.mlid = true; TLIDS.push(o); } });
+const TLIDS = []; if (LID_IN_MODEL) raiz.traverse((o) => { if (o.isMesh && /^Lid_/.test(o.name) && o.morphTargetInfluences) { o.frustumCulled = false; o.visible = false; o.userData.mlid = true; medeLid(o); o.material = peleDoOlho(AID); TLIDS.push(o); } });
 if (EYES && !TLIDS.length) {
   raiz.updateMatrixWorld(true);
   const bn = EYES.bone.replace(/[\[\]\.:\/]/g, '').replace(/\s/g, '_'); let hb = null; raiz.traverse((o) => { if (!hb && o.isBone && o.name === bn) hb = o; });
@@ -73,69 +96,6 @@ if (EYES && !TLIDS.length) {
     if (AID === 'plane') continue; // r7p: no lids
     const c = new THREE.Vector3(...e.c); let n = new THREE.Vector3(...e.n).normalize(); if (n.z < 0.2) n.z = 0.2; n.normalize();
     const up0 = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y).normalize(), rt0 = new THREE.Vector3().crossVectors(up0, n).normalize();
-    if (AID === 'donkey') {
-      /* R7o4/r7p: shader spherical-cap lid — donkey only (plane: no blink). */
-      const re = Math.max(e.rw, e.rh);
-      const R = re * 1.22;
-      const skCol = e.skin || [0.78, 0.72, 0.64];
-      const skC = new THREE.Color().setRGB(...skCol, THREE.SRGBColorSpace);
-      const geo = new THREE.SphereGeometry(R, 64, 48);
-      const mat = new THREE.MeshStandardMaterial({
-        color: skC, roughness: 0.58, metalness: 0.03,
-        side: THREE.FrontSide, transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-      });
-      const uClose = { value: 0 }, uArch = { value: 0.16 }, uCrease = { value: 0.82 };
-      mat.userData.uClose = uClose; // shared object — setLids mutates .value
-      mat.onBeforeCompile = (shader) => {
-        shader.uniforms.uClose = uClose;
-        shader.uniforms.uArch = uArch;
-        shader.uniforms.uCrease = uCrease;
-        // derivatives for smooth rim AA
-        mat.userData.shader = shader;
-        shader.vertexShader = 'varying vec3 vLidDir;\n' + shader.vertexShader;
-        shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLidDir = normalize(transformed);\n');
-        shader.fragmentShader = 'varying vec3 vLidDir;\nuniform float uClose;\nuniform float uArch;\nuniform float uCrease;\n' + shader.fragmentShader;
-        shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', [
-          '#include <map_fragment>',
-          '  if (vLidDir.z < -0.05) discard;',
-          '  float elev = asin(clamp(vLidDir.y, -1.0, 1.0));',
-          '  float azim = atan(vLidDir.x, max(0.05, vLidDir.z));',
-          '  float arch = uArch * (azim * azim) * (1.0 + 0.5 * uClose);',
-          '  float edge = 1.57079632679 - uClose * 3.14159265 - arch;',
-          '  float aa = max(0.06, fwidth(elev) * 3.0);',
-          '  float keep = smoothstep(edge - aa, edge + aa * 0.5, elev);',
-          '  if (keep < 0.01) discard;',
-          '  diffuseColor.rgb *= mix(uCrease, 1.0, keep);',
-          '  float crown = pow(max(0.0, vLidDir.z), 1.2) * max(0.0, 0.2 + vLidDir.y);',
-          '  diffuseColor.rgb += crown * 0.14;',
-          '  diffuseColor.a *= keep;',
-        ].join('\n'));
-      };
-      mat.customProgramCacheKey = () => 'shaderLid_' + AID;
-      const m = new THREE.Mesh(geo, mat);
-      m.visible = false; m.frustumCulled = false; m.userData.shaderLid = true; m.userData.steps = null;
-      // Orient: local +Y=up0, +Z=n, +X=rt0; place at eye centre (slightly along n so shell clears cornea)
-      const basis = new THREE.Matrix4().makeBasis(rt0, up0, n);
-      const q = new THREE.Quaternion().setFromRotationMatrix(basis);
-      const pos = c.clone().addScaledVector(n, re * 0.04);
-      lids.push(m);
-      raiz.updateMatrixWorld(true);
-      if (hb) {
-        hb.updateWorldMatrix(true, false);
-        const posW = pos.clone(); raiz.localToWorld(posW);
-        const qWorld = q.clone();
-        const qParent = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().extractRotation(hb.matrixWorld));
-        const scl = new THREE.Vector3(); hb.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), scl);
-        const sAvg = Math.max(1e-6, (Math.abs(scl.x) + Math.abs(scl.y) + Math.abs(scl.z)) / 3);
-        hb.add(m);
-        hb.worldToLocal(posW); m.position.copy(posW);
-        m.quaternion.copy(qParent.clone().invert().multiply(qWorld));
-        m.scale.setScalar(1 / sAvg); // Body/bone scale must not shrink the spherical shell
-      } else {
-        m.position.copy(pos); m.quaternion.copy(q); raiz.add(m);
-      }
-      continue;
-    }
     const steps = [];
     let Rh;
     const up = up0, rt = rt0;
@@ -145,21 +105,16 @@ if (EYES && !TLIDS.length) {
     const QXX = PV('xp').add(PV('xm')).multiplyScalar(0.5).sub(c).multiplyScalar(sc_ * sc_), QYY = PV('yp').add(PV('ym')).multiplyScalar(0.5).sub(c).multiplyScalar(sc_ * sc_);
     n.crossVectors(QX, QY).normalize(); if (n.z < 0) n.negate();
     for (let s = 1; s <= 8; s++) {
-      const k = s / 8, pos = [], idx = [], NA = 14, NB = 8;
+      const k = s / 8, pos = [], idx = [], lid = [], NA = 14, NB = 8;
       for (let j = 0; j <= NB; j++) for (let i = 0; i <= NA; i++) {
         const u = i / NA * 2 - 1; const top = 1.0; const closeK = AID === 'horse' ? 2.25 : 2.12; const low = 1 - closeK * k + 0.2 * k * u * u; const v = j / NB; const vv = top + (low - top) * v;
         const span = Math.pow(Math.max(0.0005, 1 - Math.pow(Math.abs(vv) / 1.02, 2.3)), 1 / 2.3); const uu = u * span;
-        const p = c.clone().addScaledVector(QX, uu).addScaledVector(QY, vv).addScaledVector(QXX, uu * uu).addScaledVector(QYY, vv * vv).addScaledVector(n, eps * (1 - 0.35 * Math.abs(uu)) * (1 - 0.2 * vv * vv)); pos.push(p.x, p.y, p.z);
+        const p = c.clone().addScaledVector(QX, uu).addScaledVector(QY, vv).addScaledVector(QXX, uu * uu).addScaledVector(QYY, vv * vv).addScaledVector(n, eps * (1 - 0.35 * Math.abs(uu)) * (1 - 0.2 * vv * vv)); pos.push(p.x, p.y, p.z); lid.push(uu, vv);
         if (i < NA && j < NB) { const q = j * (NA + 1) + i; idx.push(q, q + NA + 1, q + 1, q + 1, q + NA + 1, q + NA + 2); }
       }
-      const cols = []; const sk = new THREE.Color().setRGB(...e.skin, THREE.SRGBColorSpace);
-      { const lum = 0.3 * sk.r + 0.59 * sk.g + 0.11 * sk.b; if (lum < 0.38) { const lift = (0.42 - lum) / Math.max(lum, 1e-3); sk.r = Math.min(1, sk.r * (1 + lift * 0.55)); sk.g = Math.min(1, sk.g * (1 + lift * 0.55)); sk.b = Math.min(1, sk.b * (1 + lift * 0.55)); } }
-      const lash = sk.clone().multiplyScalar(AID === 'horse' ? 0.62 : 0.38);
-      for (let j = 0; j <= NB; j++) for (let i = 0; i <= NA; i++) { const cc = j >= NB - 1 && k > 0.6 ? lash : j === NB - 2 && k > 0.6 ? sk.clone().lerp(lash, 0.45) : sk; cols.push(cc.r, cc.g, cc.b); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.setIndex(idx); g.computeVertexNormals(); steps.push(g);
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aLid', new THREE.Float32BufferAttribute(lid, 2)); g.setIndex(idx); g.computeVertexNormals(); steps.push(g);
     }
-    const sk0 = e.skin || [0.7, 0.67, 0.64];
-    const m = new THREE.Mesh(steps[0], new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(steps[0], peleDoOlho(AID, e.skin));
     m.visible = false; m.userData.steps = steps; lids.push(m);
     let body = null; raiz.traverse((o) => { if (o.isSkinnedMesh && !/Envelope/.test(o.name) && (!body || o.geometry.attributes.position.count > body.geometry.attributes.position.count)) body = o; });
     if (body) {
@@ -189,15 +144,9 @@ if (EYES && !TLIDS.length) {
   }
 }
 function setLids(k) {
+  for (const l of [...TLIDS, ...lids]) l.material.userData.palpebra.value = k;
   for (const l of TLIDS) { if (k <= 0.02) { l.visible = false; continue; } l.visible = true; const x = Math.min(4, k * 4), i = Math.min(3, Math.floor(x)), fr = x - i, mi = l.morphTargetInfluences; mi.fill(0); if (x >= 4) mi[3] = 1; else { if (i > 0) mi[i - 1] = 1 - fr; mi[i] = fr; } }
   for (const l of lids) {
-    if (l.userData.shaderLid) {
-      const u = l.material && l.material.userData && l.material.userData.uClose;
-      if (u) u.value = k;
-      if (k <= 0.02) { l.visible = false; continue; }
-      l.visible = true;
-      continue;
-    }
     if (k <= 0.02) { l.visible = false; continue; }
     l.visible = true;
     l.geometry = l.userData.steps[Math.min(7, Math.max(0, Math.round(k * 8) - 1))];

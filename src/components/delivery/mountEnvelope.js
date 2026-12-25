@@ -55,6 +55,7 @@ export function mountEnvelope(root, options = {}) {
   const fechaSozinho = options.intro === "open-then-close";
   const P = criarPalcoEnvelope({ $, renderer, tween, reduced, vivo: () => vivo, options, aoFechar: () => { options.onLacrado && options.onLacrado(); if (fechaSozinho) avisaFechou(); } });
 
+  $("envc").setAttribute("aria-label", "Abrir o envelope"); $("envc").removeAttribute("aria-disabled");
   let refaz = false, mexeu = 0;
   const ritmo = criarRitmo({ min: 0.7, aoMudar: () => { refaz = true; } });
   const el = $("envc").parentElement;

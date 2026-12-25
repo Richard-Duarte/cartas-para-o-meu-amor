@@ -25,10 +25,13 @@ export type TextBlock = {
   flipX?: boolean;
   /** Texto que se ajusta ao conteúdo (largura até a margem, altura automática). */
   fit?: boolean;
+  /** Onde a linha quebra (% da folha) depois de mover ou aumentar: cresce com a letra, então as linhas não mudam. */
+  maxW?: number;
 };
 
 /** Largura máxima (%) de um texto ajustado: até a margem direita, espelhando a esquerda (máx. 10%). */
-export function fitMaxWidth(block: Pick<TextBlock, "x">) {
+export function fitMaxWidth(block: Pick<TextBlock, "x"> & { maxW?: number }) {
+  if (block.maxW) return block.maxW;
   const x = Math.max(0, block.x);
   return Math.max(20, 100 - x - Math.min(x, 10));
 }
@@ -217,58 +220,108 @@ export function clampBlockPosition(block: Pick<TextBlock, "w" | "h">, x: number,
   };
 }
 
+/** Linhas que servem de guia: centro e margens do papel, e as bordas e o centro dos outros elementos. */
+function guideLines(others: Pick<TextBlock, "x" | "y" | "w" | "h">[], axis: "v" | "h") {
+  const lines = [50, 4, 96];
+  for (const o of others) {
+    const [start, size] = axis === "v" ? [o.x, o.w] : [o.y, o.h];
+    lines.push(start, start + size / 2, start + size);
+  }
+  return lines;
+}
+
+/** O encaixe mais próximo num eixo: qual linha, e onde o bloco começa quando encosta nela. */
+function nearestLine(start: number, size: number, lines: number[], threshold: number) {
+  let best: { pos: number; start: number; gap: number } | null = null;
+  for (const pos of lines) {
+    for (const offset of [size / 2, 0, size]) {
+      const gap = Math.abs(start + offset - pos);
+      if (gap < threshold && (!best || gap < best.gap - 1e-6)) best = { pos, start: pos - offset, gap };
+    }
+  }
+  return best;
+}
+
 /**
  * Soft-snap while dragging: alignment guides appear near page center, margins
  * and other blocks, but the block can sit anywhere on (or slightly past) the page.
+ * Com `pull: false` as linhas aparecem do mesmo jeito, só não puxam o elemento.
  */
 export function snapBlock(
-  block: TextBlock,
-  others: TextBlock[],
+  block: Pick<TextBlock, "w" | "h">,
+  others: Pick<TextBlock, "x" | "y" | "w" | "h">[],
   x: number,
   y: number,
   threshold = SNAP_THRESHOLD,
+  pull = true,
+  keepOnPage = true,
 ): { x: number; y: number; guides: Guide[] } {
+  const v = nearestLine(x, block.w, guideLines(others, "v"), threshold);
+  const h = nearestLine(y, block.h, guideLines(others, "h"), threshold);
   const guides: Guide[] = [];
-  let nx = x;
-  let ny = y;
+  if (v) guides.push({ axis: "v", pos: v.pos });
+  if (h) guides.push({ axis: "h", pos: h.pos });
+  const at = { x: pull && v ? v.start : x, y: pull && h ? h.start : y };
+  return { ...(keepOnPage ? clampBlockPosition(block, at.x, at.y) : at), guides };
+}
 
-  function tryV(pos: number, snappedX: number) {
-    const midX = nx + block.w / 2;
-    const right = nx + block.w;
-    if (Math.abs(midX - pos) < threshold || Math.abs(nx - pos) < threshold || Math.abs(right - pos) < threshold) {
-      nx = snappedX;
-      if (!guides.some((g) => g.axis === "v" && g.pos === pos)) guides.push({ axis: "v", pos });
-    }
-  }
-  function tryH(pos: number, snappedY: number) {
-    const midY = ny + block.h / 2;
-    const bottom = ny + block.h;
-    if (Math.abs(midY - pos) < threshold || Math.abs(ny - pos) < threshold || Math.abs(bottom - pos) < threshold) {
-      ny = snappedY;
-      if (!guides.some((g) => g.axis === "h" && g.pos === pos)) guides.push({ axis: "h", pos });
-    }
-  }
+/** Caixa que envolve o elemento girado (em % da folha): é ela que encosta nas guias. */
+export function rotatedSize(block: Pick<TextBlock, "w" | "h">, rotate: number, pageRatio = 3 / 4) {
+  const a = (rotate * Math.PI) / 180;
+  const cos = Math.abs(Math.cos(a));
+  const sin = Math.abs(Math.sin(a));
+  return { w: block.w * cos + (block.h / pageRatio) * sin, h: block.w * pageRatio * sin + block.h * cos };
+}
 
-  tryV(50, 50 - block.w / 2);
-  tryH(50, 50 - block.h / 2);
-  tryV(4, 4);
-  tryV(96, 96 - block.w);
-  tryH(4, 4);
-  tryH(96, 96 - block.h);
+/**
+ * Quebra das linhas depois de um gesto: o texto que já quebrava leva a quebra junto (multiplicada por `k`);
+ * o de uma linha só continua livre, a menos que a margem passe a cortá-lo.
+ */
+export function wrapAfter(max: number, wrapped: boolean, k: number, w: number, x: number) {
+  const round = (n: number) => Math.round(n * 100) / 100;
+  if (wrapped) return round(max * k);
+  return w + 0.5 > fitMaxWidth({ x }) ? round(w + 1) : undefined;
+}
 
-  for (const o of others) {
-    const oc = o.x + o.w / 2;
-    const om = o.y + o.h / 2;
-    tryV(o.x, o.x);
-    tryV(o.x + o.w, o.x + o.w - block.w);
-    tryV(oc, oc - block.w / 2);
-    tryH(o.y, o.y);
-    tryH(o.y + o.h, o.y + o.h - block.h);
-    tryH(om, om - block.h / 2);
-  }
+/** Menor e maior letra (na folha de referência) que um gesto alcança. */
+export const TYPE_SIZE = { min: 8, max: 160 };
 
-  const clamped = clampBlockPosition(block, nx, ny);
-  return { x: clamped.x, y: clamped.y, guides };
+/**
+ * Aumentar o texto como nos stories: a letra e a caixa crescem juntas, pelo mesmo fator.
+ * `anchor` é o ponto que fica parado, de 0 a 1 dentro da caixa (0.5, 0.5 = centro).
+ */
+export function scaleText(
+  block: Pick<TextBlock, "x" | "y" | "w" | "h" | "size">,
+  factor: number,
+  anchor: { x: number; y: number } = { x: 0.5, y: 0.5 },
+) {
+  const size = Math.round(Math.min(TYPE_SIZE.max, Math.max(TYPE_SIZE.min, block.size * factor)) * 10) / 10;
+  const k = size / block.size;
+  const w = block.w * k;
+  const h = block.h * k;
+  return { size, w, h, x: block.x + (block.w - w) * anchor.x, y: block.y + (block.h - h) * anchor.y };
+}
+
+/**
+ * Escrevendo muito, o texto não sai da folha: primeiro a caixa sobe até a margem de cima; com a folha cheia,
+ * a letra diminui um pouco, até um tamanho ainda confortável de ler. Devolve o que mudar, ou nada.
+ */
+export function keepTextOnPage(block: Pick<TextBlock, "y" | "h" | "size" | "rotate">): Partial<TextBlock> | null {
+  const margin = 4;
+  const bottom = 100 - margin;
+  if (block.rotate || block.y + block.h <= bottom + 0.2) return null;
+  if (block.y > margin) return { y: Math.round(Math.max(margin, bottom - block.h) * 100) / 100 };
+  if (block.h <= bottom - margin || block.size <= COMFORTABLE_TYPE) return null;
+  return { size: Math.max(COMFORTABLE_TYPE, Math.round(block.size * 0.96 * 10) / 10) };
+}
+/** Menor letra que o ajuste automático usa (cerca de 12 px na folha do celular). */
+export const COMFORTABLE_TYPE = 14;
+
+/** Giro com encaixe suave em 0°, 45°, 90°… */
+export function snapRotation(deg: number, snap = true) {
+  const near = Math.round(deg / 45) * 45;
+  const d = snap && Math.abs(deg - near) < 4 ? near : deg;
+  return Math.round(((((d + 180) % 360) + 360) % 360 - 180) * 10) / 10;
 }
 
 const CANVAS_KEEP_SELECTION =

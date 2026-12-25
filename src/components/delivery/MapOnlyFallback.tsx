@@ -80,6 +80,12 @@ function SceneOnlyFallback({ letter, loadFailed = false }: Props) {
 }
 
 function LeafletFallback({ letter, loadFailed = false }: Props) {
+  const snap = journeySnapshot(letter);
+  const [, anda] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => anda((n) => n + 1), 15_000);
+    return () => window.clearInterval(t);
+  }, []);
   const hostRef = useRef<HTMLDivElement>(null);
   const ends = letterEndpoints(letter);
   const from = { ...safeGeo(ends.from, FALLBACK_FROM), label: ends.from.label };
@@ -167,14 +173,11 @@ function LeafletFallback({ letter, loadFailed = false }: Props) {
         {staticMap ? <StaticRouteMap from={from} to={to} /> : null}
         <div className="map-ui">
           <div className="eta">
-            <span>
-              {loadFailed
-                ? "Mapa ativo · o 3D não carregou desta vez"
-                : "Mapa ativo · o 3D deste aparelho não abriu"}
-            </span>
+            <span>{snap.label}</span>
             <div className="bar">
-              <i style={{ width: "100%" }} />
+              <i style={{ width: `${Math.round(snap.progress * 100)}%` }} />
             </div>
+            <small>{loadFailed ? "O 3D não carregou desta vez." : "O 3D não abriu neste aparelho."}</small>
             <button type="button" className="map-retry" onClick={() => window.location.reload()}>
               Tentar abrir o 3D de novo
             </button>

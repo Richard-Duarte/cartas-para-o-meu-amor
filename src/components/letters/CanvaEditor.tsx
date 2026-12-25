@@ -24,10 +24,12 @@ import {
   Magnet,
   Maximize2,
   Minimize2,
+  Move,
   PanelBottomClose,
   PanelBottomOpen,
   Plus,
   RotateCcw,
+  RotateCw,
   Sticker,
   Trash2,
   Type,
@@ -47,12 +49,17 @@ import {
   clampBlockPosition,
   duplicateBlock,
   fitMaxWidth,
+  keepTextOnPage,
   headingBlock,
   newPage,
   pagesPlainText,
   reorderBlock,
   resizeBox,
-  rotationFromPointer,
+  TYPE_SIZE,
+  scaleText,
+  rotatedSize,
+  snapRotation,
+  wrapAfter,
   snapBlock,
   stickerBlock,
   subheadingBlock,
@@ -65,6 +72,7 @@ import {
 import { STICKER_GROUPS, STICKERS } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 import { MeasuredBar } from "@/components/ui/MeasuredBar";
+import { toque } from "@/lib/toque";
 
 type Panel = "design" | "text" | "stickers" | "font" | "size";
 
@@ -155,6 +163,206 @@ function usePresence(open: boolean, ms = 340) {
   return { mounted, shown };
 }
 
+/**
+ * No celular o editor se comporta como um app: preso à parte visível da tela, a página atrás não rola.
+ * Com o teclado aberto, a "câmera" aproxima o texto que está sendo escrito e o resto da folha apaga um pouco;
+ * ao fechar o teclado, a vista volta para a folha inteira. A carta em si nunca muda de tamanho.
+ * Vale para os dois jeitos de abrir o teclado: Safari (a página fica por baixo) e Chrome (a página encolhe).
+ */
+function useAppScreen(typing: boolean, onKeyboardHidden: () => void) {
+  const [keyboard, setKeyboard] = useState(false);
+  const typingRef = useRef(typing);
+  typingRef.current = typing;
+  const hiddenRef = useRef(onKeyboardHidden);
+  hiddenRef.current = onKeyboardHidden;
+  const syncRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const html = document.documentElement;
+    const mq = window.matchMedia(MOBILE_EDITOR);
+    const vv = window.visualViewport;
+    let full = 0;
+    let width = 0;
+    let frame = 0;
+    let open = false;
+    const cam: { page: HTMLElement | null; box: HTMLElement | null; s: number; y: number } = { page: null, box: null, s: 1, y: 0 };
+
+    // O iPhone aproxima a página sozinho quando a letra do campo é pequena; aqui quem aproxima é a câmera.
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    const metaBefore = meta?.content;
+    if (meta && metaBefore && mq.matches && /iP(hone|ad|od)/.test(navigator.userAgent) && !/maximum-scale/.test(metaBefore)) {
+      meta.content = `${metaBefore}, maximum-scale=1`;
+    }
+
+    const release = () => {
+      const page = cam.page;
+      cam.page = cam.box = null;
+      if (!page) return;
+      page.style.transform = "";
+      window.setTimeout(() => {
+        if (cam.page === page) return;
+        page.style.transition = "";
+        page.style.transformOrigin = "";
+      }, 460);
+    };
+
+    /** Linha do cursor dentro da caixa, em medidas da folha (sem a aproximação). */
+    const caretLine = (box: HTMLElement) => {
+      const sel = window.getSelection();
+      if (!sel?.rangeCount || !sel.anchorNode || !box.contains(sel.anchorNode)) return null;
+      const range = sel.getRangeAt(0).cloneRange();
+      range.collapse(false);
+      let rect: DOMRect | undefined = range.getClientRects()[0];
+      if (!rect) {
+        const node = sel.anchorNode;
+        const at = node instanceof Element ? (node.childNodes[sel.anchorOffset] ?? node.lastChild ?? node) : node.parentElement;
+        if (at instanceof Element) rect = at.getBoundingClientRect();
+      }
+      if (!rect) return null;
+      const outer = box.getBoundingClientRect();
+      const k = outer.height / box.offsetHeight || 1;
+      return { top: (rect.top - outer.top) / k, bottom: (rect.bottom - outer.top) / k };
+    };
+
+    const focusText = () => {
+      const box = document.querySelector<HTMLElement>(".canva-box.is-editing");
+      const page = box?.closest<HTMLElement>(".canva-page") ?? null;
+      const area = page?.closest<HTMLElement>(".canva-workspace, .canva-full-scroll") ?? null;
+      if (!open || !box || !page || !area) return release();
+      // Enquanto a pessoa puxa uma alça, a vista fica parada.
+      if (gestureOn) return;
+      if (cam.page && cam.page !== page) release();
+      const view = area.getBoundingClientRect();
+      const bar = area.closest(".canva, .canva-full")?.querySelector(".canva-context")?.getBoundingClientRect();
+      const seenTop = vv?.offsetTop ?? 0;
+      const top = Math.max(view.top, seenTop) + 12;
+      let bottom = Math.min(view.bottom, seenTop + (vv?.height ?? window.innerHeight));
+      if (bar?.height && bar.top < bottom) bottom = bar.top;
+      bottom -= 12;
+      const left = view.left + 46;
+      const right = view.right - 16;
+      const w = right - left;
+      const h = Math.max(40, bottom - top);
+      let px = 0;
+      let py = 0;
+      for (let n: HTMLElement | null = page; n && n !== area; n = n.offsetParent as HTMLElement | null) {
+        px += n.offsetLeft;
+        py += n.offsetTop;
+      }
+      px += view.left - area.scrollLeft;
+      py += view.top - area.scrollTop;
+      // Largura da linha inteira (não a do que já foi digitado): a aproximação não muda a cada letra.
+      const max = window.getComputedStyle(box).maxWidth;
+      const line = max.endsWith("%") ? Math.max(box.offsetWidth, (parseFloat(max) / 100) * page.clientWidth) : box.offsetWidth;
+      const fresh = cam.box !== box;
+      if (fresh) cam.s = Math.min(1.9, Math.max(0.6, w / Math.max(40, line)));
+      const s = cam.s;
+      const tall = box.offsetHeight * s;
+      const startY = top - py - s * box.offsetTop;
+      let y: number;
+      // Cabendo, sobra lugar para as alças de mover e girar embaixo do texto.
+      if (tall <= h) y = startY + Math.max(0, h - tall - 52) / 2;
+      else {
+        const caret = caretLine(box);
+        const lineTop = (caret?.top ?? box.offsetHeight) * s;
+        const lineBottom = (caret?.bottom ?? box.offsetHeight) * s;
+        const at = fresh ? NaN : cam.y - startY;
+        // Só anda quando o cursor vai sair da parte confortável da tela.
+        y = at + lineTop >= h * 0.1 && at + lineBottom <= h * 0.9 ? cam.y : startY + h * 0.55 - lineTop;
+        y = Math.min(startY, Math.max(startY + h - tall, y));
+      }
+      const x = left + (w - line * s) / 2 - px - s * box.offsetLeft;
+      cam.page = page;
+      cam.box = box;
+      cam.y = y;
+      page.style.transformOrigin = "0 0";
+      page.style.transition = "transform 0.42s cubic-bezier(0.22, 1, 0.36, 1)";
+      page.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
+    };
+
+    const sync = () => {
+      frame = 0;
+      if (!mq.matches) {
+        html.classList.remove("editor-app", "tem-teclado");
+        if (open) setKeyboard((open = false));
+        release();
+        return;
+      }
+      html.classList.add("editor-app");
+      const h = vv?.height ?? window.innerHeight;
+      if (window.innerWidth !== width) {
+        width = window.innerWidth;
+        full = 0;
+      }
+      const focused = document.activeElement as HTMLElement | null;
+      const onField = Boolean(focused?.matches?.("input:not([type=range]):not([type=file]), textarea, [contenteditable='true']"));
+      const was = open;
+      full = typingRef.current || onField ? Math.max(full, h) : h;
+      open = (typingRef.current || onField) && full - h > 120;
+      html.classList.toggle("tem-teclado", open);
+      html.style.setProperty("--tela-topo", `${Math.round(vv?.offsetTop ?? 0)}px`);
+      html.style.setProperty("--tela-alto", `${Math.round(h)}px`);
+      html.style.setProperty("--tela-cheia", `${Math.round(full)}px`);
+      if (was !== open) {
+        setKeyboard(open);
+        // Fechou o teclado (pelo botão do próprio teclado também): sai do modo digitar.
+        if (was && typingRef.current) hiddenRef.current();
+      }
+      if (!open && window.scrollY) window.scrollTo({ top: 0, behavior: "instant" });
+      // Um quadro depois: as barras já estão no lugar certo.
+      window.requestAnimationFrame(focusText);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(sync);
+    };
+    syncRef.current = schedule;
+    // O iPhone avisa que o teclado abriu ou fechou só depois da animação dele.
+    const late = () => {
+      schedule();
+      window.setTimeout(schedule, 140);
+      window.setTimeout(schedule, 440);
+    };
+    const onCaret = () => {
+      if (open && typingRef.current) schedule();
+    };
+    sync();
+    vv?.addEventListener("resize", schedule);
+    vv?.addEventListener("scroll", schedule);
+    window.addEventListener("resize", schedule);
+    window.addEventListener("orientationchange", late);
+    document.addEventListener("focusin", late);
+    document.addEventListener("focusout", late);
+    document.addEventListener("input", onCaret);
+    document.addEventListener("selectionchange", onCaret);
+    window.addEventListener("canva-camera", schedule);
+    mq.addEventListener("change", schedule);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      vv?.removeEventListener("resize", schedule);
+      vv?.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("orientationchange", late);
+      document.removeEventListener("focusin", late);
+      document.removeEventListener("focusout", late);
+      document.removeEventListener("input", onCaret);
+      document.removeEventListener("selectionchange", onCaret);
+      window.removeEventListener("canva-camera", schedule);
+      mq.removeEventListener("change", schedule);
+      syncRef.current = () => {};
+      release();
+      if (meta && metaBefore) meta.content = metaBefore;
+      html.classList.remove("editor-app", "tem-teclado");
+      for (const v of ["--tela-topo", "--tela-alto", "--tela-cheia"]) html.style.removeProperty(v);
+    };
+  }, []);
+
+  useEffect(() => {
+    syncRef.current();
+  }, [typing]);
+
+  return keyboard;
+}
+
 type Props = {
   designId: string;
   onDesignId: (id: string) => void;
@@ -199,7 +407,7 @@ export function CanvaEditor({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
   const [fullW, setFullW] = useState<number | null>(null);
-  const [snapOn, setSnapOn] = useState(false);
+  const [snapOn, setSnapOn] = useState(true);
   const nativeFs = useRef(false);
   const fullScroll = useRef<HTMLDivElement>(null);
   const fullSheetRefs = useRef<Record<string, HTMLDivElement | null>>({});
@@ -221,6 +429,12 @@ export function CanvaEditor({
   const uploadRef = useRef<HTMLInputElement>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const history = useRef<LetterPage[][]>([]);
+  const root = useRef<HTMLDivElement>(null);
+  const keyboard = useAppScreen(editing, () => {
+    const focused = document.activeElement as HTMLElement | null;
+    if (focused?.isContentEditable) focused.blur();
+    setEditing(false);
+  });
   const workspace = useRef<HTMLDivElement>(null);
   const sheetRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const page = pages[pageI] ?? pages[0];
@@ -372,11 +586,16 @@ export function CanvaEditor({
     );
   }
 
-  function removeSelected() {
-    if (!page || !active) return;
-    patchPageAt(pageI, { ...page, blocks: page.blocks.filter((b) => b.id !== active) });
+  function removeBlock(id: string, index: number) {
+    const target = pages[index];
+    if (!target) return;
+    patchPageAt(index, { ...target, blocks: target.blocks.filter((b) => b.id !== id) });
     setActive(null);
     setEditing(false);
+  }
+
+  function removeSelected() {
+    if (active) removeBlock(active, pageI);
   }
 
   function duplicateSelected() {
@@ -546,6 +765,12 @@ export function CanvaEditor({
    */
   const outsideTap = useRef<{ x: number; y: number; id: number } | null>(null);
   function outsideDown(e: React.PointerEvent) {
+    const first = outsideTap.current;
+    // Pinça perto do elemento marcado, sem acertar nele: vale para ele, como nos stories.
+    if (!e.isPrimary && e.pointerType === "touch" && first && !editing) {
+      if (pinchSelected.current?.(first, { x: e.clientX, y: e.clientY, id: e.pointerId })) outsideTap.current = null;
+      return;
+    }
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     outsideTap.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
   }
@@ -661,8 +886,14 @@ export function CanvaEditor({
       startZoom = zoomRef.current;
     };
     const onMove = (e: TouchEvent) => {
+      // Dedos num elemento: a folha não dá zoom nem rola junto.
+      if (holding) {
+        if (e.cancelable) e.preventDefault();
+        startDist = 0;
+        return;
+      }
       if (e.touches.length !== 2 || startDist < 8) return;
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
       const next = Math.round(Math.min(200, Math.max(50, startZoom * (dist(e.touches) / startDist))));
       setZoom(next);
     };
@@ -716,6 +947,28 @@ export function CanvaEditor({
       ))}
     </div>
   );
+  // Teclado aberto: a régua do tamanho e a barra de fonte, cor e alinhamento (na folha ou na tela cheia).
+  const typingTools =
+    keyboard && editing && selected && selected.kind !== "sticker" ? (
+      <>
+        <SizeSlider value={selected.size} onChange={(size, first) => patchBlock(selected.id, { size }, pageI, first)} />
+        <MeasuredBar
+          spaceVar="--canva-context-space"
+          mode="height"
+          className="canva-context"
+          role="toolbar"
+          aria-label="Formatar o texto"
+        >
+          <TypingBar
+            block={selected}
+            font={selected.fontFamily || design.fontFamily}
+            color={selected.color || ink}
+            onChange={applyType}
+            onDone={clearSelection}
+          />
+        </MeasuredBar>
+      </>
+    ) : null;
   const noPapers = filteredDesigns.length ? null : <p className="canva-panel-note">Nenhum papel por aqui. Tente outro tema ou outra busca.</p>;
   const filteredStickers = STICKERS.filter((s) => {
     const g = stickerGroup === "todos" || s.group === stickerGroup;
@@ -724,7 +977,7 @@ export function CanvaEditor({
   });
 
   return (
-    <div className={cn("canva", floatTools && "is-float-tools", selected && "has-selection", editing && "is-typing")}>
+    <div ref={root} className={cn("canva", floatTools && "is-float-tools", selected && "has-selection", editing && "is-typing")}>
       {/* Sempre montado: o botão "Foto da galeria" funciona no painel, na folha do celular e na tela cheia. */}
       <input
         ref={uploadRef}
@@ -854,8 +1107,8 @@ export function CanvaEditor({
               <p className="canva-panel-title">Texto</p>
               <p className="canva-panel-note">Fonte padrão deste papel: {design.fontFamily.split(",")[0]}</p>
               <p className="canva-panel-note">
-                Arraste para qualquer lugar da folha. Os cantos mudam o tamanho, a bolinha de cima gira. Toque de
-                novo (ou dois cliques) para escrever.
+                Arraste para qualquer lugar da folha. Os cantos aumentam a letra; as alças embaixo do texto movem e
+                giram. Toque de novo (ou dois cliques) para escrever.
               </p>
               <button
                 type="button"
@@ -1018,14 +1271,16 @@ export function CanvaEditor({
                       setEditing(true);
                     }}
                     onChange={(partial, record) => patchBlock(b.id, partial, i, record)}
+                    onRemove={() => removeBlock(b.id, i)}
                     onGuides={setGuides}
                   />
                 ))}
+                {i === pageI && active ? <GuideBase /> : null}
                 {i === pageI
                   ? guides.map((g, gi) => (
                       <i
                         key={`${g.axis}-${g.pos}-${gi}`}
-                        className={cn("canva-guide", g.axis === "v" ? "is-v" : "is-h")}
+                        className={cn("canva-guide is-acesa", g.axis === "v" ? "is-v" : "is-h")}
                         style={g.axis === "v" ? { left: `${g.pos}%` } : { top: `${g.pos}%` }}
                       />
                     ))
@@ -1078,7 +1333,8 @@ export function CanvaEditor({
           ) : null}
         </aside>
 
-        {selected ? (
+        {previewOpen ? null : typingTools}
+        {selected && !typingTools ? (
           <MeasuredBar
             spaceVar="--canva-context-space"
             mode="height"
@@ -1253,14 +1509,16 @@ export function CanvaEditor({
                             setEditing(true);
                           }}
                           onChange={(partial, record) => patchBlock(b.id, partial, i, record)}
+                    onRemove={() => removeBlock(b.id, i)}
                           onGuides={setGuides}
                         />
                       ))}
+                      {i === pageI && active ? <GuideBase /> : null}
                       {i === pageI
                         ? guides.map((g, gi) => (
                             <i
                               key={`${g.axis}-${g.pos}-${gi}`}
-                              className={cn("canva-guide", g.axis === "v" ? "is-v" : "is-h")}
+                              className={cn("canva-guide is-acesa", g.axis === "v" ? "is-v" : "is-h")}
                               style={g.axis === "v" ? { left: `${g.pos}%` } : { top: `${g.pos}%` }}
                             />
                           ))
@@ -1284,7 +1542,8 @@ export function CanvaEditor({
                   <Plus size={14} /> Nova página
                 </button>
               </div>
-              {dockOpen ? (
+              {typingTools}
+              {dockOpen && !typingTools ? (
                 <nav className="canva-dock" aria-label="Ferramentas da carta">
                   <div className="canva-dock-tabs">
                     {(
@@ -1488,6 +1747,14 @@ export function CanvaEditor({
           </div>
         </div>
       ) : null}
+      {active && typeof document !== "undefined"
+        ? createPortal(
+            <span className="canva-lixeira" aria-hidden="true">
+              <Trash2 size={22} />
+            </span>,
+            document.body,
+          )
+        : null}
       {confirmPage !== null ? (
         <ConfirmSheet
           title="Apagar esta página?"
@@ -1856,8 +2123,8 @@ function Toolbar({
             type="number"
             disabled={disabled}
             min={10}
-            max={96}
-            value={block?.size ?? 22}
+            max={160}
+            value={Math.round(block?.size ?? 22)}
             onChange={(e) => onChange({ size: Number(e.target.value) })}
           />
           <button type="button" disabled={disabled} className={cn(block?.weight === 700 && "is-on")} onClick={() => onChange({ weight: block?.weight === 700 ? 400 : 700 })}>
@@ -2094,6 +2361,159 @@ function ContextBar({
   );
 }
 
+const QUICK_COLORS = [
+  ["#1a1410", "Preto"], ["#ffffff", "Branco"], ["#6b5b52", "Café"], ["#b62f51", "Carmim"], ["#e85a7a", "Rosa"], ["#f29bb0", "Rosa claro"],
+  ["#c9762f", "Caramelo"], ["#e3a52b", "Mostarda"], ["#5f7a3a", "Oliva"], ["#2f7a5f", "Verde"], ["#2f6f9f", "Azul"], ["#26406e", "Azul noite"], ["#6d4a9c", "Violeta"],
+] as const;
+const ALIGN_CYCLE = ["left", "center", "right", "justify"] as const;
+const ALIGN_NAMES = { left: "à esquerda", center: "ao centro", right: "à direita", justify: "justificado" };
+
+/** Com o teclado aberto: fonte, cor, alinhamento e estilo logo acima dele, como nos stories. */
+function TypingBar({
+  block,
+  font,
+  color,
+  onChange,
+  onDone,
+}: {
+  block: TextBlock;
+  font: string;
+  color: string;
+  onChange: (partial: Partial<TextBlock>) => void;
+  onDone: () => void;
+}) {
+  const [tray, setTray] = useState<"font" | "color" | null>(null);
+  useEffect(() => {
+    window.dispatchEvent(new Event("canva-camera"));
+  }, [tray]);
+  const align = (block.align || "left") as (typeof ALIGN_CYCLE)[number];
+  const AlignIcon = { left: AlignLeft, center: AlignCenter, right: AlignRight, justify: AlignJustify }[align];
+  const fontName = font.split(",")[0].replace(/["']/g, "");
+  return (
+    // Tocar na barra não pode tirar o cursor do texto (o teclado fecharia).
+    <div className="canva-ctx canva-digita" onPointerDown={(e) => e.preventDefault()} onMouseDown={(e) => e.preventDefault()}>
+      {tray === "font" ? <FontTray value={fontName} onPick={(fontFamily) => onChange({ fontFamily })} /> : null}
+      {tray === "color" ? (
+        <div className="canva-bandeja is-cores" role="group" aria-label="Cor do texto">
+          {QUICK_COLORS.map(([hex, name]) => (
+            <button
+              key={hex}
+              type="button"
+              aria-label={name}
+              aria-pressed={color.toLowerCase() === hex}
+              style={{ "--swatch": hex } as React.CSSProperties}
+              onClick={() => onChange({ color: hex })}
+            />
+          ))}
+        </div>
+      ) : null}
+      <div className="canva-ctx-row">
+        <button type="button" className={cn("canva-digita-fonte", tray === "font" && "is-on")} aria-expanded={tray === "font"} aria-label={`Fonte: ${fontName}`} onClick={() => setTray((t) => (t === "font" ? null : "font"))}>
+          <span style={{ fontFamily: font }}>{fontName}</span>
+        </button>
+        <button type="button" className={cn("canva-digita-btn", tray === "color" && "is-on")} aria-expanded={tray === "color"} aria-label="Cor do texto" onClick={() => setTray((t) => (t === "color" ? null : "color"))}>
+          <i className="canva-digita-cor" style={{ "--swatch": color } as React.CSSProperties} />
+        </button>
+        <button type="button" className="canva-digita-btn" aria-label={`Alinhamento: ${ALIGN_NAMES[align]}. Tocar para mudar`} onClick={() => onChange({ align: ALIGN_CYCLE[(ALIGN_CYCLE.indexOf(align) + 1) % ALIGN_CYCLE.length] })}>
+          <AlignIcon size={20} />
+        </button>
+        <button type="button" className={cn("canva-digita-btn", block.weight === 700 && "is-on")} aria-pressed={block.weight === 700} aria-label="Negrito" onClick={() => onChange({ weight: block.weight === 700 ? 400 : 700 })}>
+          <Bold size={19} />
+        </button>
+        <button type="button" className="canva-context-done" onClick={onDone} aria-label="Concluir o texto">
+          <Check size={20} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Carrossel de letras: cada nome na própria fonte, baixada só quando aparece. */
+function FontTray({ value, onPick }: { value: string; onPick: (fontFamily: string) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    el.querySelector<HTMLElement>("[aria-pressed='true']")?.scrollIntoView({ inline: "center", block: "nearest", behavior: "instant" });
+    const io = new IntersectionObserver(
+      (entries) => {
+        const seen = entries.filter((x) => x.isIntersecting).map((x) => x.target as HTMLElement);
+        if (seen.length) void ensureLetterFonts(seen.map((x) => x.dataset.fonte));
+        for (const x of seen) io.unobserve(x);
+      },
+      { root: el, rootMargin: "0px 160px" },
+    );
+    el.querySelectorAll<HTMLElement>("[data-fonte]").forEach((x) => io.observe(x));
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div className="canva-bandeja is-fontes" role="group" aria-label="Fonte do texto" ref={row}>
+      {EDITOR_FONT_GROUPS.flatMap((g) => g.fonts).map((f) => (
+        <button key={f.id} type="button" data-fonte={f.id} aria-pressed={f.label === value} style={{ fontFamily: f.id }} onClick={() => onPick(f.id)}>
+          {f.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Régua de tamanho ao lado do texto, como nos stories: subir aumenta a letra. */
+function SizeSlider({ value, onChange }: { value: number; onChange: (size: number, first: boolean) => void }) {
+  const track = useRef<HTMLDivElement>(null);
+  const min = 10;
+  const max = 96;
+  const at = Math.log(Math.min(max, Math.max(min, value)) / min) / Math.log(max / min);
+  const step = (d: number) => onChange(Math.round(Math.min(TYPE_SIZE.max, Math.max(TYPE_SIZE.min, value + d))), true);
+  function begin(e: React.PointerEvent<HTMLDivElement>) {
+    const el = track.current;
+    if (!el || !e.isPrimary) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const id = e.pointerId;
+    const rect = el.getBoundingClientRect();
+    let first = true;
+    const drag = (ev: { clientY: number }) => {
+      const k = clamp((rect.bottom - ev.clientY) / rect.height, 0, 1);
+      onChange(Math.round(min * Math.pow(max / min, k)), first);
+      first = false;
+    };
+    drag(e);
+    el.classList.add("is-on");
+    const move = (ev: PointerEvent) => ev.pointerId === id && drag(ev);
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return;
+      el.classList.remove("is-on");
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  }
+  return (
+    <div
+      ref={track}
+      className="canva-regua"
+      role="slider"
+      tabIndex={-1}
+      aria-label="Tamanho da letra"
+      aria-orientation="vertical"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={Math.round(value)}
+      onPointerDown={begin}
+      onMouseDown={(e) => e.preventDefault()}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowUp" || e.key === "ArrowRight") step(1);
+        else if (e.key === "ArrowDown" || e.key === "ArrowLeft") step(-1);
+      }}
+    >
+      <i style={{ bottom: `${(at * 100).toFixed(1)}%` }} />
+    </div>
+  );
+}
+
 /** Confirmação no jeito de app: folha que sobe do rodapé (celular) ou caixa central. */
 function ConfirmSheet({
   title,
@@ -2175,9 +2595,41 @@ function SelectionActions({
   );
 }
 
-const RESIZE_HANDLES: ResizeHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+/** Centro e margens da folha: aparecem clarinhas enquanto algo está sendo movido. */
+function GuideBase() {
+  return (
+    <span className="canva-guias" aria-hidden="true">
+      <i className="canva-guide is-v" style={{ left: "50%" }} />
+      <i className="canva-guide is-h" style={{ top: "50%" }} />
+      <b />
+    </span>
+  );
+}
 
-type GestureKind = "move" | "rotate" | ResizeHandle;
+const RESIZE_HANDLES: ResizeHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+/** Texto: os cantos aumentam a letra; os lados só mudam onde a linha quebra. */
+const TEXT_HANDLES: ResizeHandle[] = ["nw", "ne", "e", "se", "sw", "w"];
+
+type GestureKind = "move" | "rotate" | "pinch" | ResizeHandle;
+
+type Finger = { id: number; x: number; y: number };
+
+/** O elemento marcado, para a pinça que começa ao lado dele. */
+const pinchSelected: { current: ((a: Finger, b: Finger) => boolean) | null } = { current: null };
+
+/** Há um dedo segurando um elemento (mesmo parado): a pinça da página não entra no meio. */
+let holding = false;
+/** Um elemento está sendo mexido. */
+let gestureOn = false;
+function setGesture(kind: "mover" | "ajustar" | null) {
+  const html = document.documentElement;
+  if (kind) html.dataset.gesto = kind;
+  else delete html.dataset.gesto;
+  const on = kind !== null;
+  if (gestureOn === on) return;
+  gestureOn = on;
+  if (!on) window.dispatchEvent(new Event("canva-camera"));
+}
 
 function CanvasItem({
   block,
@@ -2190,6 +2642,7 @@ function CanvasItem({
   onSelect,
   onEdit,
   onChange,
+  onRemove,
   onGuides,
 }: {
   block: TextBlock;
@@ -2202,19 +2655,23 @@ function CanvasItem({
   onSelect: () => void;
   onEdit: () => void;
   onChange: (partial: Partial<TextBlock>, record?: boolean) => void;
+  onRemove: () => void;
   onGuides: (guides: Guide[]) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
   /** Posição "ao vivo" durante o arraste: só vira histórico/rascunho ao soltar. */
   const [live, setLive] = useState<Partial<TextBlock> | null>(null);
+  const [gesture, setGestureKind] = useState<GestureKind | null>(null);
+  /** Em cima da lixeira: o elemento encolhe para dentro dela. */
+  const [trash, setTrash] = useState<{ x: number; y: number } | null>(null);
   const liveRef = useRef<Partial<TextBlock> | null>(null);
   const stopGesture = useRef<(() => void) | null>(null);
   const typed = useRef(false);
   const isSticker = block.kind === "sticker" || Boolean(block.src && !block.text && block.kind !== "text");
   const shown = live ? { ...block, ...live } : block;
-  // Texto novo se ajusta ao conteúdo; ao redimensionar à mão, vira caixa de largura fixa.
-  const fit = !isSticker && Boolean(block.fit) && !(live && "w" in live);
+  // Texto novo se ajusta ao conteúdo; ao mudar a largura à mão, vira caixa de largura fixa.
+  const fit = !isSticker && Boolean(block.fit) && live?.fit !== false;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -2224,16 +2681,19 @@ function CanvasItem({
     if (!fit || !el || typeof ResizeObserver !== "function") return;
     const ro = new ResizeObserver(() => {
       const page = el.parentElement;
-      if (!page || !page.clientWidth || !page.clientHeight) return;
+      if (gestureOn || !page || !page.clientWidth || !page.clientHeight) return;
       const w = (el.offsetWidth / page.clientWidth) * 100;
       const h = (el.offsetHeight / page.clientHeight) * 100;
-      if (Math.abs(w - block.w) > 0.4 || Math.abs(h - block.h) > 0.4) {
-        onChangeRef.current({ w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10 }, false);
+      const kept = editing ? keepTextOnPage({ y: block.y, h, size: block.size, rotate: block.rotate }) : null;
+      if (kept || Math.abs(w - block.w) > 0.4 || Math.abs(h - block.h) > 0.4) {
+        onChangeRef.current({ w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10, ...kept }, false);
       }
+      // O texto cresceu: a câmera acompanha o cursor.
+      if (editing) window.dispatchEvent(new Event("canva-camera"));
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fit, block.w, block.h]);
+  }, [fit, editing, block.w, block.h, block.y, block.size, block.rotate]);
 
   useEffect(() => () => stopGesture.current?.(), []);
 
@@ -2241,101 +2701,284 @@ function CanvasItem({
     if (!e.isPrimary || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.stopPropagation();
     e.preventDefault();
+    start(kind, { id: e.pointerId, x: e.clientX, y: e.clientY }, e.pointerType);
+  }
+
+  // Pinça que começa ao lado do elemento marcado (texto pequeno some debaixo dos dedos).
+  useEffect(() => {
+    if (!active || editing) return;
+    const pinch = (a: Finger, b: Finger) => {
+      const r = box.current?.getBoundingClientRect();
+      if (!r || !box.current?.offsetParent) return false;
+      const x = (a.x + b.x) / 2;
+      const y = (a.y + b.y) / 2;
+      if (x < r.left - 70 || x > r.right + 70 || y < r.top - 70 || y > r.bottom + 70) return false;
+      start("pinch", a, "touch", b);
+      return true;
+    };
+    pinchSelected.current = pinch;
+    return () => {
+      if (pinchSelected.current === pinch) pinchSelected.current = null;
+    };
+  });
+
+  function start(kind0: GestureKind, first: Finger, pointerType: string, other?: Finger) {
     const el = box.current;
     const page = el?.parentElement;
     if (!el || !page) return;
-    const pw = page.clientWidth;
-    const ph = page.clientHeight;
+    // Medidas na tela: com a câmera aproximada, um dedo anda menos dentro da folha.
+    const { left: pl, top: pt, width: pw, height: ph } = page.getBoundingClientRect();
     if (!pw || !ph) return;
     stopGesture.current?.();
+    holding = true;
     const wasActive = active;
-    onSelect();
-    const pointerId = e.pointerId;
-    const startX = e.clientX;
-    const startY = e.clientY;
-    // Tamanho real na tela (o texto pode ter crescido além do mínimo salvo).
-    const start: BlockBox = {
-      x: block.x,
-      y: block.y,
-      w: (el.offsetWidth / pw) * 100,
-      h: (el.offsetHeight / ph) * 100,
-      rotate: block.rotate || 0,
+    const wasEditing = editing;
+    // Pela alça dá para mover, girar e aumentar sem fechar o teclado.
+    if (!wasEditing) onSelect();
+    let kind = kind0;
+    let main = first.id;
+    let startX = first.x;
+    let startY = first.y;
+    /** Estado real na tela agora (o texto pode ter crescido além do mínimo salvo). */
+    const snapshot = () => {
+      const now = { ...block, ...liveRef.current };
+      const w = (el.offsetWidth / page.clientWidth) * 100;
+      const h = (el.offsetHeight / page.clientHeight) * 100;
+      const max = fitMaxWidth(now);
+      return {
+        x: now.x,
+        y: now.y,
+        // Largura fixa: usa o valor guardado, para não perder décimos a cada gesto.
+        w: !isSticker && now.fit === false && now.w ? now.w : w,
+        h,
+        rotate: now.rotate || 0,
+        size: now.size,
+        max,
+        wrapped: el.offsetWidth >= (max / 100) * page.clientWidth - 1.5,
+        isFit: !isSticker && Boolean(now.fit),
+      };
     };
-    const rect = el.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
+    let from = snapshot();
+    // Centro sem depender do giro: a caixa gira em torno dele.
+    const center = () => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    };
+    let mid = center();
     let moved = false;
     let frame = 0;
-    let pending: PointerEvent | null = null;
+    let lineKey = "";
+    const fingers = new Map([[main, { x: first.x, y: first.y }]]);
+    let second: number | null = null;
+    let pinch = { dist: 1, angle: 0, x: 0, y: 0 };
+    let last: PointerEvent | null = null;
+    // Lixeira só no toque (no computador há a tecla Delete e o botão Apagar).
+    const bin = pointerType === "mouse" ? null : document.querySelector<HTMLElement>(".canva-lixeira");
+    const binAt = bin?.getBoundingClientRect();
+    let overBin = false;
 
-    const apply = (ev: PointerEvent) => {
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!moved && Math.hypot(dx, dy) < 3) return;
-      moved = true;
-      let next: Partial<TextBlock>;
-      if (kind === "move") {
-        const nx = start.x + (dx / pw) * 100;
-        const ny = start.y + (dy / ph) * 100;
-        if (snap && !ev.altKey) {
-          const snapped = snapBlock({ ...block, w: start.w, h: start.h }, others, nx, ny);
-          onGuides(snapped.guides);
-          next = { x: snapped.x, y: snapped.y };
-        } else {
-          next = clampBlockPosition({ w: start.w, h: start.h }, nx, ny);
-        }
-      } else if (kind === "rotate") {
-        next = {
-          rotate: rotationFromPointer(cx, cy, ev.clientX, ev.clientY, {
-            step: ev.shiftKey ? 15 : undefined,
-            snap,
-          }),
-        };
-      } else {
-        // Adesivo/foto mantém a proporção nos cantos (Shift solta); texto é livre (Shift trava).
-        const keepRatio = isSticker ? !ev.shiftKey : ev.shiftKey;
-        const r = resizeBox(start, kind, dx, dy, pw, ph, { keepRatio, minPct: isSticker ? 4 : 8 });
-        next = { x: r.x, y: r.y, w: r.w, h: r.h };
-      }
-      liveRef.current = next;
-      setLive(next);
+    const pair = () => {
+      const [p, q] = [fingers.get(main)!, fingers.get(second!)!];
+      return {
+        dist: Math.max(12, Math.hypot(q.x - p.x, q.y - p.y)),
+        angle: (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI,
+        x: (p.x + q.x) / 2,
+        y: (p.y + q.y) / 2,
+      };
     };
 
-    const onMove = (ev: PointerEvent) => {
-      if (ev.pointerId !== pointerId) return;
-      pending = ev;
-      if (!frame) {
-        frame = window.requestAnimationFrame(() => {
-          frame = 0;
-          if (pending) apply(pending);
+    const showGuides = (guides: Guide[]) => {
+      const key = guides.map((g) => g.axis + g.pos.toFixed(1)).join();
+      if (key === lineKey) return;
+      // Um toque leve quando encosta numa linha nova.
+      if (key && key.length >= lineKey.length) toque();
+      lineKey = key;
+      onGuides(guides);
+    };
+    const levelGuides = (rotate: number, at: { x: number; y: number; w: number; h: number }): Guide[] => {
+      if (rotate % 90 !== 0) return [];
+      return rotate % 180 === 0 ? [{ axis: "h", pos: at.y + at.h / 2 }] : [{ axis: "v", pos: at.x + at.w / 2 }];
+    };
+    /** Encaixe pela caixa que envolve o elemento (girado ou não); solto da folha enquanto o dedo está nela. */
+    const place = (size: { w: number; h: number }, nx: number, ny: number, free: boolean) => {
+      const around = rotatedSize(size, from.rotate, pw / ph);
+      const ox = (size.w - around.w) / 2;
+      const oy = (size.h - around.h) / 2;
+      const s = snapBlock(around, others, nx + ox, ny + oy, undefined, snap && !free, false);
+      showGuides(free ? [] : s.guides);
+      return { x: s.x - ox, y: s.y - oy };
+    };
+    const wrap = (k: number, w: number, x: number): Partial<TextBlock> =>
+      from.isFit ? { maxW: wrapAfter(from.max, from.wrapped, k, w, x) } : {};
+    const checkBin = (x: number, y: number) => {
+      if (!bin || !binAt) return;
+      const bx = binAt.left + binAt.width / 2;
+      const by = binAt.top + binAt.height / 2;
+      const on = Math.hypot(x - bx, y - by) < (overBin ? 64 : 46);
+      if (on !== overBin) {
+        overBin = on;
+        bin.classList.toggle("is-sobre", on);
+        toque(on ? "medio" : "leve");
+        if (!on) setTrash(null);
+      }
+      if (on) {
+        const zoom = pw / page.clientWidth;
+        const now = { ...from, ...liveRef.current };
+        setTrash({
+          x: (bx - (pl + ((now.x + now.w / 2) / 100) * pw)) / zoom,
+          y: (by - (pt + ((now.y + now.h / 2) / 100) * ph)) / zoom,
         });
       }
     };
 
+    const apply = () => {
+      const p = fingers.get(main);
+      if (!p) return;
+      const dx = p.x - startX;
+      const dy = p.y - startY;
+      if (!moved && kind !== "pinch" && Math.hypot(dx, dy) < 4) return;
+      if (!moved) {
+        moved = true;
+        setGestureKind(kind);
+      }
+      setGesture((kind === "move" || kind === "pinch") && bin ? "mover" : "ajustar");
+      let next: Partial<TextBlock>;
+      if (kind === "pinch" && second !== null) {
+        // Dois dedos, como nos stories: o elemento fica preso aos dedos (aumenta, gira e anda junto).
+        const now = pair();
+        const rotate = snapRotation(from.rotate + now.angle - pinch.angle, true);
+        const wanted = now.dist / pinch.dist;
+        const s = isSticker
+          ? { k: Math.min(200 / from.w, Math.max(5 / from.w, wanted)) }
+          : ((t) => ({ k: t.size / from.size, size: t.size }))(scaleText(from, wanted));
+        const w = from.w * s.k;
+        const h = from.h * s.k;
+        const a = ((rotate - from.rotate) * Math.PI) / 180;
+        const vx = pl + ((from.x + from.w / 2) / 100) * pw - pinch.x;
+        const vy = pt + ((from.y + from.h / 2) / 100) * ph - pinch.y;
+        const cx = now.x + s.k * (vx * Math.cos(a) - vy * Math.sin(a));
+        const cy = now.y + s.k * (vx * Math.sin(a) + vy * Math.cos(a));
+        const at = { x: ((cx - pl) / pw) * 100 - w / 2, y: ((cy - pt) / ph) * 100 - h / 2 };
+        next = { ...at, w, h, rotate, ...("size" in s ? { size: s.size } : {}), ...wrap(s.k, w, at.x) };
+        showGuides(levelGuides(rotate, { ...at, w, h }));
+        checkBin(now.x, now.y);
+      } else if (kind === "move") {
+        checkBin(p.x, p.y);
+        const at = place(from, from.x + (dx / pw) * 100, from.y + (dy / ph) * 100, overBin || Boolean(last?.altKey));
+        next = { ...at, ...wrap(1, from.w, at.x) };
+      } else if (kind === "rotate") {
+        const a0 = Math.atan2(startY - mid.y, startX - mid.x);
+        const a1 = Math.atan2(p.y - mid.y, p.x - mid.x);
+        const deg = from.rotate + ((a1 - a0) * 180) / Math.PI;
+        const rotate = last?.shiftKey ? snapRotation(Math.round(deg / 15) * 15, false) : snapRotation(deg, true);
+        next = { rotate };
+        showGuides(levelGuides(rotate, from));
+      } else if (kind !== "pinch") {
+        const corner = kind.length === 2;
+        if (!isSticker && corner) {
+          // Canto do texto: a letra cresce junto com a caixa; o canto oposto fica parado.
+          const r = resizeBox(from, kind, dx, dy, pw, ph, { keepRatio: true, minPct: 1 });
+          const size = scaleText(from, r.w / from.w).size;
+          const k = size / from.size;
+          const back = resizeBox({ ...from }, kind, ...cornerDelta(kind, from, k, pw, ph), pw, ph, { keepRatio: true, minPct: 0.5 });
+          next = { size, w: back.w, h: back.h, x: back.x, y: back.y, ...wrap(k, back.w, back.x) };
+        } else {
+          // Adesivo/foto mantém a proporção nos cantos (Shift solta).
+          const r = resizeBox(from, kind, dx, dy, pw, ph, { keepRatio: isSticker && !last?.shiftKey, minPct: isSticker ? 4 : 8 });
+          // Lado do texto: muda só a largura; a altura acompanha as linhas.
+          next = isSticker
+            ? { x: r.x, y: r.y, w: r.w, h: r.h }
+            : { x: r.x, y: from.rotate ? r.y : from.y, w: r.w, h: 1, fit: false, maxW: undefined };
+        }
+      } else return;
+      liveRef.current = { ...liveRef.current, ...next };
+      setLive(liveRef.current);
+    };
+
+    const schedule = () => {
+      if (!frame) {
+        frame = window.requestAnimationFrame(() => {
+          frame = 0;
+          apply();
+        });
+      }
+    };
+
+    const addSecond = (f: Finger) => {
+      second = f.id;
+      fingers.set(f.id, { x: f.x, y: f.y });
+      from = snapshot();
+      pinch = pair();
+      kind = "pinch";
+      setGestureKind("pinch");
+    };
+
+    const onDown = (ev: PointerEvent) => {
+      if (ev.pointerType !== "touch" || second !== null || ev.pointerId === main || (kind !== "move" && kind !== "rotate")) return;
+      ev.stopPropagation();
+      addSecond({ id: ev.pointerId, x: ev.clientX, y: ev.clientY });
+    };
+
+    const onMove = (ev: PointerEvent) => {
+      if (!fingers.has(ev.pointerId)) return;
+      fingers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+      last = ev;
+      schedule();
+    };
+
     const detach = () => {
       window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", finish);
       if (frame) window.cancelAnimationFrame(frame);
       frame = 0;
       stopGesture.current = null;
+      holding = false;
+      bin?.classList.remove("is-sobre");
+      setTrash(null);
+      setGesture(null);
     };
 
     function finish(ev: PointerEvent) {
-      if (ev.pointerId !== pointerId) return;
-      if (frame && pending) apply(pending);
+      if (!fingers.has(ev.pointerId)) return;
+      if (kind === "pinch" && second !== null && moved && !overBin) {
+        // Tirou um dos dedos: o outro continua arrastando dali.
+        if (frame) apply();
+        fingers.delete(ev.pointerId);
+        if (ev.pointerId === main) main = second;
+        second = null;
+        const p = fingers.get(main)!;
+        from = snapshot();
+        mid = center();
+        startX = p.x;
+        startY = p.y;
+        kind = "move";
+        setGestureKind("move");
+        return;
+      }
+      if (frame) apply();
+      const drop = moved && overBin;
       detach();
-      onGuides([]);
+      showGuides([]);
+      setGestureKind(null);
       const result = liveRef.current;
       liveRef.current = null;
       setLive(null);
+      if (drop) {
+        onRemove();
+        return;
+      }
       if (moved && result) {
-        onChange(block.fit && "w" in result ? { ...result, fit: false } : result);
+        // Guarda a altura que o texto realmente ocupa depois de quebrar as linhas.
+        if (!isSticker) result.h = Math.round((el!.offsetHeight / page!.clientHeight) * 1000) / 10;
+        const size = { w: result.w ?? from.w, h: result.h ?? from.h };
+        onChange({ ...result, ...clampBlockPosition(size, result.x ?? from.x, result.y ?? from.y) });
         return;
       }
       // Toque sem arrastar: no celular já entra no modo digitar (um toque só); no mouse,
       // o primeiro clique seleciona e o segundo (ou dois cliques) escreve.
-      if (!moved && kind === "move" && !isSticker && ev.type === "pointerup" && (wasActive || ev.pointerType !== "mouse")) {
+      if (!moved && kind0 === "move" && !wasEditing && !isSticker && ev.type === "pointerup" && (wasActive || ev.pointerType !== "mouse")) {
         // Foca ainda dentro do gesto: o iPhone só abre o teclado assim.
         const t = textRef.current;
         if (t) {
@@ -2351,19 +2994,21 @@ function CanvasItem({
     }
 
     window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", finish);
     stopGesture.current = () => {
       detach();
       liveRef.current = null;
     };
+    if (other) addSecond(other);
   }
 
   useEffect(() => {
     if (editing && textRef.current) {
       typed.current = false;
       textRef.current.innerText = block.text || "";
-      textRef.current.focus();
+      textRef.current.focus({ preventScroll: true });
       // Cursor no fim do texto.
       const sel = window.getSelection();
       if (sel) {
@@ -2385,6 +3030,8 @@ function CanvasItem({
         editing && "is-editing",
         isSticker ? "is-sticker" : "is-text",
         live && "is-dragging",
+        trash && "is-lixo",
+        gesture && `is-gesto-${gesture.length < 3 ? "tamanho" : gesture}`,
         fit && "is-fit",
       )}
       style={{
@@ -2398,6 +3045,7 @@ function CanvasItem({
             ? { width: `${shown.w}%`, height: `${shown.h}%` }
             : { width: `${shown.w}%`, minHeight: `${shown.h}%` }),
         transform: shown.rotate ? `rotate(${shown.rotate}deg)` : undefined,
+        translate: trash ? `${trash.x.toFixed(1)}px ${trash.y.toFixed(1)}px` : undefined,
       }}
       onPointerDown={(e) => {
         if (editing) {
@@ -2426,6 +3074,8 @@ function CanvasItem({
           className="canva-box-text"
           data-placeholder="Escreva aqui…"
           contentEditable={editing}
+          autoCapitalize="sentences"
+          spellCheck
           suppressContentEditableWarning
           onPointerDown={(e) => {
             if (editing) e.stopPropagation();
@@ -2437,7 +3087,7 @@ function CanvasItem({
           }}
           style={{
             fontFamily: font,
-            fontSize: blockFontSize(block.size),
+            fontSize: blockFontSize(shown.size),
             fontWeight: block.weight || 400,
             fontStyle: block.italic ? "italic" : "normal",
             textDecoration: block.underline ? "underline" : "none",
@@ -2455,7 +3105,7 @@ function CanvasItem({
           redimensionar ou girar sem sair do texto. */}
       {active ? (
         <>
-          {RESIZE_HANDLES.map((h) => (
+          {(isSticker ? RESIZE_HANDLES : TEXT_HANDLES).map((h) => (
             <i
               key={h}
               className={cn("canva-handle", `is-${h}`)}
@@ -2463,11 +3113,27 @@ function CanvasItem({
               onPointerDown={(e) => begin(h, e)}
             />
           ))}
-          <i className="canva-rotate" aria-hidden="true" title="Girar" onPointerDown={(e) => begin("rotate", e)} />
+          {/* Alças grandes, como num app: perto do pé da folha elas passam para cima do texto. */}
+          <span className={cn("canva-alcas", shown.y + shown.h > 86 && "is-acima")}>
+            <i className="canva-alca is-mover" aria-hidden="true" title="Mover" onPointerDown={(e) => begin("move", e)}>
+              <Move size={17} />
+            </i>
+            <i className="canva-alca is-girar" aria-hidden="true" title="Girar" onPointerDown={(e) => begin("rotate", e)}>
+              <RotateCw size={17} />
+            </i>
+          </span>
         </>
       ) : null}
     </div>
   );
+}
+
+/** Quanto o canto precisa andar (px da tela) para a caixa crescer exatamente `k` vezes. */
+function cornerDelta(handle: ResizeHandle, box: BlockBox, k: number, pageW: number, pageH: number): [number, number] {
+  const lx = (handle.includes("w") ? -1 : 1) * (box.w / 100) * pageW * (k - 1);
+  const ly = (handle.includes("n") ? -1 : 1) * (box.h / 100) * pageH * (k - 1);
+  const a = (box.rotate * Math.PI) / 180;
+  return [lx * Math.cos(a) - ly * Math.sin(a), lx * Math.sin(a) + ly * Math.cos(a)];
 }
 
 function clamp(n: number, min: number, max: number) {

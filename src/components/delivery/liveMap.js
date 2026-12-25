@@ -76,9 +76,9 @@ export function criarMapaVivo(o) {
   function pede(p, prio) { if (p.pedida || p.pronta || p.erros > 1) return; p.pedida = true; p.prio = prio; fila.push(p); }
   function puxa() { fila.sort((a, b) => a.prio - b.prio); while (baixando < 6 && fila.length) { const p = fila.shift(); baixando++; monta(p).catch(() => { p.pedida = false; p.erros++; ruins++; if (!bons && ruins >= 4 && vivo) { vivo = false; o.aoFalhar(); } }).finally(() => { baixando--; if (vivo) puxa(); }); } }
   const olho = V();
-  const longe = (p) => Math.hypot(Math.max(0, Math.abs(olho.x - p.centro.x) - p.lado / 2), olho.y, Math.max(0, Math.abs(olho.z - p.centro.z) - p.lado / 2));
+  const longeP = (p) => Math.hypot(Math.max(0, Math.abs(olho.x - p.centro.x) - p.lado / 2), olho.y, Math.max(0, Math.abs(olho.z - p.centro.z) - p.lado / 2));
   function escolhe(p, lista) {
-    const d = longe(p); if (d > alcance) return true; const divide = p.z < zFino && d < p.lado * (o.leve ? 1.9 : 2.5); if (!p.pronta) { pede(p, (d + 0.4) / p.lado); if (!divide) return p.erros > 1; }
+    const d = longeP(p); if (d > alcance) return true; const divide = p.z < zFino && d < p.lado * (o.leve ? 1.9 : 2.5); if (!p.pronta) { pede(p, (d + 0.4) / p.lado); if (!divide) return p.erros > 1; }
     if (divide) { const f = [0, 1, 2, 3].map((i) => peca(p.z + 1, p.x * 2 + (i & 1), p.y * 2 + (i >> 1))), sub = []; let ok = true; for (const c of f) ok = escolhe(c, sub) && ok; if (ok || !p.pronta) { lista.push(...sub); return ok; } }
     lista.push(p); return true;
   }
@@ -120,8 +120,14 @@ export function criarMapaVivo(o) {
     const cora = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: i ? 0xe0446a : 0xf7cfd6, roughness: 0.38 })); cora.position.y = 0.52; g.add(cora);
     const haste = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 10), new THREE.MeshStandardMaterial({ color: 0xc79a4b, roughness: 0.35, metalness: 0.7 })); haste.position.y = 0.18; g.add(haste);
     const som = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: softTex('soft'), color: 0x4a2a20, transparent: true, opacity: 0.35, depthWrite: false, depthTest: false })); som.rotation.x = -PI / 2; som.position.y = 0.015; som.renderOrder = -1; g.add(som);
-    g.position.copy(mundo(m)); G.add(g); const el = document.createElement('span'); el.className = 'pino-vivo'; el.textContent = o.rotulos[i]; o.cartao.appendChild(el); return { m, g, cora, el };
+    g.position.copy(mundo(m)); G.add(g); const el = document.createElement('span'); el.className = 'pino-vivo'; el.textContent = o.rotulos[i]; o.cartao.appendChild(el); return { m, g, cora, el, meio: 40 };
   });
+  /** Rota inteira: afasta a câmera até os dois corações e os nomes caberem fora do painel e dos créditos. */
+  function enquadra(dt) {
+    if (tempo - painelEm > 0.5 || !painel) { painelEm = tempo; const u = o.cartao.querySelector('.map-ui'); painel = u ? Math.max(0, u.getBoundingClientRect().bottom - o.cartao.getBoundingClientRect().top) : 0; if (painel > altura * 0.6) painel = 60; for (const p of pinos) p.meio = p.el.offsetWidth / 2; }
+    let x = 1; for (const p of pinos) { const s = p.g.scale.x, y0 = p.g.position.y; for (const k of [0, 0.86 * s]) { tmp.set(p.g.position.x, y0 + k, p.g.position.z).multiplyScalar(U).project(cam); const topo = 1 - (2 * (painel + (k ? 34 : 6))) / altura, pe = 1 - (2 * 34) / altura, lado = 1 - (2 * Math.min(p.meio + 10, largura * 0.2)) / largura; x = Math.max(x, Math.abs(tmp.x) / lado, tmp.y / Math.max(0.2, topo), -tmp.y / pe); } }
+    if (x > 1.01) longe = Math.min(2.6, longe * (1 + (x - 1) * (o.reduzido ? 1 : Math.min(1, dt * 5))));
+  }
   const cred = document.createElement('small'); cred.className = 'credito-vivo'; o.cartao.appendChild(cred);
   function creditos() { if (!o.inventado) cred.textContent = `Relevo: Terrain Tiles (Tilezen), SRTM, GMTED, ETOPO1${ruas ? ' · Ruas: Esri, HERE, Garmin, © OpenStreetMap' : ''}`; } creditos();
 
@@ -133,7 +139,7 @@ export function criarMapaVivo(o) {
     for (let i = 0; i < (o.leve ? 22 : 40); i++) { const g = new THREE.Group(); for (let j = 0; j < 4; j++) { const l = new THREE.Mesh(lam, mt); l.position.set((acaso() - 0.5) * 0.09, 0.07, (acaso() - 0.5) * 0.09); l.rotation.set((acaso() - 0.5) * 0.7, 0, (acaso() - 0.5) * 0.7); g.add(l); } if (i % 4 === 0) { const b = new THREE.Mesh(bola, mf); b.position.y = 0.16; g.add(b); } const lado = i % 2 ? 1 : -1; soltos.push({ g, x: lado * (0.34 + acaso() ** 1.6 * 1.9), y: 0, z: acaso() * 7 - 3.5, vel: 1, vao: 7 }); perto.add(g); } }
 
   // ---- câmera
-  const cam = new THREE.PerspectiveCamera(36, 1, 0.1 * U, 160 * U); let geral = 0, alvoGeral = 0, giro = 0, giroV = 0, arrasta = null, rumo = null, altoAgora = null, mergulho = 0;
+  const cam = new THREE.PerspectiveCamera(36, 1, 0.1 * U, 160 * U); let geral = 0, alvoGeral = 0, giro = 0, giroV = 0, arrasta = null, longe = 1, painel = 0, painelEm = 0, rumo = null, altoAgora = null, mergulho = 0;
   const pos = V(), alvoP = V(), tmp = V(), tmp2 = V(), pan = V();
   const tl = o.tela; tl.style.pointerEvents = 'auto'; tl.style.touchAction = 'pan-y'; tl.style.cursor = 'grab';
   const off = []; const ouve = (e, n, f) => { e.addEventListener(n, f); off.push(() => e.removeEventListener(n, f)); };
@@ -155,7 +161,7 @@ export function criarMapaVivo(o) {
       geral += (alvoGeral - geral) * (o.reduzido ? 1 : 1 - Math.exp(-dt * 2.6)); if (Math.abs(alvoGeral - geral) < 0.002) geral = alvoGeral; const gk = suave(geral);
       const asp = largura / Math.max(1, altura), beira = Math.min(1, t / 0.06, (1 - t) / 0.06), voo = o.voa ? 0.16 + 0.72 * suave(preso(beira, 0, 1)) : 0;
       // rota inteira: a viagem cabe na tela e o animal cresce com a distância
-      const fovY = cam.fov * PI / 180, dG = Math.max((tam.x / 2 * 1.16 + 1.6) / (Math.tan(fovY / 2) * asp), (tam.z / 2 * 1.3 + 2) / Math.tan(fovY / 2) * 1.12, 6), cresce = 1 + gk * preso(dG / 6.4 - 1, 0, 9);
+      const fovY = cam.fov * PI / 180, dG = Math.max((tam.x / 2 * 1.16 + 1.6) / (Math.tan(fovY / 2) * asp), (tam.z / 2 * 1.3 + 2) / Math.tan(fovY / 2) * 1.12, 6) * longe, cresce = 1 + gk * preso(dG / 6.4 - 1, 0, 9);
       mundo(m).add(tmp.set(0, 0, 0)); pos.copy(mundo(m)); { const y = naFita(t); altoAgora = altoAgora === null ? y : altoAgora + (y - altoAgora) * (1 - Math.exp(-dt * 5)); pos.y = altoAgora; }
       animal.position.set(pos.x * U, (pos.y + voo * cresce + 0.01) * U, pos.z * U); animal.scale.setScalar(cresce);
       if (arrasta === null) { giro += giroV * dt; giroV *= Math.exp(-dt * 3); }
@@ -169,7 +175,7 @@ export function criarMapaVivo(o) {
       base.position.x = pos.x; base.position.z = pos.z; sombra.position.set(pos.x, pos.y + 0.02, pos.z); sombra.scale.setScalar((0.62 + voo * 0.35) * cresce); sombra.material.opacity = 0.42 - voo * 0.22;
       perto.position.set(pos.x, pos.y, pos.z); perto.rotation.y = alvoRumo; perto.visible = gk < 0.6;
       for (const s of soltos) { s.z -= v * s.vel * dt; if (s.z < -s.vao / 2) s.z += s.vao; const k = suave(preso((s.vao / 2 - Math.abs(s.z)) / 1.4, 0, 1)) * (1 - preso(gk * 2, 0, 1)); s.g.position.set(s.x, s.y, s.z); if (o.voa) for (const q of s.g.children) q.material.opacity = s.op * k; else { const c = Math.cos(alvoRumo), n = Math.sin(alvoRumo), h = chao([(pos.x + s.x * c + s.z * n) / K + M0[0], (pos.z - s.x * n + s.z * c) / K + M0[1]]); s.g.position.y = h - pos.y; s.g.scale.setScalar(h > 0.0015 ? Math.max(0.001, k) : 0.001); } }
-      cam.updateMatrixWorld(); pinos.forEach((p, n) => { p.cora.rotation.y = tempo * 0.8 + n; p.cora.position.y = 0.52 + Math.sin(tempo * 1.6 + n) * 0.02; p.g.scale.setScalar(1 + gk * preso(dG / 9 - 1, 0, 5)); const s = p.g.scale.x; tmp.set(p.g.position.x, p.g.position.y + 0.86 * s, p.g.position.z).multiplyScalar(U).project(cam); const vis = tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.98 && olho.distanceTo(p.g.position) < fog.far / U * 0.7; p.el.style.opacity = vis ? 1 : 0; if (vis) p.el.style.transform = `translate(${((tmp.x + 1) / 2 * largura).toFixed(1)}px,${((1 - tmp.y) / 2 * altura).toFixed(1)}px) translate(-50%,-100%)`; });
+      cam.updateMatrixWorld(); if (gk > 0.5) enquadra(dt); else longe = 1; pinos.forEach((p, n) => { p.cora.rotation.y = Math.atan2(olho.x - p.g.position.x, olho.z - p.g.position.z) + Math.sin(tempo * 0.8 + n) * 0.6; p.cora.position.y = 0.52 + Math.sin(tempo * 1.6 + n) * 0.02; p.g.scale.setScalar(1 + gk * preso(dG / 9 - 1, 0, 5)); const s = p.g.scale.x; tmp.set(p.g.position.x, p.g.position.y + 0.86 * s, p.g.position.z).multiplyScalar(U).project(cam); const vis = tmp.z < 1 && Math.abs(tmp.x) < 0.98 && Math.abs(tmp.y) < 0.98 && olho.distanceTo(p.g.position) < fog.far / U * 0.7; p.el.style.opacity = vis ? 1 : 0; if (vis) p.el.style.transform = `translate(${preso((tmp.x + 1) / 2 * largura, p.meio + 8, largura - p.meio - 8).toFixed(1)}px,${((1 - tmp.y) / 2 * altura).toFixed(1)}px) translate(-50%,-100%)`; });
       return { rumo: alvoRumo, cresce };
     },
     estado: () => ({ bons, ruins, ruas, pecas: pecas.size, na_tela: mostradas.length, baixando, zFino, compr, km }),

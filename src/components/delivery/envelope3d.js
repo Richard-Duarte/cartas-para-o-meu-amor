@@ -246,8 +246,8 @@ export function criarEnvelope({ envelopeId = 'classico', sealId = 'coracao', let
     seal.position.z = 0.028; }
   // nomes na frente
   let namesTex = null;
-  if (paintNames) { const [nc] = tela(1024, 280); const t = tintaEnvelope(envelopeId); const pinta = () => { paintNames(nc, t); namesTex && (namesTex.needsUpdate = true); }; pinta(); namesTex = guarda(new THREE.CanvasTexture(nc)); namesTex.colorSpace = THREE.SRGBColorSpace; namesTex.anisotropy = 4; const names = new THREE.Mesh(guarda(new THREE.PlaneGeometry(0.92, 0.25)), guarda(new THREE.MeshBasicMaterial({ map: namesTex, transparent: true, toneMapped: false, depthWrite: false }))); const cartao = M.etiqueta || amarra; const nz = ED / 2 + (amarra ? 0.118 : cartao ? 0.092 : 0.082); names.position.set(0, -0.392, nz + 0.0045); names.scale.setScalar(0.94); env.add(names); names.renderOrder = 2;
-    if (cartao) { const w = 0.92, h = 0.225, q = 0.03, f = new THREE.Shape(); f.moveTo(-w / 2 + q, -h / 2); f.lineTo(w / 2 - q, -h / 2); f.lineTo(w / 2, -h / 2 + q); f.lineTo(w / 2, h / 2 - q); f.lineTo(w / 2 - q, h / 2); f.lineTo(-w / 2 + q, h / 2); f.lineTo(-w / 2, h / 2 - q); f.lineTo(-w / 2, -h / 2 + q); f.closePath(); add(env, new THREE.ExtrudeGeometry(f, { depth: 0.004, bevelEnabled: false }), guarda(new THREE.MeshStandardMaterial({ color: M.etiqueta || (escuro(M.cor) ? M.cor : '#fbf3e4'), roughness: 0.85 })), 0, -0.392, nz - 0.001); }
+  if (paintNames) { const [nc] = tela(1024, 280); const t = tintaEnvelope(envelopeId); const pinta = () => { paintNames(nc, t); namesTex && (namesTex.needsUpdate = true); }; pinta(); namesTex = guarda(new THREE.CanvasTexture(nc)); namesTex.colorSpace = THREE.SRGBColorSpace; namesTex.anisotropy = 4; const names = new THREE.Mesh(guarda(new THREE.PlaneGeometry(0.92, 0.25)), guarda(new THREE.MeshBasicMaterial({ map: namesTex, transparent: true, toneMapped: false, depthWrite: false }))); const cartao = M.etiqueta || amarra; const nz = ED / 2 + (amarra ? 0.118 : cartao ? 0.092 : 0.082); names.position.set(0, -0.418, nz + 0.0045); names.scale.setScalar(0.94); env.add(names); names.renderOrder = 2;
+    if (cartao) { const w = 0.92, h = 0.225, q = 0.03, f = new THREE.Shape(); f.moveTo(-w / 2 + q, -h / 2); f.lineTo(w / 2 - q, -h / 2); f.lineTo(w / 2, -h / 2 + q); f.lineTo(w / 2, h / 2 - q); f.lineTo(w / 2 - q, h / 2); f.lineTo(-w / 2 + q, h / 2); f.lineTo(-w / 2, h / 2 - q); f.lineTo(-w / 2, -h / 2 + q); f.closePath(); add(env, new THREE.ExtrudeGeometry(f, { depth: 0.004, bevelEnabled: false }), guarda(new THREE.MeshStandardMaterial({ color: M.etiqueta || (escuro(M.cor) ? M.cor : '#fbf3e4'), roughness: 0.85 })), 0, -0.418, nz - 0.001); }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(pinta); }
   const seloZ = seal.position.z;
   const api = {
@@ -268,7 +268,7 @@ export function criarEnvelope({ envelopeId = 'classico', sealId = 'coracao', let
  * Troca o envelope do modelo pelo escolhido: mede o original (centro, lados, lado do selo) e
  * prende o novo no mesmo osso, na mesma posição. Devolve o grupo (ou null se o modelo não tem).
  */
-export function vestirEnvelope(original, mini, { giro = 0, curva = 0, escala = 1, afasta = 0 } = {}) {
+export function vestirEnvelope(original, mini, { giro = 0, curva = 0, escala = 1, afasta = 0, desce = 0 } = {}) {
   if (!original) return null; const malhas = []; original.traverse((o) => { if (o.isMesh) malhas.push(o); }); if (!malhas.length) return null;
   const ref = malhas[0], P = [], selo = [], v = new THREE.Vector3(); original.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(ref.matrixWorld).invert();
   for (const m of malhas) { const mx = m.isSkinnedMesh ? m.bindMatrix : new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld); const p = m.geometry.attributes.position; const eSelo = /seal/i.test(m.material && m.material.name || ''); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mx); (eSelo ? selo : P).push(v.clone()); } }
@@ -281,7 +281,7 @@ export function vestirEnvelope(original, mini, { giro = 0, curva = 0, escala = 1
   const lim = (e) => { let a = 1e9, b = -1e9; for (const p of P) { const d = p.dot(e); a = Math.min(a, d); b = Math.max(b, d); } return [a, b]; };
   if (selo.length) { const s = selo.reduce((q, p) => q.add(p), new THREE.Vector3()).multiplyScalar(1 / selo.length).sub(c); if (s.dot(Z) < 0) { Z.negate(); X.negate(); } }
   const lx = lim(X), ly = lim(Y), lz = lim(Z); const centro = new THREE.Vector3().addScaledVector(X, (lx[0] + lx[1]) / 2).addScaledVector(Y, (ly[0] + ly[1]) / 2).addScaledVector(Z, (lz[0] + lz[1]) / 2);
-  const k = ((lx[1] - lx[0]) / EW) * escala; centro.addScaledVector(Z, afasta * k);
+  const k = ((lx[1] - lx[0]) / EW) * escala; centro.addScaledVector(Z, afasta * k); centro.y -= desce * (ly[1] - ly[0]);
   const quadro = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(centro); if (giro) quadro.multiply(new THREE.Matrix4().makeRotationZ(giro)); quadro.scale(new THREE.Vector3(k, k, k));
   const g = new THREE.Group(); g.name = 'EnvelopeCarregado'; g.matrixAutoUpdate = false; g.matrix.copy(base).multiply(quadro); g.add(mini.grupo); osso.add(g);
   malhas.forEach((m) => (m.visible = false)); g.userData.eixos = { X: X.toArray(), Y: Y.toArray(), Z: Z.toArray(), k }; return g;

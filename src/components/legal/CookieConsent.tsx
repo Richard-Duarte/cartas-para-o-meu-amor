@@ -32,7 +32,7 @@ export function CookieConsent() {
     <section
       ref={boxRef}
       tabIndex={-1}
-      className="consent"
+      className={prefs ? "consent" : "consent is-curta"}
       role="region"
       aria-label="Preferências de cookies"
       data-testid="consent"
@@ -60,8 +60,10 @@ export function CookieConsent() {
         </div>
       ) : (
         <p>
-          Eles medem quais anúncios trazem visitas e compras. O texto das cartas nunca entra nisso. Você pode mudar de
-          ideia quando quiser, no rodapé.
+          Eles medem quais anúncios trazem visitas e compras.{" "}
+          <span className="consent-longo">
+            O texto das cartas nunca entra nisso. Você pode mudar de ideia quando quiser, no rodapé.
+          </span>
         </p>
       )}
       <p className="consent-more">

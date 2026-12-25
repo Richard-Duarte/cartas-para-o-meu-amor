@@ -60,6 +60,19 @@
 }
 .consent input[role="switch"]:checked { background: #c93f61; }
 .consent input[role="switch"]:checked::after { transform: translateX(1.25rem); }
+/* A pergunta curta fica fora do caminho do botão principal: à direita no computador, uma faixa baixa no celular. */
+@media (min-width: 768px) {
+  .consent { left: auto; right: max(1rem, env(safe-area-inset-right)); width: min(23rem, calc(100vw - 2rem)); padding: 0.95rem 1.1rem 1rem; }
+}
+@media (max-width: 767px) {
+  .consent.is-curta { left: 0; right: 0; bottom: 0; width: auto; padding: 0.7rem 0.9rem calc(0.7rem + env(safe-area-inset-bottom)); border-width: 1px 0 0; border-radius: 1rem 1rem 0 0; }
+  .consent.is-curta h2 { font-size: 0.98rem; }
+  .consent.is-curta p { margin-top: 0.15rem; font-size: 0.78rem; line-height: 1.35; }
+  .consent.is-curta .consent-longo { display: none; }
+  .consent.is-curta .consent-more { display: inline; }
+  .consent.is-curta .consent-actions { flex-wrap: nowrap; gap: 0.4rem; margin-top: 0.5rem; }
+  .consent.is-curta .consent-actions button { flex: 1 1 0; min-height: 2.75rem; padding: 0 0.5rem; font-size: 0.88rem; }
+}
 /* A pergunta não disputa espaço com o botão fixo do celular. */
 .has-consent .home-sticky-cta { display: none; }
 @keyframes consent-in { from { opacity: 0; transform: translateY(1.2rem); } }

@@ -84,7 +84,7 @@ function paint(g, base, { dark = 0.62, jitter = 0.05, yMin, yMax, noise = 1.3, s
 }
 // noise-displaced subdivided sphere ("clay blob")
 function blobGeo(r, { detail = 4, amp = 0.16, freq = 1.6, sy = 1, sx = 1, sz = 1, flatBottom = false, s = R(0, 100) } = {}) {
-  let g = new THREE.IcosahedronGeometry(1, Math.max(0, detail - TIER.dd)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
+  let g = new THREE.IcosahedronGeometry(1, Math.max(1, detail - TIER.dd)); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
   const p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const v = V3(p.getX(i), p.getY(i), p.getZ(i)); const n = fbm(v.x * freq + s, v.y * freq, v.z * freq + s * 0.3);
@@ -463,7 +463,7 @@ export function buildScene(id, _kit, hgt) {
     const cx = new THREE.Group(); const cxM = '#a88a6c'; for (const [x, z, w, d] of [[0, 0.1, 1.1, 0.035], [0, -0.1, 1.1, 0.035], [-0.54, 0, 0.035, 0.2], [0.54, 0, 0.035, 0.2]]) { const t = rbox(w, 0.12, d, 0.014, cxM, { map: woodTex(cxM) }); t.position.set(x, 0.06, z); cx.add(t); }
     const terra = rbox(1.06, 0.05, 0.18, 0.02, '#6d5140', { rough: 1 }); terra.position.y = 0.085; cx.add(terra); const tul = (x, z, c, h) => { const g = new THREE.Group(); const st = shade(new THREE.Mesh(new THREE.CapsuleGeometry(0.004, h, 2, 6), clay('#6f8a52'))); st.position.y = h / 2; g.add(st); for (let i = 0; i < 3; i++) { const p = shade(new THREE.Mesh(blobGeo(0.019, { detail: 2, amp: 0, sx: 0.62, sy: 1.25, sz: 0.62 }), clay(c, { sheen: 0.6 }))); const a = (i / 3) * 6.28; p.position.set(Math.cos(a) * 0.009, h + 0.014, Math.sin(a) * 0.009); p.rotation.z = -Math.cos(a) * 0.16; p.rotation.x = Math.sin(a) * 0.16; g.add(p); } const f = shade(new THREE.Mesh(blobGeo(0.03, { detail: 2, amp: 0, sx: 0.28, sy: 1.4, sz: 0.1 }), clay('#7a9659'))); f.position.set(0.012, h * 0.38, 0); f.rotation.z = -0.35; g.add(f); g.position.set(x, 0.1, z); g.rotation.set(R(-0.1, 0.1), R(0, 6), R(-0.1, 0.1)); return g; };
     for (let i = 0; i < 15; i++) cx.add(tul(-0.47 + i * 0.067 + R(-0.012, 0.012), R(-0.05, 0.05), ['#e26d86', '#f3b7c3', '#fbf1e6', '#e7b45c'][i % 4], R(0.06, 0.11)));
-    cx.userData.collider = { r: 0.4, h: 0.3 }; add(cx, -0.27, 0, -0.4, -0.64);
+    cx.userData.collider = { r: 0.4, h: 0.3 }; add(cx, -0.6, 0, -0.66, -0.64);
     // casinha com jardineira, muro baixo de pedras e vasos de barro
     add(cottage(2.1, 1.7, 1.5), 1.75, 0, -2.5, -0.42);
     const vaso = (s, c) => { const g = new THREE.Group(); g.add(shade(new THREE.Mesh(lathe([[0.001, 0], [0.07, 0], [0.095, 0.13], [0.108, 0.135], [0.108, 0.165], [0.09, 0.165], [0.085, 0.145], [0.001, 0.145]], 28), clay('#c47d5c', { rough: 0.85 })))); const f = bush(0.12, c); f.position.y = 0.13; g.add(f); for (let i = 0; i < 7; i++) { const b = shade(new THREE.Mesh(blobGeo(0.018, { detail: 1, amp: 0.1 }), clay(['#e26d86', '#fbf1e6'][i % 2]))); const a = R(0, 6.3), h = R(0.2, 0.33); b.position.set(Math.cos(a) * 0.1, h, Math.sin(a) * 0.1); g.add(b); } g.scale.setScalar(s); g.userData.collider = { r: 0.16 * s, h: 0.36 * s }; return g; };

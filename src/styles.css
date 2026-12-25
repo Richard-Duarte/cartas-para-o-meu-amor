@@ -2347,7 +2347,7 @@ body.env-locked {
   }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 500px) {
   .track-main {
     padding-top: 0.7rem;
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
@@ -5422,43 +5422,6 @@ body.is-placing {
 .canva-box .canva-handle.is-e { right: -7px; top: 50%; margin-top: -6px; cursor: ew-resize; }
 .canva-box .canva-handle.is-w { left: -7px; top: 50%; margin-top: -6px; cursor: ew-resize; }
 
-.canva-rotate {
-  position: absolute;
-  z-index: 2;
-  left: 50%;
-  top: -36px;
-  width: 24px;
-  height: 24px;
-  margin-left: -12px;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid var(--color-rose);
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 2px 6px rgb(26 20 16 / 0.2);
-  cursor: grab;
-  touch-action: none;
-  font-style: normal;
-}
-
-.canva-rotate::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 100%;
-  width: 1.5px;
-  height: 11px;
-  background: var(--color-rose);
-  transform: translateX(-50%);
-}
-
-.canva-rotate::after {
-  content: "↻";
-  font-size: 14px;
-  line-height: 1;
-  color: var(--color-rose);
-}
-
 @media (pointer: coarse) {
   .canva-box .canva-handle { width: 16px; height: 16px; }
   .canva-box .canva-handle.is-nw { left: -9px; top: -9px; }
@@ -5469,7 +5432,6 @@ body.is-placing {
   .canva-box .canva-handle.is-s { bottom: -9px; margin-left: -8px; }
   .canva-box .canva-handle.is-e { right: -9px; margin-top: -8px; }
   .canva-box .canva-handle.is-w { left: -9px; margin-top: -8px; }
-  .canva-rotate { width: 30px; height: 30px; margin-left: -15px; top: -44px; }
 }
 
 .canva-sel-actions {
@@ -6096,7 +6058,7 @@ html {
 }
 
 /* Celular deitado: folha pela largura, rola para escrever; barras mais baixas. */
-@media (max-width: 860px) and (orientation: landscape) {
+@media (max-width: 860px) and (orientation: landscape) and (min-width: 500px) {
   .canva-top {
     min-height: 2.9rem;
     padding-top: calc(0.1rem + env(safe-area-inset-top));
@@ -6506,7 +6468,7 @@ html {
 }
 
 /* Vídeo de abertura com o celular deitado: o texto e os dois botões cabem. */
-@media (orientation: landscape) and (max-height: 520px) {
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 520px) {
   .cinematic-hero {
     height: auto;
     min-height: 100vh;
@@ -7773,3 +7735,147 @@ html[data-qualidade="leve"] :is(.site-header, .notice-scrim, .site-menu, .cart-d
 html[data-qualidade="leve"] :is(.canva-full-veil, .letter-overlay) { background-color: rgb(246 237 228 / 0.96); }
 html[data-qualidade="leve"] .site-header.is-ghost.is-scrolled { background: rgb(246 237 228 / 0.98); }
 html[data-qualidade="leve"] .eta { background: rgb(251 246 240 / 0.96); }
+
+/* —— editor: alças de mover e girar, linhas de guia —— */
+.canva-alcas {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: calc(100% + 13px);
+  display: flex;
+  gap: 10px;
+  transform: translateX(-50%);
+}
+.canva-alcas.is-acima { top: auto; bottom: calc(100% + 13px); }
+.canva-alca {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #fff;
+  color: #b62f51;
+  box-shadow: 0 0 0 1.5px var(--color-rose), 0 3px 10px rgb(26 20 16 / 0.2);
+  cursor: grab;
+  touch-action: none;
+}
+.canva-alca::after { content: ""; position: absolute; inset: -5px; }
+.canva-alca.is-mover { cursor: move; background: var(--color-rose); color: #fff; }
+.canva-alca:active { scale: 1.1; }
+/* Lado do texto: pastilha fina, para não confundir com o canto que aumenta a letra. */
+.canva-box.is-text .canva-handle.is-e,
+.canva-box.is-text .canva-handle.is-w { width: 8px; height: 22px; margin-top: -11px; }
+.canva-box.is-text .canva-handle.is-e { right: -6px; }
+.canva-box.is-text .canva-handle.is-w { left: -6px; }
+/* Mexendo: some o que atrapalha ver a folha. */
+.canva-box.is-dragging :is(.canva-handle, .canva-alcas) { opacity: 0; }
+.canva-box.is-dragging.is-active { outline-color: rgb(232 90 122 / 0.55); }
+.canva-guias { position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0; transition: opacity 0.18s ease; }
+[data-gesto] .canva-guias { opacity: 1; }
+.canva-guias .canva-guide { background: none; }
+.canva-guias .is-v { border-left: 1px dashed rgb(182 47 81 / 0.38); }
+.canva-guias .is-h { border-top: 1px dashed rgb(182 47 81 / 0.38); }
+.canva-guias b { position: absolute; inset: 4%; border: 1px dashed rgb(182 47 81 / 0.22); }
+.canva-guide.is-acesa { background: #e0355f; box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.7); }
+.canva-guide.is-acesa.is-v { width: 2px; margin-left: -1px; }
+.canva-guide.is-acesa.is-h { height: 2px; margin-top: -1px; }
+/* Movendo: o elemento acompanha o dedo até fora da folha, e a lixeira aparece embaixo, como nos stories. */
+[data-gesto] .canva-page:has(.is-dragging) { overflow: visible; }
+[data-gesto] .canva-sheet:has(.is-dragging) { z-index: 4; }
+.canva-lixeira {
+  position: fixed;
+  z-index: 240;
+  left: 50%;
+  bottom: calc(5.1rem + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  margin-left: -1.8rem;
+  border-radius: 999px;
+  background: rgb(26 20 16 / 0.72);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(1.2rem) scale(0.7);
+  transition: opacity 0.2s ease, transform 0.34s cubic-bezier(0.2, 1.4, 0.4, 1), background 0.2s ease;
+}
+.tem-teclado .canva-lixeira { top: calc(var(--tela-topo, 0px) + var(--tela-alto, 100dvh) - 4.4rem); bottom: auto; }
+[data-gesto="mover"] .canva-lixeira { opacity: 1; transform: none; }
+[data-gesto="mover"] .canva-lixeira.is-sobre { background: #d5304f; transform: scale(1.28); }
+.canva-box.is-lixo { scale: 0.24; opacity: 0.8; }
+.canva-context, .canva-full .canva-dock { transition: opacity 0.16s ease; }
+[data-gesto] :is(.canva-context, .canva-full .canva-dock, .canva-regua) { opacity: 0 !important; pointer-events: none; }
+[data-gesto], [data-gesto] * { -webkit-user-select: none; user-select: none; }
+
+/* —— editor no celular: tela de app, presa à parte visível —— */
+@media (max-width: 860px) {
+  html.editor-app { overflow: hidden; scroll-behavior: auto; overscroll-behavior: none; scroll-padding: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html.editor-app body { overflow: hidden; overscroll-behavior: none; }
+  html.editor-app .site-footer { display: none; }
+  html.editor-app .write-shell-editor .paper-arrive { animation: none; }
+  html.editor-app .write-shell.write-shell-editor:has(.canva) .paper-arrive > .canva {
+    position: fixed;
+    top: var(--tela-topo, 0px);
+    left: 0;
+    width: 100%;
+    height: var(--tela-alto, 100dvh);
+    z-index: 30;
+  }
+  html.editor-app .canva-workspace { -webkit-overflow-scrolling: touch; overflow-x: clip; }
+  html.editor-app .canva-workspace .canva-page {
+    /* Medida pela tela sem o teclado: a folha não muda de tamanho quando ele abre. */
+    width: min(
+      calc(var(--canva-zoom, 1) * (100vw - 1.25rem)),
+      calc(var(--canva-zoom, 1) * (var(--tela-cheia, 100dvh) - 9.25rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 0.75)
+    );
+  }
+  /* Teclado aberto: só a folha e a barra do texto, colada no teclado. */
+  .tem-teclado .canva-tabbar { display: none; }
+  .tem-teclado .canva-context { bottom: 0.4rem; animation: none; }
+  .tem-teclado .canva.is-typing .canva-workspace { padding-bottom: 60vh; }
+  .tem-teclado .canva-full { inset: auto 0 auto 0; top: var(--tela-topo, 0px); height: var(--tela-alto, 100dvh); }
+  .tem-teclado .canva-full .canva-full-scroll { padding-bottom: 60vh; }
+  .canva-ctx-btn, .canva-ctx-color { font-size: 0.7rem; }
+}
+
+/* —— editor: digitando, com a câmera no texto —— */
+.canva-workspace, .canva-full-scroll { position: relative; }
+.canva-page > .canva-box { transition: opacity 0.3s ease, scale 0.24s cubic-bezier(0.2, 1.3, 0.4, 1), translate 0.24s cubic-bezier(0.2, 1.1, 0.4, 1); }
+.tem-teclado .canva-page > .canva-box:not(.is-editing) { opacity: 0.28; }
+.tem-teclado:not([data-gesto]) .canva-box.is-editing { transform: none !important; }
+.tem-teclado :is(.canva-sheet-actions, .canva-sheet-num) { visibility: hidden; }
+.tem-teclado .canva-sheet:has(.is-editing) { z-index: 4; }
+.canva-digita { display: grid; gap: 0.25rem; }
+.canva-digita-btn, .canva-digita-fonte {
+  display: grid;
+  place-items: center;
+  height: 2.75rem;
+  border-radius: 0.85rem;
+  color: var(--color-ink);
+  transition: background 0.18s ease, scale 0.18s ease;
+}
+.canva-digita-btn { flex: 0 0 2.75rem; }
+.canva-digita-fonte { flex: 1 1 0; min-width: 0; margin-left: 0.15rem; padding: 0 0.8rem; background: #f3eee8; }
+.canva-digita-fonte span { max-width: 100%; overflow: hidden; font-size: 1.02rem; line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; }
+.canva-digita :is(.canva-digita-btn, .canva-digita-fonte).is-on { background: rgb(232 90 122 / 0.14); color: #b62f51; }
+.canva-digita button:active { scale: 0.94; }
+.canva-digita-cor { width: 1.5rem; height: 1.5rem; border: 2px solid #fff; border-radius: 999px; background: var(--swatch); box-shadow: 0 0 0 1px rgb(26 20 16 / 0.22); }
+.canva-bandeja { display: flex; gap: 0.4rem; overflow-x: auto; overscroll-behavior-x: contain; padding: 0.3rem 0.2rem; scrollbar-width: none; touch-action: pan-x; animation: bandeja-sobe 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.canva-bandeja::-webkit-scrollbar { display: none; }
+.canva-bandeja button { flex: 0 0 auto; }
+.canva-bandeja.is-fontes button { min-height: 2.75rem; padding: 0 0.95rem; border-radius: 999px; background: #f3eee8; color: var(--color-ink); font-size: 1.05rem; line-height: 1.4; white-space: nowrap; }
+.canva-bandeja.is-fontes button[aria-pressed="true"] { background: var(--color-ink); color: var(--color-paper); }
+.canva-bandeja.is-cores button { position: relative; width: 2.75rem; height: 2.75rem; border-radius: 999px; background: none; }
+.canva-bandeja.is-cores button::before { content: ""; position: absolute; inset: 0.4rem; border-radius: 999px; background: var(--swatch); box-shadow: 0 0 0 1px rgb(26 20 16 / 0.16); transition: inset 0.2s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.canva-bandeja.is-cores button[aria-pressed="true"]::before { inset: 0.25rem; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--color-rose); }
+@keyframes bandeja-sobe { from { opacity: 0; transform: translateY(0.6rem); } }
+.canva-regua { position: absolute; z-index: 34; left: calc(0.2rem + env(safe-area-inset-left)); top: 0.9rem; bottom: calc(var(--canva-context-space, 4rem) + 1.4rem); width: 2.6rem; max-height: 15rem; margin: auto 0; touch-action: none; animation: regua-entra 0.34s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.canva-regua::before { content: ""; position: absolute; inset: 0; margin: 0 auto; width: 1.05rem; background: rgb(26 20 16 / 0.22); clip-path: polygon(0 0, 100% 0, 58% 100%, 42% 100%); border-radius: 999px; transition: background 0.2s ease; }
+.canva-regua.is-on::before { background: rgb(232 90 122 / 0.45); }
+.canva-regua i { position: absolute; left: 50%; width: 1.7rem; height: 1.7rem; margin: 0 0 -0.85rem -0.85rem; border-radius: 999px; background: #fff; box-shadow: 0 0 0 1px rgb(26 20 16 / 0.12), 0 3px 9px rgb(26 20 16 / 0.26); transition: scale 0.2s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.canva-regua.is-on i { scale: 1.22; }
+.canva-full .canva-regua { top: calc(4.6rem + env(safe-area-inset-top)); }
+@keyframes regua-entra { from { opacity: 0; transform: translateX(-1.4rem); } }
+@media (prefers-reduced-motion: reduce) { .canva-bandeja, .canva-regua { animation: none; } }

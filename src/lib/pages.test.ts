@@ -5,12 +5,18 @@ import {
   canvasBackgroundClick,
   clampBlockPosition,
   duplicateBlock,
+  fitMaxWidth,
+  keepTextOnPage,
   newBlock,
   reorderBlock,
   resizeBox,
+  rotatedSize,
   rotationFromPointer,
+  scaleText,
   snapBlock,
+  snapRotation,
   stickerBlock,
+  wrapAfter,
 } from "./pages.ts";
 
 describe("snapBlock free placement", () => {
@@ -151,5 +157,62 @@ describe("free transform helpers", () => {
     assert.notEqual(copy.id, a.id);
     assert.equal(copy.text, a.text);
     assert.ok(copy.x > a.x);
+  });
+});
+
+describe("gestos como nos stories", () => {
+  it("a letra cresce junto com a caixa e o ponto de apoio não sai do lugar", () => {
+    const start = { x: 10, y: 20, w: 40, h: 10, size: 20 };
+    const big = scaleText(start, 1.5);
+    assert.equal(big.size, 30);
+    assert.ok(Math.abs(big.w - 60) < 1e-9 && Math.abs(big.h - 15) < 1e-9);
+    assert.ok(Math.abs(big.x + big.w / 2 - 30) < 1e-9, "centro parado");
+    const corner = scaleText(start, 0.5, { x: 0, y: 0 });
+    assert.equal(corner.x, 10);
+    assert.equal(corner.y, 20);
+  });
+
+  it("limita a letra sem distorcer a caixa", () => {
+    const tiny = scaleText({ x: 0, y: 0, w: 40, h: 10, size: 20 }, 0.01);
+    assert.equal(tiny.size, 8);
+    assert.ok(Math.abs(tiny.w / tiny.h - 4) < 1e-9);
+  });
+
+  it("mover ou aumentar não muda onde a linha quebra", () => {
+    assert.equal(fitMaxWidth({ x: 10 }), 80);
+    // Texto que já quebrava em 80%: leva a quebra junto.
+    assert.equal(wrapAfter(80, true, 1, 80, 30), 80);
+    assert.equal(wrapAfter(80, true, 1.5, 120, 10), 120);
+    // Uma linha só: segue livre enquanto cabe; se a margem fosse cortar, guarda a largura.
+    assert.equal(wrapAfter(80, false, 1, 30, 10), undefined);
+    assert.equal(wrapAfter(80, false, 1, 30, 75), 31);
+    assert.equal(fitMaxWidth({ x: 75, maxW: 31 }), 31);
+  });
+
+  it("o giro encosta em 0, 45 e 90 graus, e o elemento girado usa a caixa que o envolve", () => {
+    assert.equal(snapRotation(2.5), 0);
+    assert.equal(snapRotation(47), 45);
+    assert.equal(snapRotation(60), 60);
+    assert.equal(snapRotation(270), -90);
+    const flat = rotatedSize({ w: 40, h: 9 }, 0);
+    assert.ok(Math.abs(flat.w - 40) < 1e-9 && Math.abs(flat.h - 9) < 1e-9);
+    const up = rotatedSize({ w: 40, h: 9 }, 90);
+    assert.ok(Math.abs(up.w - 12) < 1e-9 && Math.abs(up.h - 30) < 1e-9);
+  });
+
+  it("escrevendo muito, o texto sobe e depois diminui, sem sair da folha", () => {
+    assert.equal(keepTextOnPage({ y: 42, h: 30, size: 18, rotate: 0 }), null);
+    assert.deepEqual(keepTextOnPage({ y: 42, h: 60, size: 18, rotate: 0 }), { y: 36 });
+    assert.deepEqual(keepTextOnPage({ y: 42, h: 120, size: 18, rotate: 0 }), { y: 4 });
+    const smaller = keepTextOnPage({ y: 4, h: 120, size: 18, rotate: 0 });
+    assert.ok(smaller?.size && smaller.size < 18 && smaller.size >= 14);
+    assert.equal(keepTextOnPage({ y: 4, h: 120, size: 14, rotate: 0 }), null, "não encolhe abaixo do confortável");
+    assert.equal(keepTextOnPage({ y: 42, h: 90, size: 18, rotate: 30 }), null, "girado fica onde a pessoa pôs");
+  });
+
+  it("arrastando até a lixeira, o elemento acompanha o dedo para fora da folha", () => {
+    const block = newBlock({ w: 20, h: 10 });
+    assert.equal(snapBlock(block, [], 30, 130, undefined, true, false).y, 130);
+    assert.equal(snapBlock(block, [], 30, 130).y, 98);
   });
 });

@@ -63,6 +63,7 @@ export function acabar(raiz, id, o = {}) {
   raiz.traverse((m) => {
     if (!m.isMesh) return;
     const troca = (a) => {
+      if (a.userData.palpebra) return a;
       if (mats.has(a)) return mats.get(a);
       let b = a; const ehOlho = /^(Eye|Olhos|Glint)/.test(a.name), textura = !!a.map, casco = id === 'turtle' && textura;
       if (a.isMeshStandardMaterial) {

@@ -93,7 +93,7 @@ export function criarPalcoEnvelope({ $, renderer, tween, reduced, vivo, options,
   c.addEventListener('pointerup', (e) => { const foi = arrastou; ini = null; if (!e.pointerType || e.pointerType === 'mouse' || foi) return; tocou = performance.now(); toque(e); });
   c.addEventListener('click', (e) => { if (performance.now() - tocou < 800 || arrastou) { arrastou = false; return; } toque(e); });
   // teclado: o envelope também é um botão
-  c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', 'Abrir o envelope');
+  c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', estado === 'none' ? 'O envelope ainda não chegou' : 'Abrir o envelope'); if (estado === 'none') c.setAttribute('aria-disabled', 'true');
   c.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (estado === 'closed') abre(); else if (estado === 'open' && !options.semCamada) abreFolha(true); });
 
   const pal = {

@@ -27,7 +27,7 @@ const SHELL = `
 <section class="card map-card"><div id="map"></div><canvas id="mapfx"></canvas>
   <div class="map-ui"><div class="eta"><span id="eta">Em voo…</span><div class="bar"><i id="prog"></i></div><span id="viagem" class="viagem" hidden></span></div><div id="vistas" class="vistas" role="group" aria-label="Como ver o mapa" hidden><button type="button" data-vista="vivo" aria-pressed="true">Ao vivo</button><button type="button" data-vista="rota" aria-pressed="false">Rota inteira</button></div><button id="skip" class="btn" type="button">Simular chegada</button></div></section>
 <section id="arrival" class="arrival hidden">
-  <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage"></canvas></div><p id="hint" class="hint">Toque no animal para receber a carta · arraste para girar</p></div>
+  <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage"></canvas></div><p id="hint" class="hint">A carta está chegando…</p><button id="receber" class="btn receber" type="button" hidden>Receber a carta</button></div>
   <div class="card env-card"><p class="eyebrow">sua carta</p><h2 id="envTitle">Aguardando…</h2><div class="stage"><canvas id="envc"></canvas></div><p id="envHint" class="hint dim">Receba a carta</p></div>
 </section>
 <div id="flyer" class="flyer"></div>
@@ -163,7 +163,7 @@ for (const cl of gltf.animations) for (const tr of cl.tracks) { const v = tr.val
 const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
 const ESCOLHA = options.escolha || {}; const carregados = [];
 /** Ajuste fino do envelope em cada animal (giro para a aba ficar em pé, folga do corpo). */
-const VESTE = {};
+const VESTE = { horse: { desce: 0.5, afasta: -0.06 }, donkey: { desce: 0.5, afasta: -0.06 } }; // metade da carta dentro da bolsa
 const mostraEnvelope = (inst, v) => { const e = inst && inst.envelope; if (!e) return; if (e.userData.novo) e.userData.novo.visible = v; else e.visible = v; };
 function instance(renderer) {
   const root = skClone(gltf.scene); root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
@@ -250,7 +250,7 @@ muteBtn.onclick = () => {
   if (!muted) play('pet', 0.4);
 };
 setMute();
-root.appendChild(muteBtn);
+root.querySelector('.map-card').appendChild(muteBtn); // vai para o cartão do animal quando ele chega
 
 // ---------- 1. map ----------
 function endpoint(geo, fallback) {
@@ -596,7 +596,7 @@ function runEvents() { for (let i = events.length - 1; i >= 0; i--) if (events[i
 const fol = []; // per-frame followers (functions returning false when done)
 
 function startArrival(opts) {
-  $('arrival').classList.remove('hidden');
+  $('arrival').classList.remove('hidden'); root.querySelector('.stage-card').appendChild(muteBtn); medePes();
   if (stageReady) fit(sr, scam, stageEl);
   if (envReady) fitEnv();
   if (!(opts && opts.quiet)) $('arrival').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
@@ -693,6 +693,15 @@ function deliverEnvelope(D) {
     at(rel, () => { show(); const s = p.clone(); s.y = 0.012; land.set(0, 0.012, 0.5); penv.rotation.set(-Math.PI / 2, 0, 0); let t = 0; fol.push((dt) => { t += dt; const u = Math.min(1, t / (0.45 * D)); const e = u * u * (3 - 2 * u); penv.position.lerpVectors(s, land, e); penv.position.y = 0.012 + Math.sin(u * Math.PI) * 0.01; if (u >= 1 && !penv.userData.l) { penv.userData.l = 1; emit('heart', land, 6, { speed: 0.2, up: 0.9, life: 1.3, size: 0.04 }); } return u < 1; }); settle(0.45 * D * 1000 + 800); });
   }
 }
+// Quem usa teclado ou leitor de tela recebe a carta por um botão de verdade; ele e a dica seguem o estado do palco.
+let estadoVisto = null;
+function mostraEstado() {
+  if (estadoVisto === stageState) return; const antes = estadoVisto; estadoVisto = stageState; const b = $('receber'), pronto = stageState === 'waiting' && stageReady;
+  if (pronto) $('hint').textContent = 'Toque no animal para receber a carta · arraste para girar';
+  if (antes === 'waiting' && document.activeElement === b) { $('envc').focus({ preventScroll: true }); }
+  b.hidden = !pronto;
+}
+$('receber').onclick = (e) => { if (stageState === 'waiting') stageTap(e); };
 function stageTap(ev) {
   stopFidget(0.3);
   if (stageState === 'delivered') {
@@ -780,10 +789,22 @@ function keepCamClear() {
   const d = c.distanceTo(orbit.target); if (d < HGT * 1.6) c.sub(orbit.target).setLength(HGT * 1.6).add(orbit.target);
   scam.lookAt(orbit.target);
 }
+// Tartaruga: anda devagar e a câmera é baixa, então a pata de apoio tem que estar no chão em todos os quadros.
+const PES = AID === 'turtle' && perch ? (() => { const f = []; perch.root.traverse((o) => { if (o.isBone && /Limb/.test(o.name) && !o.children.some((c) => c.isBone)) f.push(o); }); return f; })() : [];
+let pesBase = null, pesDy = 0;
+/** Altura das patas com o animal parado: é a referência do chão durante a caminhada. */
+function medePes() {
+  if (!PES.length || pesBase) return; const a = perch.act('Idle_Wait'); a.reset().play(); perch.mixer.update(0); perch.root.updateMatrixWorld(true); pesBase = PES.map((o) => o.getWorldPosition(new THREE.Vector3()).y); a.stop();
+}
+function pisaChao(dt) {
+  if (!PES.length) return; const r = perch.root; r.position.y -= pesDy; r.updateMatrixWorld(true); const ys = PES.map((o) => o.getWorldPosition(_v).y);
+  if (stageState !== 'arriving') { pesDy *= Math.exp(-dt * 6); r.position.y += pesDy; return; }
+  if (!pesBase) return; const alvo = -Math.min(...ys.map((y, i) => y - pesBase[i])); pesDy += (THREE.MathUtils.clamp(alvo, -0.03, 0.03) - pesDy) * (1 - Math.exp(-dt * 18)); r.position.y += pesDy;
+}
 let idleFx = 0;
 function stageTick(dt, t) {
   if (!stageReady) return;
-  updFidget(dt); perch.mixer.update(dt); updBlink(dt); SET.tick(t, dt);
+  updFidget(dt); perch.mixer.update(dt); pisaChao(dt); updBlink(dt); SET.tick(t, dt);
   perch.root.updateMatrixWorld(true); perch.ac.tick(t, dt);
   if (MB) { perch.bundleMesh.visible = bundleCarried; if (bundleCarried) bundle.visible = false; }
   else if (bundleCarried && stageState !== 'idle') { const k = HGT / 0.62; beakTip(bundle.position); bundle.position.y -= 0.17 * k * 0.8; bundle.scale.setScalar(k * 0.8); bundle.rotation.set(0, 0.6 + Math.sin(t * 1.3) * 0.08, Math.sin(t * 2.1) * 0.05); bundle.visible = !(mapBundle && mapBundle.visible && yawG.visible); } // R7: never two bundles at once
@@ -828,7 +849,7 @@ function showEnvelope(voou) {
     // Veio do toque no animal: abre sozinho quando o envelope está inteiro na tela.
     if (autoOpenEnv) { autoOpenEnv = false; Promise.all([whenEnvVisible(), PE.folhaPronta]).then(() => { setTimeout(() => { if (alive && PE.estado === 'closed') PE.abre(); }, 420); }); }
   });
-  $('envTitle').textContent = 'Uma carta para você'; $('envHint').textContent = 'Toque no selo para abrir'; $('envHint').classList.remove('dim');
+  $('envc').setAttribute('aria-label', 'Abrir o envelope'); $('envc').removeAttribute('aria-disabled'); $('envTitle').textContent = 'Uma carta para você'; $('envHint').textContent = 'Toque no selo para abrir'; $('envHint').classList.remove('dim');
 }
 function openRead() {
   const o = $('letter');
@@ -850,10 +871,10 @@ let lastNow = null, paused = false, simClock = 0, mapFrames = 40;
 let pousando = false;
 const irisEm = (el, k) => { if (k === null) { el.style.removeProperty('--iris'); el.classList.remove('iris'); return; } el.classList.add('iris'); el.style.setProperty('--iris', `${Math.max(0.01, k * k * 420).toFixed(2)}%`); };
 function pousa() {
-  pousando = true; $('skip').hidden = true; vista(false); mapFrames = 900;
+  pousando = true; $('skip').hidden = true; vista(false); mapFrames = 900; mapEl.closest('.map-card').classList.add('is-pousando'); // painel, nomes e créditos somem antes de o coração fechar
   tween(1500, (k, u) => { if (vivo) vivo.mergulho = u * u * (3 - 2 * u); if (u > 0.5) irisEm(mapEl, 1 - (u - 0.5) / 0.5); }, () => {
     const sw = $('stageWrap'); irisEm(sw, 0); arrived = true; pousando = false; startArrival(); tellDelivered();
-    tween(420, () => {}, () => { tween(1100, (k, u) => irisEm(sw, u), () => irisEm(sw, null)); yawG.visible = false; if (vivo) { vivo.mergulho = 0; vista(true); } irisEm(mapEl, null); });
+    tween(420, () => {}, () => { tween(1100, (k, u) => irisEm(sw, u), () => irisEm(sw, null)); yawG.visible = false; if (vivo) { vivo.mergulho = 0; vista(true); } irisEm(mapEl, null); mapEl.closest('.map-card').classList.remove('is-pousando'); });
   });
 }
 function tickVivo(dt, t) {
@@ -867,7 +888,7 @@ function tickVivo(dt, t) {
 let semDesenho = false; // só nas conferências (window.__demo): anda o tempo sem pintar
 function advance(dt) {
   simClock += dt; simMs = simClock * 1000; simT = simClock; const t = simClock;
-  runTweens(simMs); runEvents();
+  runTweens(simMs); runEvents(); mostraEstado();
   if (!arrived) {
     const journey = options.getJourney ? options.getJourney() : { progress: 0, arrived: false, label: '' };
     if (journey.arrived) tellDelivered();

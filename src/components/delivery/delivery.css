@@ -400,13 +400,12 @@
   }
 }
 
-/* Canto esquerdo: no direito ficava em cima da atribuição do mapa. */
+/* Mora dentro do cartão do mapa e, na chegada, no do animal: solto na tela, cobria texto e botões. */
 .delivery-preview .mute {
-  position: fixed;
-  left: max(12px, env(safe-area-inset-left));
-  right: auto;
-  bottom: calc(12px + env(safe-area-inset-bottom));
-  z-index: 90;
+  position: absolute;
+  left: 12px;
+  bottom: 28px;
+  z-index: 602;
   width: 44px;
   height: 44px;
   border: 1px solid #e8d9c8;
@@ -488,7 +487,7 @@
   }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 500px) {
   .delivery-preview .stage,
   .delivery-preview .map-card {
     min-height: 0;
@@ -630,7 +629,7 @@
   }
 }
 
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 500px) {
   .delivery-preview .letter:has(.letter-read) .letter-sheet,
   .delivery-preview .letter:has(.letter-read) .letter-sheet-inner {
     min-height: 0;
@@ -907,3 +906,9 @@
 
 /* Sem 3D neste aparelho: a carta entregue aparece aqui, para ler, baixar e responder. */
 .carta-sem-3d { display: grid; justify-items: center; gap: 1rem; padding: 1.25rem 0; }
+
+.delivery-preview .stage-card { position: relative; }
+.delivery-preview .stage-card > .mute { top: 12px; right: 12px; bottom: auto; left: auto; }
+.delivery-preview .receber { min-height: 44px; margin: 10px auto 0; padding: 10px 22px; }
+.delivery-preview .receber[hidden] { display: none; }
+.delivery-preview .is-pousando :is(.map-ui, .pino-vivo, .credito-vivo, .mute) { opacity: 0 !important; transition: opacity 0.3s; pointer-events: none; }
