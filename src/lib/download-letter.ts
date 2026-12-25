@@ -1,5 +1,29 @@
 import { toPng } from "html-to-image";
 
+/** Foto da pessoa vira `data:` durante a captura: a cópia da página não lê endereço `blob:`. */
+async function embutirFotos(root: HTMLElement) {
+  const volta: (() => void)[] = [];
+  await Promise.all(
+    [...root.querySelectorAll<HTMLImageElement>("img[data-midia][src]")].map(async (img) => {
+      const antes = img.src;
+      try {
+        const blob = await (await fetch(antes)).blob();
+        const data = await new Promise<string>((ok, erro) => {
+          const r = new FileReader();
+          r.onload = () => ok(String(r.result));
+          r.onerror = erro;
+          r.readAsDataURL(blob);
+        });
+        img.src = data;
+        volta.push(() => (img.src = antes));
+      } catch {
+        /* segue com o endereço que tem */
+      }
+    }),
+  );
+  return () => volta.forEach((f) => f());
+}
+
 const isSafari = () => /^((?!chrome|android|crios|fxios).)*(safari|applewebkit)/i.test(navigator.userAgent);
 
 function slug(value: string) {
@@ -26,7 +50,11 @@ function saveDataUrl(dataUrl: string, name: string) {
 export async function downloadLetterPng(root: HTMLElement, toName: string) {
   const overlay = root.closest(".letter-overlay");
   overlay?.classList.add("is-capture");
+  // Recado de voz e carrossel saem parados na imagem.
+  root.classList.add("is-foto");
+  let devolver = () => {};
   try {
+  devolver = await embutirFotos(root);
   await document.fonts.ready;
   await Promise.all(
     [...root.querySelectorAll("img")].map((img) =>
@@ -78,5 +106,7 @@ export async function downloadLetterPng(root: HTMLElement, toName: string) {
   saveDataUrl(canvas.toDataURL("image/png"), `${filename}.png`);
   } finally {
     overlay?.classList.remove("is-capture");
+    root.classList.remove("is-foto");
+    devolver();
   }
 }

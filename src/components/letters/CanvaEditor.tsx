@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlignCenter,
@@ -19,10 +19,12 @@ import {
   Copy,
   FlipHorizontal2,
   ImagePlus,
+  Images,
   Italic,
   LayoutTemplate,
   Magnet,
   Maximize2,
+  Mic,
   Minimize2,
   Move,
   PanelBottomClose,
@@ -46,11 +48,13 @@ import {
   blockFontSize,
   bodyBlock,
   canvasBackgroundClick,
+  carrosselBlock,
   clampBlockPosition,
   duplicateBlock,
   fitMaxWidth,
   keepTextOnPage,
   headingBlock,
+  isText,
   newPage,
   pagesPlainText,
   reorderBlock,
@@ -63,6 +67,7 @@ import {
   snapBlock,
   stickerBlock,
   subheadingBlock,
+  vozBlock,
   type BlockBox,
   type Guide,
   type LetterPage,
@@ -73,8 +78,17 @@ import { STICKER_GROUPS, STICKERS } from "@/lib/stickers";
 import { cn } from "@/lib/utils";
 import { MeasuredBar } from "@/components/ui/MeasuredBar";
 import { toque } from "@/lib/toque";
+import { getLayout } from "@/components/carrossel/layouts";
+import { BlocoVivo } from "@/components/midia/BlocoVivo";
+import { FotoDaCarta } from "@/components/midia/FotoDaCarta";
+import { LIMITES, srcDaFoto } from "@/lib/midia";
+import { prepararFoto } from "@/lib/midia-local";
+import "./editor-midia.css";
 
-type Panel = "design" | "text" | "stickers" | "font" | "size";
+const GravadorVoz = lazy(() => import("@/components/voz/GravadorVoz"));
+const CarrosselEstudio = lazy(() => import("@/components/carrossel/CarrosselEstudio"));
+
+type Panel = "design" | "text" | "stickers" | "photos" | "font" | "size";
 
 /** O seletor de papel abre sozinho só na primeira carta; depois fica no botão "Papel". */
 const PICKER_SEEN_KEY = "cartas-papel-visto";
@@ -439,7 +453,16 @@ export function CanvaEditor({
   const sheetRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const page = pages[pageI] ?? pages[0];
   const selected = page?.blocks.find((b) => b.id === active);
-  const floatTools = panel === "text" || panel === "font" || panel === "size";
+  const floatTools = panel === "text" || panel === "photos" || panel === "font" || panel === "size";
+  /** Gravador e estúdio do carrossel: `id` = trocar o que já está na folha; sem id = novo. */
+  const [voz, setVoz] = useState<{ id?: string } | null>(null);
+  const [carrossel, setCarrossel] = useState<{ id?: string } | null>(null);
+  const [aviso, setAviso] = useState("");
+  useEffect(() => {
+    if (!aviso) return;
+    const t = window.setTimeout(() => setAviso(""), 3200);
+    return () => window.clearTimeout(t);
+  }, [aviso]);
 
   // Tela cheia: trava o scroll da página por trás (inclusive no iOS, que ignora
   // overflow no body) e devolve tudo como estava ao sair.
@@ -534,7 +557,7 @@ export function CanvaEditor({
   }, [fullSheet.mounted]);
 
   const light = design.ink === "light";
-  const ink = light ? "#f6ede4" : "#1a1410";
+  const ink = inkOf(design);
 
   function openFull() {
     setEditing(false);
@@ -612,7 +635,7 @@ export function CanvaEditor({
   }
 
   function applyType(partial: Partial<TextBlock>) {
-    if (selected && selected.kind !== "sticker") {
+    if (selected && isText(selected)) {
       patchBlock(selected.id, partial);
       return;
     }
@@ -622,7 +645,7 @@ export function CanvaEditor({
     patchPageAt(pageI, {
       ...target,
       blocks: target.blocks.map((b) =>
-        b.kind === "sticker"
+        !isText(b)
           ? b
           : {
               ...b,
@@ -648,9 +671,28 @@ export function CanvaEditor({
     if (!target) return;
     patchPageAt(pageI, { ...target, blocks: [...target.blocks, block] });
     setActive(block.id);
-    setEditing(block.kind !== "sticker");
-    // No celular a folha de ferramentas fecha para o texto novo aparecer inteiro.
-    if (!previewOpen && isMobileEditor()) setPanel((current) => (current === "text" ? null : current));
+    setEditing(isText(block));
+    // No celular a folha de ferramentas fecha para o elemento novo aparecer inteiro.
+    if (!previewOpen && isMobileEditor()) setPanel((current) => (current === "text" || current === "photos" ? null : current));
+  }
+
+  /** Dois toques (ou "Editar" na barra): texto abre o teclado; carrossel e recado abrem a própria tela. */
+  function openBlock(block: TextBlock, index: number) {
+    if (block.kind === "sticker") return;
+    setPageI(index);
+    setActive(block.id);
+    if (block.kind === "carrossel") setCarrossel({ id: block.id });
+    else if (block.kind === "voz") setVoz({ id: block.id });
+    else setEditing(true);
+  }
+
+  function newVoice() {
+    const n = pages.reduce((sum, p) => sum + p.blocks.filter((b) => b.kind === "voz").length, 0);
+    if (n >= LIMITES.vozes) setAviso(`Cabem até ${LIMITES.vozes} recados de voz na carta.`);
+    else {
+      if (isMobileEditor()) setPanel(null);
+      setVoz({});
+    }
   }
 
   /** Apaga a página (fica no desfazer). A última página nunca sai. */
@@ -674,7 +716,7 @@ export function CanvaEditor({
   function askDeletePage(index: number) {
     const target = pages[index];
     if (!target || pages.length <= 1) return;
-    const hasContent = target.blocks.some((b) => b.kind === "sticker" || Boolean(b.src) || b.text.trim().length > 0);
+    const hasContent = target.blocks.some((b) => !isText(b) || Boolean(b.src) || b.text.trim().length > 0);
     if (hasContent) setConfirmPage(index);
     else deletePage(index);
   }
@@ -710,7 +752,7 @@ export function CanvaEditor({
     if (startedWriting.current) return;
     startedWriting.current = true;
     if (pagesPlainText(pages).length > 0) return;
-    const first = pages[0]?.blocks.find((b) => b.kind !== "sticker");
+    const first = pages[0]?.blocks.find(isText);
     if (!first || isMobileEditor()) return;
     setPageI(0);
     setActive(first.id);
@@ -799,24 +841,19 @@ export function CanvaEditor({
     setGuides([]);
   }
 
-  function addPhotoSticker(file: File) {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const max = 900;
-      const scale = Math.min(1, max / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const png = file.type === "image/png" || file.type === "image/webp";
-      addBlock(stickerBlock(canvas.toDataURL(png ? "image/png" : "image/jpeg", 0.88)));
-      URL.revokeObjectURL(url);
+  async function addPhotoSticker(file: File) {
+    try {
+      // PNG e WebP costumam ser recortes com fundo transparente: ficam como estão.
+      const recorte = file.type === "image/png" || file.type === "image/webp";
+      const foto = await prepararFoto(file, 1200, recorte);
+      // Nasce na proporção da foto (a folha é 3:4), no meio da página.
+      const w = Math.min(44, 44 * (foto.w / foto.h));
+      const h = (w * 0.75 * foto.h) / foto.w;
+      addBlock({ ...stickerBlock(srcDaFoto(foto.id)), w, h, x: 50 - w / 2, y: 50 - h / 2 });
       closeStickers();
-    };
-    img.src = url;
+    } catch (err) {
+      setAviso(err instanceof Error ? err.message : "Não deu para abrir esta foto.");
+    }
   }
 
   useEffect(() => {
@@ -949,7 +986,7 @@ export function CanvaEditor({
   );
   // Teclado aberto: a régua do tamanho e a barra de fonte, cor e alinhamento (na folha ou na tela cheia).
   const typingTools =
-    keyboard && editing && selected && selected.kind !== "sticker" ? (
+    keyboard && editing && selected && isText(selected) ? (
       <>
         <SizeSlider value={selected.size} onChange={(size, first) => patchBlock(selected.id, { size }, pageI, first)} />
         <MeasuredBar
@@ -969,6 +1006,20 @@ export function CanvaEditor({
         </MeasuredBar>
       </>
     ) : null;
+  const photoChoices = (
+    <div className="canva-fotos">
+      <button type="button" onClick={() => uploadRef.current?.click()}>
+        <ImagePlus size={22} />
+        <b>Uma foto</b>
+        <span>Da galeria para a folha.</span>
+      </button>
+      <button type="button" onClick={() => setCarrossel({})}>
+        <Images size={22} />
+        <b>Carrossel</b>
+        <span>Várias fotos que trocam sozinhas.</span>
+      </button>
+    </div>
+  );
   const noPapers = filteredDesigns.length ? null : <p className="canva-panel-note">Nenhum papel por aqui. Tente outro tema ou outra busca.</p>;
   const filteredStickers = STICKERS.filter((s) => {
     const g = stickerGroup === "todos" || s.group === stickerGroup;
@@ -986,7 +1037,7 @@ export function CanvaEditor({
         hidden
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) addPhotoSticker(file);
+          if (file) void addPhotoSticker(file);
           e.target.value = "";
         }}
       />
@@ -1007,6 +1058,9 @@ export function CanvaEditor({
           <button type="button" onClick={undo} className="canva-icon-btn" title="Desfazer" aria-label="Desfazer">
             <Undo2 size={16} />
           </button>
+          <button type="button" onClick={openFull} className="canva-icon-btn canva-ampliar" aria-label="Ver a carta em tela cheia">
+            <Maximize2 size={16} />
+          </button>
           {selected ? (
             <SelectionActions
               block={selected}
@@ -1014,6 +1068,7 @@ export function CanvaEditor({
               onDuplicate={duplicateSelected}
               onLayer={layerSelected}
               onResetRotation={() => patchBlock(selected.id, { rotate: 0 })}
+              onOpen={() => openBlock(selected, pageI)}
             />
           ) : null}
           <label className="canva-mini">
@@ -1053,6 +1108,14 @@ export function CanvaEditor({
             <Sticker size={18} />
             Adesivos
           </button>
+          <button type="button" className={cn(panel === "photos" && "is-on")} onClick={() => setPanel("photos")}>
+            <Images size={18} />
+            Fotos
+          </button>
+          <button type="button" className={cn(voz && "is-on")} onClick={newVoice}>
+            <Mic size={18} />
+            Voz
+          </button>
           <button type="button" className={cn(panel === "font" && "is-on")} onClick={() => setPanel("font")}>
             <Type size={18} />
             Fonte
@@ -1088,7 +1151,7 @@ export function CanvaEditor({
                     <LetterThumb
                       src={d.src}
                       blocks={page?.blocks ?? []}
-                      ink={ink}
+                      ink={inkOf(d)}
                       font={design.fontFamily}
                       fromName={fromName}
                       toName={toName}
@@ -1134,6 +1197,16 @@ export function CanvaEditor({
               >
                 Adicionar um pouco de texto
               </button>
+              <button type="button" className="canva-font-link" onClick={() => setPanel("font")}>
+                <Type size={16} />
+                Trocar a letra da carta
+              </button>
+            </>
+          ) : null}
+          {panel === "photos" ? (
+            <>
+              <p className="canva-panel-title">Fotos</p>
+              {photoChoices}
             </>
           ) : null}
           {panel === "stickers" ? (
@@ -1189,7 +1262,7 @@ export function CanvaEditor({
               <p className="canva-panel-title">{panel === "font" ? "Fonte" : "Tamanho"}</p>
               {panel === "font" ? (
                 <p className="canva-panel-note">
-                  {selected && selected.kind !== "sticker"
+                  {selected && isText(selected)
                     ? "A fonte troca no texto selecionado."
                     : "Sem texto selecionado, a fonte vale para a página."}
                 </p>
@@ -1264,12 +1337,7 @@ export function CanvaEditor({
                       setActive(b.id);
                       setEditing(false);
                     }}
-                    onEdit={() => {
-                      if (b.kind === "sticker") return;
-                      setPageI(i);
-                      setActive(b.id);
-                      setEditing(true);
-                    }}
+                    onEdit={() => openBlock(b, i)}
                     onChange={(partial, record) => patchBlock(b.id, partial, i, record)}
                     onRemove={() => removeBlock(b.id, i)}
                     onGuides={setGuides}
@@ -1354,6 +1422,7 @@ export function CanvaEditor({
               onDuplicate={duplicateSelected}
               onRemove={removeSelected}
               onDone={clearSelection}
+              onOpen={() => openBlock(selected, pageI)}
             />
           </MeasuredBar>
         ) : null}
@@ -1396,13 +1465,13 @@ export function CanvaEditor({
           <Sticker size={20} />
           <span>Adesivos</span>
         </button>
-        <button type="button" className={cn(panel === "font" && "is-on")} onClick={() => togglePanel("font")}>
-          <Bold size={20} />
-          <span>Fonte</span>
+        <button type="button" className={cn(panel === "photos" && "is-on")} onClick={() => togglePanel("photos")}>
+          <Images size={20} />
+          <span>Fotos</span>
         </button>
-        <button type="button" onClick={openFull}>
-          <Maximize2 size={20} />
-          <span>Ampliar</span>
+        <button type="button" className={cn(voz && "is-on")} onClick={newVoice}>
+          <Mic size={20} />
+          <span>Voz</span>
         </button>
         <button type="button" className="canva-tabbar-next" disabled={!canContinue} onClick={onContinue}>
           Continuar
@@ -1434,6 +1503,7 @@ export function CanvaEditor({
                       onDuplicate={duplicateSelected}
                       onLayer={layerSelected}
                       onResetRotation={() => patchBlock(selected.id, { rotate: 0 })}
+                      onOpen={() => openBlock(selected, pageI)}
                     />
                   ) : null}
                   <button
@@ -1502,14 +1572,9 @@ export function CanvaEditor({
                             setActive(b.id);
                             setEditing(false);
                           }}
-                          onEdit={() => {
-                            if (b.kind === "sticker") return;
-                            setPageI(i);
-                            setActive(b.id);
-                            setEditing(true);
-                          }}
+                          onEdit={() => openBlock(b, i)}
                           onChange={(partial, record) => patchBlock(b.id, partial, i, record)}
-                    onRemove={() => removeBlock(b.id, i)}
+                          onRemove={() => removeBlock(b.id, i)}
                           onGuides={setGuides}
                         />
                       ))}
@@ -1550,6 +1615,7 @@ export function CanvaEditor({
                       [
                         ["design", "Design"],
                         ["stickers", "Adesivos"],
+                        ["photos", "Fotos"],
                         ["text", "Texto"],
                         ["font", "Fonte"],
                         ["size", "Tamanho"],
@@ -1578,7 +1644,7 @@ export function CanvaEditor({
                             <LetterThumb
                               src={d.src}
                               blocks={page?.blocks ?? []}
-                              ink={ink}
+                              ink={inkOf(d)}
                               font={design.fontFamily}
                               fromName={fromName}
                               toName={toName}
@@ -1601,6 +1667,7 @@ export function CanvaEditor({
                         </button>
                       </div>
                     ) : null}
+                    {panel === "photos" ? photoChoices : null}
                     {panel === "stickers" ? (
                       <>
                         <button type="button" className="canva-upload" onClick={() => uploadRef.current?.click()}>
@@ -1676,7 +1743,7 @@ export function CanvaEditor({
                   className="canva-picker-paper"
                   src={d.src}
                   blocks={page?.blocks ?? []}
-                  ink={ink}
+                  ink={inkOf(d)}
                   font={design.fontFamily}
                   fromName={fromName}
                   toName={toName}
@@ -1755,6 +1822,38 @@ export function CanvaEditor({
             document.body,
           )
         : null}
+      {voz ? (
+        <Suspense fallback={null}>
+          <GravadorVoz
+            aberto
+            onFechar={() => setVoz(null)}
+            onPronto={(gravado) => {
+              if (voz.id) patchBlock(voz.id, { voz: gravado });
+              else addBlock(vozBlock(gravado));
+              setVoz(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+      {carrossel ? (
+        <Suspense fallback={null}>
+          <CarrosselEstudio
+            aberto
+            valor={carrossel.id ? page?.blocks.find((b) => b.id === carrossel.id)?.carrossel : undefined}
+            onFechar={() => setCarrossel(null)}
+            onPronto={(novo) => {
+              if (carrossel.id) patchBlock(carrossel.id, { carrossel: novo });
+              else addBlock(carrosselBlock(novo, getLayout(novo.layout).proporcao));
+              setCarrossel(null);
+            }}
+          />
+        </Suspense>
+      ) : null}
+      {aviso ? (
+        <p className="canva-aviso" role="status">
+          {aviso}
+        </p>
+      ) : null}
       {confirmPage !== null ? (
         <ConfirmSheet
           title="Apagar esta página?"
@@ -1767,6 +1866,9 @@ export function CanvaEditor({
     </div>
   );
 }
+
+/** Cor da letra que se lê em cada papel. */
+const inkOf = (paper: { ink?: string }) => (paper.ink === "light" ? "#f6ede4" : "#1a1410");
 
 function LetterThumb({
   src,
@@ -1788,18 +1890,27 @@ function LetterThumb({
   return (
     <span className={cn("paper-preview", className)} style={{ backgroundImage: `url(${src})` }}>
       {fromName || toName ? (
-        <span className="paper-preview-names">
+        <span className="paper-preview-names" style={{ color: ink }}>
           {fromName || "…"} → {toName || "…"}
         </span>
       ) : null}
       {blocks.map((b) => {
         if (b.kind === "sticker" && b.src) {
           return (
-            <img
+            <FotoDaCarta
               key={b.id}
               src={b.src}
               alt=""
               className="paper-preview-bit"
+              style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }}
+            />
+          );
+        }
+        if (!isText(b)) {
+          return (
+            <span
+              key={b.id}
+              className={cn("paper-preview-bit", b.kind === "voz" ? "paper-preview-voz" : "paper-preview-carrossel")}
               style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%` }}
             />
           );
@@ -2092,24 +2203,24 @@ function Toolbar({
   onChange: (partial: Partial<TextBlock>) => void;
   onAlignPage: (where: "left" | "center" | "right" | "top" | "middle" | "bottom") => void;
 }) {
-  const isSticker = block?.kind === "sticker";
+  const isObject = Boolean(block && !isText(block));
   return (
     <div className={cn("canva-toolbar", disabled && !fontAlways && "is-off")}>
       {fontAlways ? (
         <FontPicker
           disabled={false}
-          value={block && block.kind !== "sticker" ? block.fontFamily || fallbackFont : fallbackFont}
+          value={block && !isObject ? block.fontFamily || fallbackFont : fallbackFont}
           fallback={fallbackFont}
           onChange={(fontFamily) => onChange({ fontFamily })}
         />
       ) : null}
-      {fontAlways || !isSticker ? (
+      {fontAlways || !isObject ? (
         <ColorWell
-          value={(block && block.kind !== "sticker" && block.color) || fallbackColor}
+          value={(block && !isObject && block.color) || fallbackColor}
           onChange={(color) => onChange({ color })}
         />
       ) : null}
-      {!isSticker ? (
+      {!isObject ? (
         <>
           {fontAlways ? null : (
           <FontPicker
@@ -2161,11 +2272,11 @@ function Toolbar({
             title="Espaçamento"
           />
         </>
-      ) : (
+      ) : block?.kind === "sticker" ? (
         <button type="button" disabled={disabled} className={cn(block?.flipX && "is-on")} onClick={() => onChange({ flipX: !block?.flipX })}>
           Espelhar
         </button>
-      )}
+      ) : null}
       <span className="canva-tool-split" />
       <button type="button" disabled={disabled} onClick={() => onAlignPage("left")} title="Alinhar à esquerda da página">
         <AlignHorizontalJustifyStart size={14} />
@@ -2194,7 +2305,7 @@ type PageAlign = "left" | "center" | "right" | "top" | "middle" | "bottom";
 /**
  * Barra de edição do celular: uma linha só, sem rolagem, que cabe a partir de 320px.
  * Texto: Cor · Alinhar · Ímã · Duplicar · Apagar · ✓ (fonte, tamanho e estilo ficam na aba Fonte).
- * Adesivo: Espelhar · Alinhar · Ímã · Duplicar · Apagar · ✓.
+ * Adesivo: Espelhar · Alinhar · Ímã · Duplicar · Apagar · ✓. Carrossel e recado: Editar ou Regravar no lugar.
  * "Alinhar" abre um painel pequeno acima da barra com o alinhamento do texto e na página.
  */
 function ContextBar({
@@ -2208,6 +2319,7 @@ function ContextBar({
   onDuplicate,
   onRemove,
   onDone,
+  onOpen,
 }: {
   block: TextBlock;
   fallbackColor: string;
@@ -2219,10 +2331,11 @@ function ContextBar({
   onDuplicate: () => void;
   onRemove: () => void;
   onDone: () => void;
+  onOpen: () => void;
 }) {
   const [alignOpen, setAlignOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const isSticker = block.kind === "sticker";
+  const isObject = !isText(block);
 
   useEffect(() => {
     if (!alignOpen) return;
@@ -2259,7 +2372,7 @@ function ContextBar({
     <div className="canva-ctx" ref={root}>
       {alignOpen ? (
         <div className="canva-ctx-pop" role="dialog" aria-label="Alinhar">
-          {!isSticker ? (
+          {!isObject ? (
             <>
               <p className="canva-ctx-pop-title">Texto</p>
               <div className="canva-ctx-pop-row">
@@ -2310,7 +2423,12 @@ function ContextBar({
         </div>
       ) : null}
       <div className="canva-ctx-row">
-        {isSticker ? (
+        {block.kind === "carrossel" || block.kind === "voz" ? (
+          <button type="button" className="canva-ctx-btn" onClick={onOpen}>
+            {block.kind === "voz" ? <Mic size={18} /> : <Images size={18} />}
+            <span>{block.kind === "voz" ? "Regravar" : "Editar"}</span>
+          </button>
+        ) : isObject ? (
           <button
             type="button"
             className={cn("canva-ctx-btn", block.flipX && "is-on")}
@@ -2564,16 +2682,23 @@ function SelectionActions({
   onRemove,
   onDuplicate,
   onResetRotation,
+  onOpen,
 }: {
   block: TextBlock;
   onRemove: () => void;
   onDuplicate: () => void;
+  onOpen: () => void;
   /** Ordem das camadas saiu da barra (ícones confundiam); a prop fica por compatibilidade. */
   onLayer?: (where: "front" | "back") => void;
   onResetRotation: () => void;
 }) {
   return (
     <div className="canva-sel-actions" role="group" aria-label="Elemento selecionado">
+      {block.kind === "carrossel" || block.kind === "voz" ? (
+        <button type="button" className="canva-icon-btn" title={block.kind === "voz" ? "Regravar" : "Editar fotos"} aria-label={block.kind === "voz" ? "Regravar" : "Editar fotos"} onClick={onOpen}>
+          {block.kind === "voz" ? <Mic size={14} /> : <Images size={14} />}
+        </button>
+      ) : null}
       <button type="button" className="canva-icon-btn" title="Duplicar" aria-label="Duplicar" onClick={onDuplicate}>
         <Copy size={14} />
       </button>
@@ -2609,6 +2734,8 @@ function GuideBase() {
 const RESIZE_HANDLES: ResizeHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 /** Texto: os cantos aumentam a letra; os lados só mudam onde a linha quebra. */
 const TEXT_HANDLES: ResizeHandle[] = ["nw", "ne", "e", "se", "sw", "w"];
+/** Recado de voz: cresce inteiro, sem deformar. */
+const VOICE_HANDLES: ResizeHandle[] = ["nw", "ne", "se", "sw"];
 
 type GestureKind = "move" | "rotate" | "pinch" | ResizeHandle;
 
@@ -2668,10 +2795,10 @@ function CanvasItem({
   const liveRef = useRef<Partial<TextBlock> | null>(null);
   const stopGesture = useRef<(() => void) | null>(null);
   const typed = useRef(false);
-  const isSticker = block.kind === "sticker" || Boolean(block.src && !block.text && block.kind !== "text");
+  const isObject = !isText(block) || Boolean(!block.kind && block.src && !block.text);
   const shown = live ? { ...block, ...live } : block;
   // Texto novo se ajusta ao conteúdo; ao mudar a largura à mão, vira caixa de largura fixa.
-  const fit = !isSticker && Boolean(block.fit) && live?.fit !== false;
+  const fit = !isObject && Boolean(block.fit) && live?.fit !== false;
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
@@ -2749,13 +2876,13 @@ function CanvasItem({
         x: now.x,
         y: now.y,
         // Largura fixa: usa o valor guardado, para não perder décimos a cada gesto.
-        w: !isSticker && now.fit === false && now.w ? now.w : w,
+        w: !isObject && now.fit === false && now.w ? now.w : w,
         h,
         rotate: now.rotate || 0,
         size: now.size,
         max,
         wrapped: el.offsetWidth >= (max / 100) * page.clientWidth - 1.5,
-        isFit: !isSticker && Boolean(now.fit),
+        isFit: !isObject && Boolean(now.fit),
       };
     };
     let from = snapshot();
@@ -2848,7 +2975,7 @@ function CanvasItem({
         const now = pair();
         const rotate = snapRotation(from.rotate + now.angle - pinch.angle, true);
         const wanted = now.dist / pinch.dist;
-        const s = isSticker
+        const s = isObject
           ? { k: Math.min(200 / from.w, Math.max(5 / from.w, wanted)) }
           : ((t) => ({ k: t.size / from.size, size: t.size }))(scaleText(from, wanted));
         const w = from.w * s.k;
@@ -2875,7 +3002,7 @@ function CanvasItem({
         showGuides(levelGuides(rotate, from));
       } else if (kind !== "pinch") {
         const corner = kind.length === 2;
-        if (!isSticker && corner) {
+        if (!isObject && corner) {
           // Canto do texto: a letra cresce junto com a caixa; o canto oposto fica parado.
           const r = resizeBox(from, kind, dx, dy, pw, ph, { keepRatio: true, minPct: 1 });
           const size = scaleText(from, r.w / from.w).size;
@@ -2884,9 +3011,9 @@ function CanvasItem({
           next = { size, w: back.w, h: back.h, x: back.x, y: back.y, ...wrap(k, back.w, back.x) };
         } else {
           // Adesivo/foto mantém a proporção nos cantos (Shift solta).
-          const r = resizeBox(from, kind, dx, dy, pw, ph, { keepRatio: isSticker && !last?.shiftKey, minPct: isSticker ? 4 : 8 });
+          const r = resizeBox(from, kind, dx, dy, pw, ph, { keepRatio: isObject && !last?.shiftKey, minPct: isObject ? 4 : 8 });
           // Lado do texto: muda só a largura; a altura acompanha as linhas.
-          next = isSticker
+          next = isObject
             ? { x: r.x, y: r.y, w: r.w, h: r.h }
             : { x: r.x, y: from.rotate ? r.y : from.y, w: r.w, h: 1, fit: false, maxW: undefined };
         }
@@ -2971,14 +3098,14 @@ function CanvasItem({
       }
       if (moved && result) {
         // Guarda a altura que o texto realmente ocupa depois de quebrar as linhas.
-        if (!isSticker) result.h = Math.round((el!.offsetHeight / page!.clientHeight) * 1000) / 10;
+        if (!isObject) result.h = Math.round((el!.offsetHeight / page!.clientHeight) * 1000) / 10;
         const size = { w: result.w ?? from.w, h: result.h ?? from.h };
         onChange({ ...result, ...clampBlockPosition(size, result.x ?? from.x, result.y ?? from.y) });
         return;
       }
       // Toque sem arrastar: no celular já entra no modo digitar (um toque só); no mouse,
       // o primeiro clique seleciona e o segundo (ou dois cliques) escreve.
-      if (!moved && kind0 === "move" && !wasEditing && !isSticker && ev.type === "pointerup" && (wasActive || ev.pointerType !== "mouse")) {
+      if (!moved && kind0 === "move" && !wasEditing && !isObject && ev.type === "pointerup" && (wasActive || ev.pointerType !== "mouse")) {
         // Foca ainda dentro do gesto: o iPhone só abre o teclado assim.
         const t = textRef.current;
         if (t) {
@@ -3028,7 +3155,7 @@ function CanvasItem({
         "canva-box",
         active && "is-active",
         editing && "is-editing",
-        isSticker ? "is-sticker" : "is-text",
+        isObject ? "is-sticker" : "is-text",
         live && "is-dragging",
         trash && "is-lixo",
         gesture && `is-gesto-${gesture.length < 3 ? "tamanho" : gesture}`,
@@ -3041,7 +3168,7 @@ function CanvasItem({
         // Texto antigo (sem "fit"): largura fixa e h como mínimo. Adesivo: caixa fixa.
         ...(fit
           ? { width: "max-content", maxWidth: `${fitMaxWidth(shown)}%` }
-          : isSticker
+          : isObject
             ? { width: `${shown.w}%`, height: `${shown.h}%` }
             : { width: `${shown.w}%`, minHeight: `${shown.h}%` }),
         transform: shown.rotate ? `rotate(${shown.rotate}deg)` : undefined,
@@ -3060,9 +3187,11 @@ function CanvasItem({
         onEdit();
       }}
     >
-      {isSticker ? (
-        <img
-          src={block.src}
+      {block.voz || block.carrossel ? (
+        <BlocoVivo block={shown} editando />
+      ) : isObject ? (
+        <FotoDaCarta
+          src={block.src ?? ""}
           alt=""
           className="canva-box-sticker"
           draggable={false}
@@ -3105,7 +3234,7 @@ function CanvasItem({
           redimensionar ou girar sem sair do texto. */}
       {active ? (
         <>
-          {(isSticker ? RESIZE_HANDLES : TEXT_HANDLES).map((h) => (
+          {(block.kind === "voz" ? VOICE_HANDLES : isObject ? RESIZE_HANDLES : TEXT_HANDLES).map((h) => (
             <i
               key={h}
               className={cn("canva-handle", `is-${h}`)}

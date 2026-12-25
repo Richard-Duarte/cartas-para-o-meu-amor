@@ -1,12 +1,18 @@
 import type React from "react";
 import { ANONYMOUS_MODE } from "@/lib/anonymous-mode";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { BlocoVivo } from "@/components/midia/BlocoVivo";
+import { FotoDaCarta } from "@/components/midia/FotoDaCarta";
+import type { Montagem, Som } from "@/lib/midia";
 import { realEffect } from "@/lib/envelopes";
 import { ensureLetterFonts } from "@/lib/letter-fonts";
 import { getDesign, type DesignId } from "@/lib/designs";
 import { downloadLetterPng } from "@/lib/download-letter";
-import { blockFontSize, fitMaxWidth, type LetterPage } from "@/lib/pages";
+import { blockFontSize, fitMaxWidth, isLive, type LetterPage } from "@/lib/pages";
 import { cn } from "@/lib/utils";
+
+const TocadorCarta = lazy(() => import("@/components/musica/TocadorCarta"));
+const MontagemNaCarta = lazy(() => import("@/components/montagem/MontagemNaCarta"));
 
 type Props = {
   designId: DesignId;
@@ -28,6 +34,11 @@ type Props = {
   /** false = envelope ainda fechado: segura a folha em branco até a carta aparecer. */
   effectOn?: boolean;
   onEffectDone?: () => void;
+  /** Música que começa quando a carta abre (`aberta`). */
+  music?: Som | null;
+  /** Vídeo de fotos, logo depois da carta. */
+  montage?: Montagem | null;
+  aberta?: boolean;
 };
 
 export function LetterDocument({
@@ -47,6 +58,9 @@ export function LetterDocument({
   effectId,
   effectOn = true,
   onEffectDone,
+  music,
+  montage,
+  aberta = false,
 }: Props) {
   const packRef = useRef<HTMLDivElement>(null);
   const design = getDesign(designId);
@@ -119,6 +133,11 @@ export function LetterDocument({
 
   return (
     <div className={cn("letter-read", className)}>
+      {music ? (
+        <Suspense fallback={null}>
+          <TocadorCarta som={music} aberta={aberta} />
+        </Suspense>
+      ) : null}
       <div ref={packRef} className="letter-pack" data-letter-ui="document">
         {sheets.map((page, i) => (
           <article
@@ -138,7 +157,7 @@ export function LetterDocument({
                 <div className="letter-sheet-stage">
                   {page.blocks.map((b) =>
                     b.kind === "sticker" && b.src ? (
-                      <img
+                      <FotoDaCarta
                         key={b.id}
                         src={b.src}
                         alt=""
@@ -156,7 +175,15 @@ export function LetterDocument({
                           event.currentTarget.style.display = "none";
                         }}
                       />
-                    ) : b.kind === "sticker" ? null : (
+                    ) : b.kind === "sticker" ? null : isLive(b) ? (
+                      <div
+                        key={b.id}
+                        className="letter-sheet-abs letter-sheet-vivo"
+                        style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, height: `${b.h}%`, transform: `rotate(${b.rotate || 0}deg)` }}
+                      >
+                        <BlocoVivo block={b} />
+                      </div>
+                    ) : (
                       <p
                         key={b.id}
                         className="letter-sheet-abs"
@@ -200,6 +227,11 @@ export function LetterDocument({
           </article>
         ))}
       </div>
+      {montage ? (
+        <Suspense fallback={null}>
+          <MontagemNaCarta montagem={montage} nomes={{ de: from, para: to }} podeBaixar={allowDownload} />
+        </Suspense>
+      ) : null}
       {effect && effectOn ? (
         <div className="letter-effect-bar" data-letter-ui="effect">
           {fx.done ? (

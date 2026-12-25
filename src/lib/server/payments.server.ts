@@ -13,6 +13,7 @@ import { env } from "@/lib/env.server";
 import { canBypassPayment, paymentsMode } from "@/lib/payments-mode";
 import { safeOrigin } from "@/lib/server/notices";
 import { sendServerPurchase } from "@/lib/server/attribution";
+import { extrasDoPedido } from "@/lib/server/midia.server";
 import { placeLetter, precheckLetter, resolveCoupon, type CheckoutInput } from "@/lib/server/shop";
 import { couponCut } from "@/lib/coupon-rules";
 import { ANONYMOUS_FEE_BRL, SCHEDULE_FEE_BRL } from "@/lib/delivery";
@@ -42,7 +43,7 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export async function serverCartTotal(
   sql: Sql,
   userId: string,
-  data: Pick<CheckoutInput, "templateId" | "messengerId" | "couponCode" | "anonymous" | "scheduled" | "useCredit" | "cartScheduled" | "envelopeId" | "sealId" | "effectId">,
+  data: Pick<CheckoutInput, "templateId" | "messengerId" | "couponCode" | "anonymous" | "scheduled" | "useCredit" | "cartScheduled" | "envelopeId" | "sealId" | "effectId" | "pagesJson" | "musicJson" | "montageJson">,
 ) {
   const m = await sql<{ price_brl: number }>`select price_brl from messengers_catalog where id = ${data.messengerId} limit 1`;
   if (!m[0]) throw new Error("Mensageiro indisponível.");
@@ -70,7 +71,7 @@ export async function serverCartTotal(
   }
   if (data.anonymous) total += settings.get("anonymous_fee") ?? ANONYMOUS_FEE_BRL;
   if (data.cartScheduled || data.scheduled) total += settings.get("schedule_fee") ?? SCHEDULE_FEE_BRL;
-  total += extrasTotal(data, extraPrices);
+  total += extrasTotal({ ...data, ...extrasDoPedido(data) }, extraPrices);
   total = round2(total);
   if (data.couponCode) {
     // Regras (AMOR: login, 2º envio, 1x por conta) conferidas aqui. Cupom comum inválido = sem desconto.

@@ -116,7 +116,7 @@ function TrackPage() {
         if (r.letter) {
           let mapped = letterFromRecord(r.letter);
           // Aparelho de quem escreveu, sem login: o texto que já está aqui continua valendo.
-          if (mapped.sealed && local && !local.sealed && local.pages?.length) mapped = { ...mapped, sealed: false, pages: local.pages, body: local.body };
+          if (mapped.sealed && local && !local.sealed && local.pages?.length) mapped = { ...mapped, sealed: false, pages: local.pages, body: local.body, music: local.music, montage: local.montage };
           rememberLetter(mapped);
           setLetter(mapped);
         } else if (!local) setLetter(null);

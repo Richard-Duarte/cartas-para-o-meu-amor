@@ -1,6 +1,6 @@
 /**
- * Envelopes, selos e efeitos de abertura: nomes e preços.
- * O desenho em 3D fica em components/delivery/envelope3d.js (mesmos ids).
+ * Envelopes, selos, efeitos de abertura e o que vai junto com a carta (música, vídeo de fotos,
+ * carrossel): nomes e preços. O desenho em 3D fica em components/delivery/envelope3d.js (mesmos ids).
  * Preço mostrado = preço cobrado: o servidor usa esta mesma lista mais os ajustes
  * gravados em app_settings.extras_precos (painel), nunca o valor que vem do navegador.
  */
@@ -48,8 +48,35 @@ export const EFFECTS: Extra[] = [
   { id: "borboletas", name: "Borboletas", tagline: "Um bando pousa, e onde pousa nasce uma palavra.", priceBrl: 5.9 },
 ];
 
-export type ExtraKind = "envelope" | "selo" | "efeito";
-const LISTS: Record<ExtraKind, Extra[]> = { envelope: ENVELOPES, selo: SEALS, efeito: EFFECTS };
+/** Música que toca com a carta aberta. O preço é por fonte: o painel pode mudar um sem mexer nos outros. */
+export const MUSICAS: Extra[] = [
+  { id: "nenhuma", name: "Sem música", tagline: "A carta abre em silêncio.", priceBrl: 0 },
+  { id: "trilha", name: "Trilha da casa", tagline: "Toca quando a carta abre.", priceBrl: 2 },
+  { id: "youtube", name: "Música do YouTube", tagline: "Toca quando a carta abre.", priceBrl: 2 },
+  { id: "audio", name: "Áudio seu", tagline: "Toca quando a carta abre.", priceBrl: 2 },
+];
+
+export const MONTAGENS: Extra[] = [
+  { id: "nenhuma", name: "Sem vídeo", tagline: "Só a carta.", priceBrl: 0 },
+  { id: "video", name: "Vídeo de fotos", tagline: "Montagem romântica com música, junto da carta.", priceBrl: 19.9 },
+];
+
+export const CARROSSEIS: Extra[] = [
+  { id: "nenhum", name: "Sem carrossel", tagline: "Só o papel.", priceBrl: 0 },
+  { id: "fotos", name: "Carrossel de fotos", tagline: "Fotos que trocam sozinhas na folha.", priceBrl: 0 },
+];
+
+/** O que se escolhe no estúdio 3D. */
+export type StudioKind = "envelope" | "selo" | "efeito";
+export type ExtraKind = StudioKind | "musica" | "montagem" | "carrossel";
+const LISTS: Record<ExtraKind, Extra[]> = {
+  envelope: ENVELOPES,
+  selo: SEALS,
+  efeito: EFFECTS,
+  musica: MUSICAS,
+  montagem: MONTAGENS,
+  carrossel: CARROSSEIS,
+};
 export type ExtraPrices = Record<string, number>;
 
 let overrides: ExtraPrices = {};
@@ -89,13 +116,24 @@ export function extraPrice(kind: ExtraKind, id: string | null | undefined, price
   return prices[`${kind}:${extra.id}`] ?? extra.priceBrl;
 }
 
-export type ExtrasChoice = { envelopeId?: string | null; sealId?: string | null; effectId?: string | null };
+export type ExtrasChoice = {
+  envelopeId?: string | null;
+  sealId?: string | null;
+  effectId?: string | null;
+  /** O que está mesmo na carta (ver extrasDaCarta em lib/midia): id em MUSICAS, MONTAGENS e CARROSSEIS. */
+  musicId?: string | null;
+  montageId?: string | null;
+  carouselId?: string | null;
+};
 
 export function extrasTotal(choice: ExtrasChoice, prices: ExtraPrices = overrides) {
   return (
     extraPrice("envelope", choice.envelopeId, prices) +
     extraPrice("selo", choice.sealId, prices) +
-    extraPrice("efeito", choice.effectId, prices)
+    extraPrice("efeito", choice.effectId, prices) +
+    extraPrice("musica", choice.musicId, prices) +
+    extraPrice("montagem", choice.montageId, prices) +
+    extraPrice("carrossel", choice.carouselId, prices)
   );
 }
 
