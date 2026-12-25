@@ -268,7 +268,7 @@ export function criarEnvelope({ envelopeId = 'classico', sealId = 'coracao', let
  * Troca o envelope do modelo pelo escolhido: mede o original (centro, lados, lado do selo) e
  * prende o novo no mesmo osso, na mesma posição. Devolve o grupo (ou null se o modelo não tem).
  */
-export function vestirEnvelope(original, mini, { giro = 0, curva = 0, escala = 1, afasta = 0, desce = 0 } = {}) {
+export function vestirEnvelope(original, mini, { giro = 0, curva = 0, escala = 1, afasta = 0, desce = 0, lado = 0 } = {}) {
   if (!original) return null; const malhas = []; original.traverse((o) => { if (o.isMesh) malhas.push(o); }); if (!malhas.length) return null;
   const ref = malhas[0], P = [], selo = [], v = new THREE.Vector3(); original.updateWorldMatrix(true, true); const inv = new THREE.Matrix4().copy(ref.matrixWorld).invert();
   for (const m of malhas) { const mx = m.isSkinnedMesh ? m.bindMatrix : new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld); const p = m.geometry.attributes.position; const eSelo = /seal/i.test(m.material && m.material.name || ''); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mx); (eSelo ? selo : P).push(v.clone()); } }
@@ -281,7 +281,7 @@ export function vestirEnvelope(original, mini, { giro = 0, curva = 0, escala = 1
   const lim = (e) => { let a = 1e9, b = -1e9; for (const p of P) { const d = p.dot(e); a = Math.min(a, d); b = Math.max(b, d); } return [a, b]; };
   if (selo.length) { const s = selo.reduce((q, p) => q.add(p), new THREE.Vector3()).multiplyScalar(1 / selo.length).sub(c); if (s.dot(Z) < 0) { Z.negate(); X.negate(); } }
   const lx = lim(X), ly = lim(Y), lz = lim(Z); const centro = new THREE.Vector3().addScaledVector(X, (lx[0] + lx[1]) / 2).addScaledVector(Y, (ly[0] + ly[1]) / 2).addScaledVector(Z, (lz[0] + lz[1]) / 2);
-  const k = ((lx[1] - lx[0]) / EW) * escala; centro.addScaledVector(Z, afasta * k); centro.y -= desce * (ly[1] - ly[0]);
+  const k = ((lx[1] - lx[0]) / EW) * escala; centro.addScaledVector(Z, afasta * k).addScaledVector(X, lado * k); centro.y -= desce * (ly[1] - ly[0]);
   const quadro = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(centro); if (giro) quadro.multiply(new THREE.Matrix4().makeRotationZ(giro)); quadro.scale(new THREE.Vector3(k, k, k));
   const g = new THREE.Group(); g.name = 'EnvelopeCarregado'; g.matrixAutoUpdate = false; g.matrix.copy(base).multiply(quadro); g.add(mini.grupo); osso.add(g);
   malhas.forEach((m) => (m.visible = false)); g.userData.eixos = { X: X.toArray(), Y: Y.toArray(), Z: Z.toArray(), k }; return g;

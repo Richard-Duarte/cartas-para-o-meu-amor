@@ -162,8 +162,8 @@ for (const cl of gltf.animations) for (const tr of cl.tracks) { const v = tr.val
   if (c === 4 && /quaternion/.test(tr.name)) { const l = Math.hypot(v[0], v[1], v[2], v[3]) || 1; for (let k = 0; k < 4; k++) v[k] /= l; } }
 const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
 const ESCOLHA = options.escolha || {}; const carregados = [];
-/** Ajuste fino do envelope em cada animal (giro para a aba ficar em pé, folga do corpo). */
-const VESTE = { horse: { desce: 0.5, afasta: -0.06 }, donkey: { desce: 0.5, afasta: -0.06 } }; // metade da carta dentro da bolsa
+/** Ajuste fino do envelope em cada animal: metade da carta dentro da bolsa. No cavalo a carta do modelo ficava dentro do corpo, atrás da alça. */
+const VESTE = { horse: { desce: 0.5, afasta: 0.47, lado: -1.28 }, donkey: { desce: 0.5, afasta: -0.06 } };
 const mostraEnvelope = (inst, v) => { const e = inst && inst.envelope; if (!e) return; if (e.userData.novo) e.userData.novo.visible = v; else e.visible = v; };
 function instance(renderer) {
   const root = skClone(gltf.scene); root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
@@ -1050,6 +1050,7 @@ window.__demo = { vivo: () => vivo, vista, chega: () => { arrived = true; progre
   bigMeshes: () => { const out = []; ss.traverseVisible((o) => { if (o.isMesh && !o.isSkinnedMesh) { const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3; if (t > 5000) { g.computeBoundingBox(); out.push([Math.round(t), g.boundingBox.min.toArray().map((x) => +x.toFixed(1)), g.boundingBox.max.toArray().map((x) => +x.toFixed(1)), g.attributes.position.count]); } } }); return out; },
   sceneStats: () => { const out = []; ss.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isSprite) { const g = o.geometry; const t = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); out.push([o.type, o.name || o.parent?.name || '', Math.round(t * (o.isInstancedMesh ? o.count : 1)), o.material?.type, o.material?.transparent ? 'T' : '', o.castShadow ? 'cs' : '', o.material?.color?.getHexString(), o.material?.uuid?.slice(0,4), o.parent === SET.root ? 'root' : (o.parent?.type + ':' + (o.parent?.parent === SET.root ? 'root' : 'deep')), !!o.material?.map]); } }); return out.sort((a, b) => b[2] - a[2]); },
   lid: (k) => { forceLid = k; setLids(k); }, lidU: () => lids.map((l) => { const u = l.material && l.material.userData && l.material.userData.uClose; return u && typeof u === 'object' ? u.value : u; }), fidget: (i) => playFidget(i), lids: () => [lids.length, EYES ? EYES.eyes.map((e) => e.refined || 0) : []], lidInfo: () => lids.map((l) => { const b = new THREE.Box3().setFromObject(l); return [l.type, l.visible, l.parent && l.parent.name, b.getCenter(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3)), b.getSize(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3))]; }),
+  cena: () => ({ THREE, ss, scam, perch, orbit, sr, SET }),
   info: () => ({ calls: sr.info.render.calls, tris: sr.info.render.triangles, geo: sr.info.memory.geometries, tex: sr.info.memory.textures }),
 };
 return () => {
