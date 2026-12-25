@@ -29,4 +29,4 @@ export const recusa = () =>
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
   });
 /** Pastas de `public/` com arte, sons e modelos: só o próprio site pode pedir. Pasta nova de arte entra aqui. */
-export const PASTAS_ARTE = ["assets", "designs", "efeitos", "env", "envelope", "envelopes", "jornada", "media", "messengers", "models", "selos", "snd", "stickers", "trilhas"];
+export const PASTAS_ARTE = ["assets", "designs", "efeitos", "env", "envelope", "envelopes", "jornada", "media", "messengers", "models", "selos", "snd", "stickers", "surpresas", "trilhas"];

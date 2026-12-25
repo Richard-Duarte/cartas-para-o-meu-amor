@@ -103,6 +103,25 @@ function pgliteBootstrapPlugin(): Plugin {
 }
 
 /**
+ * O PGlite (17 MB) é o banco da prévia local. No navegador nunca roda, mas os arquivos dele iam para a pasta pública;
+ * na função da Netlify também não: sem DATABASE_URL, o erro diz o que falta.
+ */
+function semPglitePlugin(): Plugin {
+  const VAZIO = "\0sem-pglite";
+  return {
+    name: "cartas:sem-pglite",
+    apply: "build",
+    enforce: "pre",
+    resolveId(id) {
+      if (id === "@electric-sql/pglite" && (NA_NETLIFY || this.environment.name === "client")) return VAZIO;
+    },
+    load(id) {
+      if (id === VAZIO) return `export class PGlite { constructor() { throw new Error("Falta DATABASE_URL: o site publicado precisa do Postgres."); } }`;
+    },
+  };
+}
+
+/**
  * Live-preview OAuth popup — handled HERE so the agent never has to create a
  * `/auth/popup` route (and cannot break it by scaffolding a React page that
  * paints the full app shell in the popup).
@@ -211,6 +230,7 @@ export default defineConfig(({ command, isPreview }) => ({
   define: { __APP_BUILD__: JSON.stringify(VERSAO) },
   plugins: [
     pgliteBootstrapPlugin(),
+    semPglitePlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
     // Dev-only /__app-env, read by scripts/check-auth-invariant.mjs.
