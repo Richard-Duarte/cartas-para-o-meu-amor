@@ -80,12 +80,23 @@ const FAZ = {
       const I = Uint16Array.from(idx.flatMap(([a, b, c]) => (lado < 0 ? [a, c, b] : [a, b, c]))), q = no.getMesh().listPrimitives()[0]; for (const s of q.listSemantics()) q.setAttribute(s, null);
       q.setAttribute('POSITION', novo(oP, 'VEC3')).setAttribute('NORMAL', novo(oN, 'VEC3')).setAttribute('COLOR_0', novo(oC, 'VEC4', true)).setAttribute('JOINTS_0', novo(oJ, 'VEC4')).setAttribute('WEIGHTS_0', novo(oW, 'VEC4')).setAttribute('_PELO', novo(oL, 'VEC4', true)).setAttribute('_PENTE', novo(oT, 'VEC4', true)).setIndices(novo(I, 'SCALAR')); total.push(n + 'v ' + idx.length + 't');
     }
-    // formas: parado, a asa de voo fica recolhida o tempo todo; antes cada clipe repetia, no começo, as formas do bater de asas
-    const nf = pr.listTargets().length, so = (o) => Array.from({ length: nf }, (_, i) => o[i] || 0), TUCK = nf - 1, nomeCorpo = corpo.getName();
-    for (const cl of Object.values(clipes)) { const nm = cl.getName(), [a, b] = tempos(cl); if (nm === 'Travel' || nm === 'Glide' || nm === 'Arrive') continue; trilha(cl, nomeCorpo, 'weights', [[a, so({ [TUCK]: 1 })], [b, so({ [TUCK]: 1 })]]); }
+    // formas: só `RootTuck` fica. As outras dez tentavam corrigir a raiz da asa e criavam um retângulo de papel no voo e no pouso;
+    // além disso cada clipe repetia, no começo, as formas do bater de asas.
+    for (const t of pr.listTargets().slice(0, -1)) pr.removeTarget(t); corpo.getMesh().setWeights([0]).setExtras({ ...corpo.getMesh().getExtras(), targetNames: ['RootTuck'] });
+    const FECHA = [[2.46, 0, 0], [2.52, 0.34, 0], [2.58, 0.7, 0.3], [2.64, 0.93, 0.75], [2.7, 1.03, 1], [2.78, 1.015, 1], [2.88, 1, 1]]; // [tempo, asa dobrada, asa de voo recolhida]
+    for (const cl of Object.values(clipes)) { const nm = cl.getName(), [a, b] = tempos(cl), voa = nm === 'Travel' || nm === 'Glide'; trilha(cl, corpo.getName(), 'weights', nm === 'Arrive' ? [[a, [0]], ...FECHA.map(([t, , r]) => [t, [r]]), [b, [1]]] : [[a, [voa ? 0 : 1]], [b, [voa ? 0 : 1]]]); }
+    // na chegada a asa dobrada nasce no ombro e corre para trás, em vez de brotar do meio do corpo
+    for (const [osso, lado] of [['FW', 1], ['FW_R', -1]]) { const S = superficie(lado), [z, th] = fluxo(0.5, -0.3), om = S.pt(z, th), pai = J.find((j) => j.listChildren().includes(nos[osso])), W = pai.getWorldMatrix(), e2 = W[0] ** 2 + W[1] ** 2 + W[2] ** 2, d = [om[0] * lado - W[12], om[1] - W[13], om[2] - W[14]], loc = [0, 1, 2].map((c) => (W[c * 4] * d[0] + W[c * 4 + 1] * d[1] + W[c * 4 + 2] * d[2]) / e2), C = canal(clipes.Arrive, osso, 'translation').getSampler().getOutput().getElement(0, []), [a, b] = tempos(clipes.Arrive);
+      const em = (k) => C.map((x, q) => x + (1 - k) * (loc[q] - x)); trilha(clipes.Arrive, osso, 'scale', [[a, [0, 0, 0]], ...FECHA.map(([t, k]) => [t, [k, k, k]]), [b, [1, 1, 1]]]); trilha(clipes.Arrive, osso, 'translation', [[a, em(0)], ...FECHA.map(([t, k]) => [t, em(k)]), [b, C]]); }
     console.log('asas', total.join(' · '));
   },
-  pigeon() {},
+  pigeon() {
+    // o leque sai do meio das costas; girado para baixo no osso da raiz, ele cobre o uropígio e some na cauda
+    const osso = nos.bone_29, [PARADO, VOO] = (process.env.GRAUS || '65,60').split(',').map(Number); posar(clipes.Idle_Wait, 1.5); const pai = root.listNodes().find((n) => n.listChildren().includes(osso)), Wp = pai.getWorldRotation();
+    const eixo = (() => { const v = qm(qm(qi(Wp), [1, 0, 0, 0]), Wp); return nor(v.slice(0, 3)); })();
+    for (const cl of Object.values(clipes)) { const g = (/^(Travel|Glide)$/.test(cl.getName()) ? VOO : PARADO) * -G, q = [...eixo.map((x) => x * Math.sin(g / 2)), Math.cos(g / 2)], c = canal(cl, 'bone_29', 'rotation'), S = c.getSampler(), T = S.getInput().getArray(); trilha(cl, 'bone_29', 'rotation', [...T].map((t, i) => [t, qm(q, S.getOutput().getElement(i, []))])); }
+    console.log('leque', PARADO, VOO);
+  },
 };
 FAZ[ID]();
 for (const e of root.listExtensionsUsed()) if (/draco|meshopt/.test(e.extensionName)) e.dispose();

@@ -36,7 +36,7 @@ const SHELL = `
 
 export async function mountDeliveryPreview(root, options) {
 /** Versão dos .glb (troque quando um modelo mudar) para não usar a cópia antiga do cache. */
-const MODEL_VERSION = 4;
+const MODEL_VERSION = 5;
 /** Reduz texturas acima de `max` px (mantém proporção) antes de subir para a GPU. */
 function capTextures(obj, max) {
   const seen = new Set();
