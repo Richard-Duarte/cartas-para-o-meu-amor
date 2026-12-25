@@ -1,5 +1,6 @@
 import { ChevronRight, Film, Music2 } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
+import { Folha, useFecharFolha } from "@/components/app/Folha";
 import { formatBrl } from "@/lib/cart";
 import { extraPrice, getExtra } from "@/lib/envelopes";
 import { duracaoDoTrecho, type Montagem, type Som } from "@/lib/midia";
@@ -31,7 +32,7 @@ export function PassoSurpresas({ music, onMusic, montage, onMontage, nomes }: Pr
         <p className="mt-2 max-w-xl text-muted">Você escolhe se quer. A carta já está pronta para seguir.</p>
       </div>
       <section className={cn("surpresa", music && "tem")}>
-        <button type="button" className="surpresa-topo" aria-expanded={aberto === "musica"} onClick={() => setAberto(aberto === "musica" ? null : "musica")}>
+        <button type="button" className="surpresa-topo" aria-haspopup="dialog" onClick={() => setAberto("musica")}>
           <span className="surpresa-icone" aria-hidden="true">
             <Music2 size={22} />
           </span>
@@ -42,16 +43,9 @@ export function PassoSurpresas({ music, onMusic, montage, onMontage, nomes }: Pr
           <span className="surpresa-preco">{formatBrl(extraPrice("musica", music?.fonte ?? "trilha"))}</span>
           <ChevronRight size={18} aria-hidden="true" className="surpresa-seta" />
         </button>
-        {aberto === "musica" ? (
-          <div className="surpresa-corpo">
-            <Suspense fallback={<p className="text-muted">Abrindo…</p>}>
-              <EscolheMusica valor={music} onChange={onMusic} contexto="carta" />
-            </Suspense>
-          </div>
-        ) : null}
       </section>
       <section className={cn("surpresa", montage && "tem")}>
-        <button type="button" className="surpresa-topo" onClick={() => setAberto("video")}>
+        <button type="button" className="surpresa-topo" aria-haspopup="dialog" onClick={() => setAberto("video")}>
           <span className="surpresa-icone" aria-hidden="true">
             <Film size={22} />
           </span>
@@ -63,11 +57,27 @@ export function PassoSurpresas({ music, onMusic, montage, onMontage, nomes }: Pr
           <ChevronRight size={18} aria-hidden="true" className="surpresa-seta" />
         </button>
       </section>
+      {aberto === "musica" ? (
+        <Folha aberta onFechar={() => setAberto(null)} titulo="Música da carta" rodape={<Pronto />}>
+          <Suspense fallback={<p className="text-muted">Abrindo…</p>}>
+            <EscolheMusica valor={music} onChange={onMusic} contexto="carta" />
+          </Suspense>
+        </Folha>
+      ) : null}
       {aberto === "video" ? (
         <Suspense fallback={null}>
           <MontagemEstudio valor={montage} onChange={onMontage} nomes={nomes} onFechar={() => setAberto(null)} />
         </Suspense>
       ) : null}
     </div>
+  );
+}
+
+function Pronto() {
+  const fechar = useFecharFolha();
+  return (
+    <button type="button" className="min-h-12 w-full rounded-full bg-rose px-8 text-paper" onClick={() => fechar()}>
+      Pronto
+    </button>
   );
 }

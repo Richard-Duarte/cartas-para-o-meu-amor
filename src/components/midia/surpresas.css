@@ -43,12 +43,6 @@
   font-weight: 600;
   white-space: nowrap;
 }
-.surpresa-topo[aria-expanded="true"] .surpresa-seta {
-  rotate: 90deg;
-}
-.surpresa-corpo {
-  padding: 0 1rem 1rem;
-}
 /* Pagar: fotos e áudios subindo. */
 .envio-midia {
   display: grid;

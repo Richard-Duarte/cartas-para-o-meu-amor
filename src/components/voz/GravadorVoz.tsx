@@ -1,3 +1,4 @@
+import { Folha } from "@/components/app/Folha";
 import type { Voz } from "@/lib/pages";
 
 type Props = {
@@ -9,12 +10,9 @@ type Props = {
 };
 
 export default function GravadorVoz({ aberto, onFechar }: Props) {
-  if (!aberto) return null;
   return (
-    <div role="dialog" aria-label="Gravar recado de voz">
-      <button type="button" onClick={onFechar}>
-        Fechar
-      </button>
-    </div>
+    <Folha aberta={aberto} onFechar={onFechar} titulo="Recado de voz">
+      <p>Em construção.</p>
+    </Folha>
   );
 }

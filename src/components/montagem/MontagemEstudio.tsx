@@ -1,3 +1,4 @@
+import { Folha } from "@/components/app/Folha";
 import type { Montagem } from "@/lib/midia";
 
 type Props = {
@@ -11,10 +12,8 @@ type Props = {
 /** Estúdio do vídeo de fotos: escolher e ordenar fotos, estilo, textos, música e trecho, com prévia. */
 export default function MontagemEstudio({ onFechar }: Props) {
   return (
-    <div role="dialog" aria-label="Vídeo de fotos">
-      <button type="button" onClick={onFechar}>
-        Fechar
-      </button>
-    </div>
+    <Folha aberta onFechar={onFechar} titulo="Vídeo de fotos" modo="tela">
+      <p>Em construção.</p>
+    </Folha>
   );
 }
