@@ -5905,7 +5905,7 @@ html {
     );
   }
 
-  /* Barra de ferramentas no polegar: Papel · Texto · Adesivos · Fonte · Ampliar · Continuar */
+  /* Barra de ferramentas no polegar: Papel · Texto · Adesivos · Fotos · Voz · Continuar */
   .canva-tabbar {
     position: relative;
     z-index: 45;

@@ -2903,6 +2903,7 @@ function CanvasItem({
     const bin = pointerType === "mouse" ? null : document.querySelector<HTMLElement>(".canva-lixeira");
     const binAt = bin?.getBoundingClientRect();
     let overBin = false;
+    let binReady = !binAt || Math.hypot(first.x - binAt.left - binAt.width / 2, first.y - binAt.top - binAt.height / 2) > 64;
 
     const pair = () => {
       const [p, q] = [fingers.get(main)!, fingers.get(second!)!];
@@ -2941,7 +2942,10 @@ function CanvasItem({
       if (!bin || !binAt) return;
       const bx = binAt.left + binAt.width / 2;
       const by = binAt.top + binAt.height / 2;
-      const on = Math.hypot(x - bx, y - by) < (overBin ? 64 : 46);
+      const near = Math.hypot(x - bx, y - by);
+      // Elemento no pé da folha: a alça já nasce perto da lixeira. Ela só vale depois que o dedo saiu dali.
+      if (near > 64) binReady = true;
+      const on = binReady && near < (overBin ? 64 : 46);
       if (on !== overBin) {
         overBin = on;
         bin.classList.toggle("is-sobre", on);
@@ -3031,19 +3035,25 @@ function CanvasItem({
       }
     };
 
-    const addSecond = (f: Finger) => {
+    const addSecond = (f: Finger, fresh = false) => {
       second = f.id;
       fingers.set(f.id, { x: f.x, y: f.y });
-      from = snapshot();
+      if (!fresh) from = snapshot();
       pinch = pair();
       kind = "pinch";
       setGestureKind("pinch");
     };
 
     const onDown = (ev: PointerEvent) => {
-      if (ev.pointerType !== "touch" || second !== null || ev.pointerId === main || (kind !== "move" && kind !== "rotate")) return;
+      if (ev.pointerType !== "touch" || second !== null || ev.pointerId === main || kind === "pinch") return;
       ev.stopPropagation();
-      addSecond({ id: ev.pointerId, x: ev.clientX, y: ev.clientY });
+      // Num elemento pequeno o primeiro dedo da pinça cai numa alça: o que ela esticou até aqui não vale.
+      const onHandle = kind !== "move" && kind !== "rotate";
+      if (onHandle) {
+        liveRef.current = null;
+        setLive(null);
+      }
+      addSecond({ id: ev.pointerId, x: ev.clientX, y: ev.clientY }, onHandle);
     };
 
     const onMove = (ev: PointerEvent) => {
