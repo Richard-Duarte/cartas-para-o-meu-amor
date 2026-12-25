@@ -3,7 +3,7 @@
 import { Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatMoney } from "@/lib/cart";
-import { MESSENGERS, maxSpeedLabel, messengerPhoto } from "@/lib/messengers";
+import { MESSENGERS, maxSpeedLabel, messengerPortrait } from "@/lib/messengers";
 
 function TiltCard({
   name,
@@ -291,7 +291,7 @@ export function MessengerShowcase() {
                 flavor={m.flavor}
                 price={m.basePriceBrl}
                 speed={maxSpeedLabel(m.id)}
-                src={messengerPhoto(m.id)}
+                src={messengerPortrait(m.id)}
               />
             </div>
           ))}

@@ -264,6 +264,12 @@ export function messengerPhoto(id: MessengerId) {
   return src;
 }
 
+/** Retrato da vitrine "Escolha quem leva": a arte original de cada mensageiro. Foto enviada pelo admin continua valendo. */
+export function messengerPortrait(id: MessengerId) {
+  const src = MESSENGERS.find((x) => x.id === id)?.photoSrc;
+  return !src || LEGACY_PHOTO.test(src) ? `/messengers/retrato/${id}.webp` : src;
+}
+
 /** Capa do vídeo de prévia: o primeiro quadro original, que tem o mesmo fundo do vídeo. */
 export function messengerPoster(id: MessengerId) {
   const m = MESSENGERS.find((x) => x.id === id);

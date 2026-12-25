@@ -1,4 +1,3 @@
-import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { formatMoney } from "@/lib/cart";
 import { SECOND_SEND_CODE } from "@/lib/coupon-rules";
@@ -19,12 +18,6 @@ export function Perguntas() {
       </>,
     ],
     ["Como eu pago?", "Com Pix ou cartão, pelo Mercado Pago. A carta parte assim que o pagamento é aprovado."],
-    [
-      "E se eu me arrepender?",
-      <>
-        Você pode pedir o arrependimento em até 7 dias da compra. O passo a passo está nos <Link to="/termos">Termos de Uso</Link>.
-      </>,
-    ],
   ];
   return (
     <section className="perguntas" aria-labelledby="perguntas-titulo">
