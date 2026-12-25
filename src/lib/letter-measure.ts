@@ -28,7 +28,7 @@ export type SheetWord = {
 };
 export type SheetPicture = {
   kind: "picture";
-  img: HTMLImageElement;
+  img: HTMLImageElement | HTMLCanvasElement;
   x: number;
   y: number;
   w: number;
@@ -91,6 +91,14 @@ export function measureSheet(article: HTMLElement): Sheet {
         const w = el.naturalWidth * s;
         const h = el.naturalHeight * s;
         items.push({ kind: "picture", img: el, x: cx - w / 2, y: cy - h / 2, w, h, rot, flip: /scaleX\(-1\)/.test(el.dataset.t ?? "") || el.dataset.flip === "1", cx, cy, line });
+        continue;
+      }
+      if (el.classList.contains("letter-sheet-vivo")) {
+        // Recado de voz e carrossel: na folha desenhada vale a cara deles parados.
+        const parado = el.querySelector<HTMLCanvasElement>("canvas[data-parado]");
+        if (parado?.dataset.parado !== "pronto") continue;
+        line++;
+        items.push({ kind: "picture", img: parado, x: cx - r.width / 2, y: cy - r.height / 2, w: r.width, h: r.height, rot, flip: false, cx, cy, line });
         continue;
       }
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -237,7 +245,10 @@ export function drawPaper(g: CanvasRenderingContext2D, paper: HTMLImageElement |
 
 /** Espera fontes e imagens da folha (com teto de tempo) antes de medir. */
 export async function sheetReady(article: HTMLElement, ms = 3500) {
-  const wait = new Promise<void>((r) => setTimeout(r, ms));
+  const fim = Date.now() + ms;
+  // Fotos da pessoa ainda sem endereço e desenhos de voz e carrossel ainda não prontos.
+  while (Date.now() < fim && article.querySelector('img[data-midia]:not([src]), canvas[data-parado]:not([data-parado="pronto"])')) await new Promise((r) => setTimeout(r, 40));
+  const wait = new Promise<void>((r) => setTimeout(r, Math.max(0, fim - Date.now())));
   const imgs = [...article.querySelectorAll("img")].map((i) => (i.complete ? null : new Promise((r) => { i.addEventListener("load", r, { once: true }); i.addEventListener("error", r, { once: true }); })));
   const fams = [...article.querySelectorAll<HTMLElement>("p, em"), article].map((el) => getComputedStyle(el).fontFamily);
   await Promise.race([Promise.all([...imgs, loadLetterFonts(fams).then(() => document.fonts?.ready)]), wait]);

@@ -1,6 +1,13 @@
 export type TextAlign = "left" | "center" | "right" | "justify";
 export type VAlign = "top" | "middle" | "bottom";
-export type BlockKind = "text" | "sticker";
+export type BlockKind = "text" | "sticker" | "voz" | "carrossel";
+
+/** Recado de voz: o arquivo fica em lib/midia; aqui vão a duração (s) e os picos da onda (0 a 100). */
+export type Voz = { id: string; s: number; picos: number[] };
+
+/** Carrossel de fotos: troca sozinho a cada `segundos`. O desenho de cada layout fica em components/carrossel. */
+export type FotoCarrossel = { id: string; w: number; h: number };
+export type Carrossel = { fotos: FotoCarrossel[]; layout: string; segundos: 3 | 5 | 10 };
 
 export type TextBlock = {
   id: string;
@@ -27,7 +34,18 @@ export type TextBlock = {
   fit?: boolean;
   /** Onde a linha quebra (% da folha) depois de mover ou aumentar: cresce com a letra, então as linhas não mudam. */
   maxW?: number;
+  voz?: Voz;
+  carrossel?: Carrossel;
 };
+
+/** Texto? O resto (adesivo, foto, recado de voz, carrossel) é objeto: caixa que se move, aumenta e gira inteira. */
+export function isText(block: Pick<TextBlock, "kind">) {
+  return !block.kind || block.kind === "text";
+}
+/** Objeto que se mexe ou toca na carta (não é imagem parada). */
+export function isLive(block: Pick<TextBlock, "kind">) {
+  return block.kind === "voz" || block.kind === "carrossel";
+}
 
 /** Largura máxima (%) de um texto ajustado: até a margem direita, espelhando a esquerda (máx. 10%). */
 export function fitMaxWidth(block: Pick<TextBlock, "x"> & { maxW?: number }) {
@@ -89,13 +107,24 @@ export function stickerBlock(src: string): TextBlock {
   });
 }
 
+export function vozBlock(voz: Voz): TextBlock {
+  return newBlock({ kind: "voz", voz, x: 14, y: 70, w: 72, h: 11, size: 16 });
+}
+
+/** Nasce no meio da folha, com a proporção que o layout pede (largura / altura). */
+export function carrosselBlock(carrossel: Carrossel, proporcao = 1): TextBlock {
+  const w = 64;
+  const h = Math.min(60, (w * 0.75) / proporcao);
+  return newBlock({ kind: "carrossel", carrossel, x: (100 - w) / 2, y: Math.max(4, 52 - h / 2), w, h, size: 16 });
+}
+
 export function newPage(): LetterPage {
   return { id: crypto.randomUUID().slice(0, 8), blocks: [bodyBlock()] };
 }
 
 export function pagesPlainText(pages: LetterPage[]) {
   return pages
-    .flatMap((p) => p.blocks.filter((b) => b.kind !== "sticker").map((b) => b.text.trim()))
+    .flatMap((p) => p.blocks.filter(isText).map((b) => b.text.trim()))
     .filter(Boolean)
     .join("\n\n");
 }

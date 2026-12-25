@@ -1,6 +1,6 @@
 "use client";
 
-import { EFFECTS, ENVELOPES, SEALS, type ExtraPrices } from "@/lib/envelopes";
+import { CARROSSEIS, EFFECTS, ENVELOPES, MONTAGENS, MUSICAS, SEALS, type ExtraPrices } from "@/lib/envelopes";
 import { useCallback, useEffect, useState } from "react";
 import { formatBrl, formatMoney } from "@/lib/cart";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
@@ -635,6 +635,9 @@ function Affiliates() {
             ["envelope", "Envelopes", ENVELOPES],
             ["selo", "Selos", SEALS],
             ["efeito", "Efeitos de abertura", EFFECTS],
+            ["musica", "Música da carta", MUSICAS.slice(1)],
+            ["montagem", "Vídeo de fotos", MONTAGENS.slice(1)],
+            ["carrossel", "Carrossel", CARROSSEIS.slice(1)],
           ] as const
         ).map(([kind, title, list]) => (
           <details key={kind}>

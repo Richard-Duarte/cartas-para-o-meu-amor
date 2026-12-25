@@ -17,12 +17,12 @@ type Tip = {
 const TIPS: Record<number, Tip[]> = {
   1: [
     { at: [".pay-card-form"], title: "Comece pelos nomes", text: "Quem escreve e quem recebe. Os dois aparecem no topo da carta e no envelope." },
-    { at: [".write-steps"], title: "São seis passos", text: "Você pode voltar a qualquer passo já feito. O texto fica salvo neste aparelho." },
+    { at: [".write-steps"], title: "São sete passos", text: "Você pode voltar a qualquer passo já feito. O texto fica salvo neste aparelho." },
   ],
   2: [
     { at: [".canva-picker-grid", ".canva-thumbs"], title: "Escolha o papel", text: "Toque em um papel para ver a sua carta nele. O preço aparece embaixo, e há papéis grátis." },
     { at: [".canva-page"], after: ".canva-picker", title: "Escreva na folha", text: "Toque no texto para escrever. Arraste para mudar de lugar e puxe os cantos para mudar o tamanho." },
-    { at: [".canva-rail", ".canva-tabbar", ".canva-dock-tabs"], after: ".canva-picker", title: "Enfeite", text: "Aqui ficam as letras, os adesivos e as suas fotos." },
+    { at: [".canva-rail", ".canva-tabbar", ".canva-dock-tabs"], after: ".canva-picker", title: "Enfeite", text: "Aqui ficam os adesivos, as suas fotos, o carrossel e o recado de voz." },
     { at: [".canva-share", ".canva-tabbar-next"], after: ".canva-picker", title: "Terminou de escrever?", text: "Siga por este botão. Dá para voltar e mudar o texto antes de pagar." },
   ],
   3: [
@@ -30,8 +30,11 @@ const TIPS: Record<number, Tip[]> = {
     { at: [".estudio-abas"], title: "Envelope, selo e abertura", text: "Na aba Abertura você escolhe se a carta já sai escrita ou se ela se constrói na frente de quem recebe." },
     { at: [".estudio-ver"], title: "Veja antes de enviar", text: "Toque para assistir à abertura com o seu texto de verdade." },
   ],
-  4: [{ at: [".messenger-picker", ".write-main"], title: "Quem vai levar?", text: "Cada mensageiro anda na velocidade real do bicho. O avião chega antes, e a tartaruga pede paciência." }],
-  5: [
+  4: [
+    { at: [".surpresas"], title: "Quer juntar uma surpresa?", text: "Uma música que toca quando a carta abre, ou um vídeo com as fotos de vocês. É opcional: dá para seguir sem nada." },
+  ],
+  5: [{ at: [".messenger-picker", ".write-main"], title: "Quem vai levar?", text: "Cada mensageiro anda na velocidade real do bicho. O avião chega antes, e a tartaruga pede paciência." }],
+  6: [
     { at: ["[data-tour='endereco']"], title: "De onde sai, onde chega", text: "Com o CEP, a rua se completa. É essa rota que os dois vão acompanhar no mapa." },
     { at: ["[data-tour='envio']"], title: "Tem dia marcado?", text: "Você pode escolher a data em que a carta chega." },
     { at: [".write-actions-inline", ".app-actionbar"], title: "Último passo", text: "Na próxima tela você confere tudo, item por item, antes de pagar." },

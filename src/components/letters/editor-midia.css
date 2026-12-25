@@ -1,0 +1,49 @@
+/* Editor: fotos, carrossel e recado de voz. */
+.canva-ampliar { display: none; }
+@media (max-width: 860px) {
+  .canva-top .canva-ampliar { display: inline-grid; place-items: center; }
+}
+.canva-fotos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.canva-fotos button {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.2rem;
+  min-height: 7rem;
+  padding: 0.9rem;
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  background: #fff;
+  text-align: left;
+  line-height: 1.25;
+}
+.canva-fotos svg { color: var(--color-rose); margin-bottom: 0.35rem; }
+.canva-fotos span { color: var(--color-muted); font-size: 0.82rem; }
+.canva-font-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  color: var(--color-rose);
+  font-size: 0.92rem;
+}
+.canva-aviso {
+  position: fixed;
+  left: 50%;
+  bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  z-index: 90;
+  max-width: calc(100vw - 2rem);
+  padding: 0.7rem 1.1rem;
+  border-radius: 999px;
+  background: rgb(26 20 16 / 0.92);
+  color: #fff;
+  font-size: 0.92rem;
+  translate: -50% 0;
+}
+/* Miniaturas do papel: só a marca de onde ficam. */
+.paper-preview-voz { border-radius: 999px; background: rgb(182 47 81 / 0.75); }
+.paper-preview-carrossel { border-radius: 4px; background: rgb(182 47 81 / 0.28); box-shadow: 6% 0 0 -1px rgb(182 47 81 / 0.2); }

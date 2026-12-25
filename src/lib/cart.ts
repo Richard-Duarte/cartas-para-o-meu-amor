@@ -1,14 +1,16 @@
 import { emptyAddress, type Address } from "./address";
 import { extraPrice, getExtra, type ExtrasChoice } from "./envelopes";
 import { getDesign, type DesignId } from "./designs";
+import { duracaoDoTrecho, extrasDaCarta, type Montagem, type Som } from "./midia";
 import { newPage, type LetterPage } from "./pages";
+import { capaDaTrilha } from "./trilhas";
 import { couponCut, roundBrl, SECOND_SEND_RULE } from "./coupon-rules";
 import { getAnonymousFee, getScheduleFee } from "./delivery";
 import { getMessenger, messengerPhoto, type Geo, type MessengerId } from "./messengers";
 
 export type CartLine = {
   id: string;
-  kind: "paper" | "envelope" | "messenger" | "discount" | "extra";
+  kind: "paper" | "envelope" | "messenger" | "discount" | "extra" | "surpresa";
   title: string;
   detail: string;
   priceBrl: number;
@@ -23,6 +25,10 @@ export type LetterDraft = {
   envelopeId?: string;
   sealId?: string;
   effectId?: string;
+  /** Música que toca com a carta aberta. */
+  music?: Som | null;
+  /** Vídeo de fotos anexado à carta. */
+  montage?: Montagem | null;
   messengerId: MessengerId;
   fromAddress: Address;
   toAddress: Address;
@@ -83,6 +89,8 @@ export function emptyDraft(): LetterDraft {
     envelopeId: "classico",
     sealId: "coracao",
     effectId: "nenhum",
+    music: null,
+    montage: null,
     messengerId: "pigeon",
     fromAddress: emptyAddress(),
     toAddress: emptyAddress(),
@@ -107,8 +115,8 @@ export function buildCart(
     creditBrl?: number;
     anonymous?: boolean;
     scheduled?: boolean;
-    /** Envelope, selo e efeito de abertura. */
-    extras?: ExtrasChoice;
+    /** Envelope, selo e efeito de abertura; páginas, música e vídeo dizem o que mais entra na conta. */
+    extras?: ExtrasChoice & Partial<Pick<LetterDraft, "pages" | "music" | "montage">>;
   },
 ) {
   const paper = getDesign(designId);
@@ -164,6 +172,30 @@ export function buildCart(
         priceBrl: extraPrice("efeito", effect.id),
         image: `/efeitos/${effect.id}.webp`,
       });
+    }
+  }
+  if (opts?.extras) {
+    const { pages, music, montage } = opts.extras;
+    const has = extrasDaCarta({ pages, music, montage });
+    if (has.carouselId !== "nenhum") {
+      const x = getExtra("carrossel", has.carouselId);
+      lines.push({ id: `carrossel:${x.id}`, kind: "paper", title: x.name, detail: x.tagline, priceBrl: extraPrice("carrossel", x.id), image: "/surpresas/carrossel.webp" });
+    }
+    if (music) {
+      const x = getExtra("musica", has.musicId);
+      const s = Math.round(duracaoDoTrecho(music));
+      lines.push({
+        id: `musica:${x.id}`,
+        kind: "surpresa",
+        title: music.titulo,
+        detail: `${x.name}${s && (music.inicio || music.fim) ? ` · trecho de ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : ""}`,
+        priceBrl: extraPrice("musica", x.id),
+        image: music.fonte === "trilha" ? capaDaTrilha(music.id) : "/surpresas/musica.webp",
+      });
+    }
+    if (montage) {
+      const x = getExtra("montagem", has.montageId);
+      lines.push({ id: `montagem:${x.id}`, kind: "surpresa", title: x.name, detail: `${montage.fotos.length} fotos${montage.som ? " com música" : ", sem som"}`, priceBrl: extraPrice("montagem", x.id), image: "/surpresas/video.webp" });
     }
   }
   if (opts?.anonymous) {

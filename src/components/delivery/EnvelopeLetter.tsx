@@ -6,6 +6,7 @@ import { getDesign, type DesignId } from "@/lib/designs";
 import { realEffect } from "@/lib/envelopes";
 import { sheetPainterFrom } from "@/lib/letter-measure";
 import { paintEnvelopeNames, whenStageSettled } from "@/lib/letter-raster";
+import type { Montagem, Som } from "@/lib/midia";
 import type { LetterPage } from "@/lib/pages";
 import "./delivery.css";
 
@@ -26,6 +27,8 @@ type Props = {
   envelopeId?: string;
   sealId?: string;
   effectId?: string;
+  music?: Som | null;
+  montage?: Montagem | null;
   /** Estúdio (passo Envelope): troca envelope e selo ao vivo, gira com o dedo e repete a abertura. */
   studio?: boolean;
   apiRef?: React.RefObject<EnvelopeApi | null>;
@@ -149,6 +152,9 @@ export function EnvelopeLetter(props: Props) {
       shareText={props.shareText}
       effectId={props.mode === "close" ? undefined : props.effectId}
       effectOn={opened || failed}
+      music={props.mode === "close" ? null : props.music}
+      montage={props.mode === "close" ? null : props.montage}
+      aberta={opened || failed}
       onEffectDone={() => {
         playedRef.current = true;
       }}

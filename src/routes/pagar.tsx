@@ -23,6 +23,8 @@ import { bootCatalog } from "@/lib/catalog";
 import { saveLetter, shownFromName, type Letter } from "@/lib/letters";
 import { formatArrival, planArrival } from "@/lib/delivery";
 import { getMessenger, demoDurationMs, messengerPhoto } from "@/lib/messengers";
+import { useEnvioDeMidias } from "@/lib/enviar-midia";
+import "@/components/midia/surpresas.css";
 import { pagesPlainText } from "@/lib/pages";
 import { prefetchTracking } from "@/lib/prefetch-tracking";
 import { readAttribution, track, trackPurchase } from "@/lib/tracking";
@@ -77,6 +79,9 @@ function PayPage() {
       .then((p) => setCredit(p?.credit_brl ?? 0))
       .catch(() => setCredit(0));
   }, [user]);
+
+  /** Fotos e áudios sobem assim que esta tela abre; o pagamento só segue com tudo guardado. */
+  const envio = useEnvioDeMidias(draft, user?.id);
 
   const cart = useMemo(() => {
     if (!draft) return null;
@@ -138,6 +143,8 @@ function PayPage() {
       envelopeId: draft.envelopeId,
       sealId: draft.sealId,
       effectId: draft.effectId,
+      musicJson: draft.music ? JSON.stringify(draft.music) : undefined,
+      montageJson: draft.montage ? JSON.stringify(draft.montage) : undefined,
     };
   }
 
@@ -188,6 +195,8 @@ function PayPage() {
       envelopeId: draft.envelopeId,
       sealId: draft.sealId,
       effectId: draft.effectId,
+      music: draft.music,
+      montage: draft.montage,
       messengerId: draft.messengerId,
       fromCityId: "sp",
       toCityId: "rj",
@@ -230,7 +239,13 @@ function PayPage() {
       from: addressless ? undefined : draft.fromGeo,
       to: addressless ? undefined : draft.toGeo,
     });
-    await new Promise((r) => window.setTimeout(r, 900));
+    try {
+      await Promise.all([envio.garantir(), new Promise((r) => window.setTimeout(r, 900))]);
+    } catch (err) {
+      setBusy(false);
+      setError(err instanceof Error ? err.message : "Não deu para enviar as fotos. Tente de novo.");
+      return;
+    }
     const body = pagesPlainText(draft.pages) || "…";
     const from = draft.fromGeo ?? { lat: -23.55, lng: -46.63 };
     const to = draft.toGeo ?? { lat: -22.9, lng: -43.17 };
@@ -304,6 +319,8 @@ function PayPage() {
       envelopeId: draft.envelopeId,
       sealId: draft.sealId,
       effectId: draft.effectId,
+      music: draft.music,
+      montage: draft.montage,
       messengerId: draft.messengerId,
       fromCityId: "sp",
       toCityId: "rj",
@@ -387,7 +404,7 @@ function PayPage() {
       <SiteHeader />
       <main className="checkout">
         <div>
-          <p className="text-xs uppercase tracking-widest text-rose">Passo 6</p>
+          <p className="text-xs uppercase tracking-widest text-rose">Passo 7</p>
           <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">O lacre antes da viagem.</h1>
           {addressless ? (
             <p className="checkout-anon max-w-xl">
@@ -423,6 +440,8 @@ function PayPage() {
               envelopeId={draft.envelopeId}
               sealId={draft.sealId}
               effectId={draft.effectId}
+              music={draft.music}
+              montage={draft.montage}
               fromName={shownFromName({ fromName: draft.fromName, anonymous: draft.anonymous }, "public")}
               toName={draft.toName}
               body={pagesPlainText(draft.pages)}
@@ -442,14 +461,14 @@ function PayPage() {
                   <b>{formatBrl(getMessenger(draft.messengerId).basePriceBrl)}</b> · {arrivalText}
                 </p>
               </div>
-              <Link to="/escrever" search={{ passo: 4, voltar: "pagar", responder: draft.replyTo?.letterId }} className="chosen-adjust">
+              <Link to="/escrever" search={{ passo: 5, voltar: "pagar", responder: draft.replyTo?.letterId }} className="chosen-adjust">
                 Ajustar
               </Link>
             </div>
           </div>
           <Link
             to="/escrever"
-            search={{ passo: 5, voltar: "pagar", responder: draft.replyTo?.letterId }}
+            search={{ passo: 6, voltar: "pagar", responder: draft.replyTo?.letterId }}
             className="mt-4 inline-block text-sm text-muted underline-offset-4 hover:underline"
           >
             Voltar e ajustar
@@ -465,13 +484,25 @@ function PayPage() {
                 search:
                   kind === "paper"
                     ? { passo: 2, ajustar: "papel", voltar: "pagar", responder: draft.replyTo?.letterId }
-                    : { passo: kind === "envelope" ? 3 : 4, voltar: "pagar", responder: draft.replyTo?.letterId },
+                    : { passo: kind === "envelope" ? 3 : kind === "surpresa" ? 4 : 5, voltar: "pagar", responder: draft.replyTo?.letterId },
               })
             }
             onBack={() =>
-              void navigate({ to: "/escrever", search: { passo: 5, voltar: "pagar", responder: draft.replyTo?.letterId } })
+              void navigate({ to: "/escrever", search: { passo: 6, voltar: "pagar", responder: draft.replyTo?.letterId } })
             }
           />
+          {envio.fase === "enviando" || envio.fase === "erro" ? (
+            <div className="envio-midia" role="status">
+              <p>{envio.fase === "erro" ? envio.erro : `Guardando fotos e áudios: ${envio.feitas} de ${envio.total}`}</p>
+              {envio.fase === "erro" ? (
+                <button type="button" onClick={() => void envio.garantir().catch(() => undefined)}>
+                  Tentar de novo
+                </button>
+              ) : (
+                <progress max={envio.total} value={envio.feitas} />
+              )}
+            </div>
+          ) : null}
           <AmorPromoBanner
             variant="checkout"
             applied={couponInfo?.code === SECOND_SEND_CODE}
@@ -505,9 +536,10 @@ function PayPage() {
               <MercadoPagoCheckout
                 total={canSkip && cart.total > 0 ? 1 : cart.total}
                 payerEmail={user?.primaryEmail ?? undefined}
-                onStart={(p: BrickPayment) => {
+                onStart={async (p: BrickPayment) => {
                   const m = getMessenger(draft.messengerId);
                   track("AddPaymentInfo", { id: m.id, name: m.name, value: cart.total }, { extra: { payment_type: p.method } });
+                  await envio.garantir();
                   return startPayment({ data: { checkout: checkoutData(p.method), payment: p } });
                 }}
                 onPoll={(intentId) => paymentStatus({ data: { intentId } })}

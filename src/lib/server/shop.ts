@@ -16,6 +16,7 @@ import {
   SCHEDULE_FEE_BRL,
   whatsAppNumber,
 } from "@/lib/delivery";
+import { limparMontagem, limparSom } from "@/lib/midia";
 import { letterSealed } from "@/lib/sigilo";
 import { requireAdminSession } from "@/lib/server/admin-auth";
 import { attributionSchema } from "@/lib/attribution-schema";
@@ -327,6 +328,9 @@ export const checkoutSchema = z.object({
       envelopeId: z.string().max(24).optional(),
       sealId: z.string().max(24).optional(),
       effectId: z.string().max(24).optional(),
+      /** Música da carta e vídeo de fotos (lib/midia). Conferidos e cobrados no servidor. */
+      musicJson: z.string().max(2000).optional(),
+      montageJson: z.string().max(12000).optional(),
     });
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
 
@@ -347,6 +351,8 @@ export async function precheckLetter(sql: Awaited<ReturnType<typeof getSql>>, us
   if (anonymous && !data.replyToLetterId && !anonymousAllowedOnServer()) {
     throw new Error("A carta anônima chega em breve. Por enquanto, envie com o seu nome.");
   }
+  // Foto ou áudio que não subiu: avisa antes de cobrar, para a carta nunca chegar pela metade.
+  await (await import("@/lib/server/midia.server")).conferirMidias(sql, userId, data);
   let fromGeoJson = data.fromGeoJson;
   let toGeoJson = data.toGeoJson;
   if (data.replyToLetterId) {
@@ -473,6 +479,8 @@ export async function placeLetter(
       } else redeemed = true;
     }
   }
+  const music = limparSom(data.musicJson);
+  const montage = limparMontagem(data.montageJson);
   let inserted: { id: string }[];
   try {
     inserted = await sql<{ id: string }>`
@@ -482,7 +490,7 @@ export async function placeLetter(
       paid_brl, coupon_code, affiliate_code, demo_duration_ms,
       anonymous, scheduled, recipient_phone, recipient_email, sender_phone, sender_email,
       share_origin, depart_at, arrive_at, recipient_user_id, reply_to_letter_id, thread_id,
-      envelope_id, seal_id, effect_id
+      envelope_id, seal_id, effect_id, music_json, montage_json
     ) values (
       ${id}, ${userId}, ${data.fromName}, ${toName}, ${data.pagesJson},
       ${data.templateId}, ${data.messengerId}, ${fromAddressJson}, ${toAddressJson},
@@ -492,7 +500,8 @@ export async function placeLetter(
       ${senderPhone || null}, ${senderEmail || null}, ${origin},
       ${plan.departAt.toISOString()}, ${plan.arriveAt.toISOString()},
       ${recipientUserId}, ${replyTo}, ${threadId},
-      ${getExtra("envelope", data.envelopeId).id}, ${getExtra("selo", data.sealId).id}, ${realEffect(data.effectId) ?? null}
+      ${getExtra("envelope", data.envelopeId).id}, ${getExtra("selo", data.sealId).id}, ${realEffect(data.effectId) ?? null},
+      ${music ? JSON.stringify(music) : null}, ${montage ? JSON.stringify(montage) : null}
     )
     on conflict (id) do nothing
     returning id
@@ -518,6 +527,7 @@ export async function placeLetter(
       departAt: row[0] ? new Date(row[0].depart_at).getTime() : plan.departAt.getTime(),
     };
   }
+  await (await import("@/lib/server/midia.server")).prenderMidias(sql, userId, id, data);
   if (replyTo && recipientUserId) {
     try {
       await ensureNoticeTables(sql);
@@ -621,6 +631,7 @@ export const checkoutLetter = createServerFn({ method: "POST" })
       const done = await sql<{ id: string }>`select id from letters where id = ${letterId} and user_id = ${context.userId} limit 1`;
       if (done.length) return placeLetter(sql, context.userId, data, { letterId });
     }
+    await (await import("@/lib/server/midia.server")).conferirMidias(sql, context.userId, data);
     if (paymentsMode() === "mercadopago") {
       // Pagamento real ligado: este atalho só serve para carrinho que sai grátis (cupom/crédito).
       const { serverCartTotal } = await import("@/lib/server/payments.server");
@@ -998,6 +1009,9 @@ async function ensureDeliveryColumns(sql: Awaited<ReturnType<typeof getSql>>) {
   await sql`alter table letters add column if not exists envelope_id text`;
   await sql`alter table letters add column if not exists seal_id text`;
   await sql`alter table letters add column if not exists effect_id text`;
+  // Música e vídeo de fotos (ver migrations/0019).
+  await sql`alter table letters add column if not exists music_json text`;
+  await sql`alter table letters add column if not exists montage_json text`;
 }
 
 function parseGeo(raw: string): Geo | null {
@@ -1103,6 +1117,8 @@ export function publicLetterRow(row: LetterRow, role: LetterRole, opts: { peek?:
   // Lacrada: até a hora da chegada o texto não sai do servidor (nem na aba Rede, nem na impressão).
   if (role !== "sender" && !opts.peek && letterSealed(row.arrive_at)) {
     out.pages_json = "[]";
+    out.music_json = null;
+    out.montage_json = null;
     out.sealed = true;
   }
   if (addressless) {
@@ -1174,6 +1190,8 @@ type LetterRow = {
   envelope_id?: string | null;
   seal_id?: string | null;
   effect_id?: string | null;
+  music_json?: string | null;
+  montage_json?: string | null;
 };
 
 export const myMailbox = createServerFn({ method: "GET" })
@@ -1189,7 +1207,7 @@ export const myMailbox = createServerFn({ method: "GET" })
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
         reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
-        envelope_id, seal_id, effect_id
+        envelope_id, seal_id, effect_id, music_json, montage_json
       from letters where user_id = ${context.userId}
       order by started_at desc
     `;
@@ -1199,7 +1217,7 @@ export const myMailbox = createServerFn({ method: "GET" })
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
         reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
-        envelope_id, seal_id, effect_id
+        envelope_id, seal_id, effect_id, music_json, montage_json
       from letters where recipient_user_id = ${context.userId}
       order by started_at desc
     `;
@@ -1229,7 +1247,7 @@ export const openSharedLetter = createServerFn({ method: "POST" })
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
         reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
-        envelope_id, seal_id, effect_id
+        envelope_id, seal_id, effect_id, music_json, montage_json
       from letters where id = ${id} limit 1
     `;
     const row = rows[0];
@@ -1368,7 +1386,7 @@ export const openPublicLetter = createServerFn({ method: "POST" })
         affiliate_code, anonymous, scheduled, recipient_phone, recipient_email, sender_phone,
         depart_at::text, arrive_at::text, started_at::text, demo_duration_ms,
         reply_to_letter_id, thread_id, link_viewed_at::text, link_view_count,
-        envelope_id, seal_id, effect_id
+        envelope_id, seal_id, effect_id, music_json, montage_json
       from letters where id = ${id} limit 1
     `;
     const row = rows[0];

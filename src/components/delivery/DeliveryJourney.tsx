@@ -365,6 +365,9 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
               allowDownload={allowDownload}
               shareHref={shareUrl(letter.id)}
               shareText="Uma carta está a caminho. Acompanhe:"
+              music={letter.music}
+              montage={letter.montage}
+              aberta
             />
             {replyHref ? <ReplyButton href={replyHref} /> : null}
           </div>
@@ -393,6 +396,9 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
               shareText="Uma carta está a caminho. Acompanhe:"
               effectId={letter.effectId}
               effectOn={opened}
+              music={letter.music}
+              montage={letter.montage}
+              aberta={opened}
               onEffectDone={() => {
                 playedRef.current = true;
               }}

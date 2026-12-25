@@ -9,6 +9,7 @@ import {
   type Geo,
   type MessengerId,
 } from "./messengers";
+import { limparMontagem, limparSom, type Montagem, type Som } from "./midia";
 import { bodyBlock, headingBlock, pagesPlainText, type LetterPage } from "./pages";
 import { publicOrigin } from "./site-url";
 
@@ -61,6 +62,10 @@ export type Letter = {
   sealId?: string;
   /** Efeito de abertura (a folha chega em branco e se constrói). */
   effectId?: string;
+  /** Música que toca com a carta aberta. */
+  music?: Som | null;
+  /** Vídeo de fotos anexado. */
+  montage?: Montagem | null;
 };
 
 export type LetterRecord = {
@@ -97,6 +102,8 @@ export type LetterRecord = {
   envelope_id?: string | null;
   seal_id?: string | null;
   effect_id?: string | null;
+  music_json?: string | null;
+  montage_json?: string | null;
 };
 
 const KEY = "cartas-para-o-meu-amor:letters:v1";
@@ -162,6 +169,8 @@ export function letterFromRecord(row: LetterRecord): Letter {
     envelopeId: row.envelope_id ?? undefined,
     sealId: row.seal_id ?? undefined,
     effectId: row.effect_id ?? undefined,
+    music: limparSom(row.music_json),
+    montage: limparMontagem(row.montage_json),
   };
 }
 

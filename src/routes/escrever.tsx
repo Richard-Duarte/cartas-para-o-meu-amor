@@ -10,6 +10,7 @@ import { AnonymityChoice, deliveryCanContinue, DeliveryChoices } from "@/compone
 import { CartSummary } from "@/components/cart/CartSummary";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { EnvelopeStudio } from "@/components/letters/EnvelopeStudio";
+import { PassoSurpresas } from "@/components/midia/PassoSurpresas";
 import { LetterTour } from "@/components/letters/LetterTour";
 import { tourRestart } from "@/lib/tour";
 import { hasSentHere } from "@/lib/letters";
@@ -38,7 +39,9 @@ import {
   type Geo,
   type MessengerId,
 } from "@/lib/messengers";
-import { pagesPlainText } from "@/lib/pages";
+import { limparMontagem, limparSom, midiasDaCarta, type Montagem, type Som } from "@/lib/midia";
+import { limparLocal } from "@/lib/midia-local";
+import { isLive, pagesPlainText } from "@/lib/pages";
 import { trackViewMessenger } from "@/lib/tracking";
 import { scrollToSection } from "@/lib/scroll-to-section";
 
@@ -52,7 +55,7 @@ export const Route = createFileRoute("/escrever")({
     anonimo: s.anonimo === "1" ? "1" : undefined,
     // "Ajustar" no carrinho: volta direto ao passo, com tudo preservado, e o
     // "Continuar" leva de novo ao pagamento.
-    passo: [2, 3, 4, 5].includes(Number(s.passo)) ? Number(s.passo) : undefined,
+    passo: [2, 3, 4, 5, 6].includes(Number(s.passo)) ? Number(s.passo) : undefined,
     tutorial: String(s.tutorial ?? "") === "1" ? "1" : undefined,
     ajustar: s.ajustar === "papel" ? "papel" : undefined,
     voltar: s.voltar === "pagar" ? "pagar" : undefined,
@@ -65,9 +68,10 @@ const STEPS = [
   { n: 1, label: "Nomes" },
   { n: 2, label: "Papel" },
   { n: 3, label: "Envelope" },
-  { n: 4, label: "Entregador" },
-  { n: 5, label: "Entrega" },
-  { n: 6, label: "Pagar" },
+  { n: 4, label: "Surpresas" },
+  { n: 5, label: "Entregador" },
+  { n: 6, label: "Entrega" },
+  { n: 7, label: "Pagar" },
 ] as const;
 
 const FALLBACK_FROM: Geo = { lat: -23.55, lng: -46.63 };
@@ -121,6 +125,8 @@ function WritePage() {
   const [envelopeId, setEnvelopeId] = useState("classico");
   const [sealId, setSealId] = useState("coracao");
   const [effectId, setEffectId] = useState("nenhum");
+  const [music, setMusic] = useState<Som | null>(null);
+  const [montage, setMontage] = useState<Montagem | null>(null);
   const [messengerId, setMessengerId] = useState<MessengerId>("pigeon");
   const [pages, setPages] = useState(emptyDraft().pages);
   const [fromAddress, setFromAddress] = useState(emptyAddress());
@@ -134,9 +140,9 @@ function WritePage() {
   /** Endereço (chave) que já tem rota calculada, e se ela saiu aproximada ou falhou. */
   const [geoKey, setGeoKey] = useState("");
   const [geoApproxKey, setGeoApproxKey] = useState("");
-  // ViewContent: mensageiro visto/escolhido no passo 4 (1x por mensageiro por sessão).
+  // ViewContent: mensageiro visto/escolhido no passo do entregador (1x por mensageiro por sessão).
   useEffect(() => {
-    if (step !== 4) return;
+    if (step !== 5) return;
     const m = getMessenger(messengerId);
     trackViewMessenger({ id: m.id, name: m.name, value: m.basePriceBrl });
   }, [step, messengerId]);
@@ -169,6 +175,9 @@ function WritePage() {
     setEnvelopeId(getExtra("envelope", d.envelopeId).id);
     setSealId(getExtra("selo", d.sealId).id);
     setEffectId(getExtra("efeito", d.effectId).id);
+    setMusic(limparSom(d.music));
+    setMontage(limparMontagem(d.montage));
+    void limparLocal(midiasDaCarta(d).map((m) => m.id));
   }
 
   function go(next: number) {
@@ -181,7 +190,7 @@ function WritePage() {
   useEffect(() => {
     if (!ready || typeof window === "undefined") return;
     const url = new URL(window.location.href);
-    if ([2, 3, 4, 5].includes(step)) url.searchParams.set("passo", String(step));
+    if (step >= 2 && step <= 6) url.searchParams.set("passo", String(step));
     else url.searchParams.delete("passo");
     if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url.href);
   }, [ready, step]);
@@ -294,6 +303,8 @@ function WritePage() {
     envelopeId,
     sealId,
     effectId,
+    music,
+    montage,
     messengerId,
     fromAddress,
     toAddress,
@@ -324,6 +335,8 @@ function WritePage() {
     envelopeId,
     sealId,
     effectId,
+    music,
+    montage,
     messengerId,
     fromAddress,
     toAddress,
@@ -340,11 +353,12 @@ function WritePage() {
   const routeTo = toGeo ?? FALLBACK_TO;
 
 
-  const cart = buildCart(designId, messengerId, { anonymous, scheduled: scheduled && !addressless, extras: { envelopeId, sealId, effectId } });
+  const cart = buildCart(designId, messengerId, { anonymous, scheduled: scheduled && !addressless, extras: { envelopeId, sealId, effectId, pages, music, montage } });
   const wording = addressWording(messengerId);
   const fromRef = useRef<HTMLDivElement>(null);
   const envioRef = useRef<HTMLDivElement>(null);
-  const canWrite = pagesPlainText(pages).length > 1;
+  // Um recado de voz ou um carrossel já é carta, mesmo sem texto.
+  const canWrite = pagesPlainText(pages).length > 1 || pages.some((p) => p.blocks.some(isLive));
   const canNames = fromName.trim().length > 1 && toName.trim().length > 1;
   // Resposta com endereço: só "De onde sai" é digitado; o destino fica no servidor.
   const canAddress = addressless
@@ -617,7 +631,7 @@ function WritePage() {
               setForcePapers(false);
             }}
             onBack={() => go(1)}
-            stepLabel="Passo 2 de 6"
+            stepLabel="Passo 2 de 7"
           />
         </div>
       </div>
@@ -633,7 +647,7 @@ function WritePage() {
       <main className="write-main mx-auto max-w-5xl px-5">
         {stepsNav}
 
-        <div className={step === 3 || step === 4 ? "mt-6" : "mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]"}>
+        <div className={step >= 3 && step <= 5 ? "mt-6" : "mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]"}>
           <motion.div key={`step-${step}`} className="grid min-w-0 gap-6 sm:gap-8" {...stageMotion}>
             {step === 3 ? (
               <>
@@ -662,7 +676,7 @@ function WritePage() {
                     onClick={() => (backToPay && canDeliver ? void goPay() : go(4))}
                     className="min-h-11 rounded-full bg-rose px-8 text-paper"
                   >
-                    {backToPay && canDeliver ? "Voltar ao resumo" : "Escolher o entregador"}
+                    {backToPay && canDeliver ? "Voltar ao resumo" : "Continuar"}
                   </button>
                 </div>
               </>
@@ -670,13 +684,13 @@ function WritePage() {
 
             {step === 4 ? (
               <>
-                <div>
-                  <p className="text-sm uppercase tracking-widest text-muted">Mensageiro</p>
-                  <h2 className="mt-1 font-display text-3xl">Quem atravessa a cidade.</h2>
-                </div>
-                {/* Passo 4 mostra só mensageiro, preço e ritmo: o tempo de chegada aparece
-                    apenas no passo do endereço (depende da rota, do pino e do horário marcado). */}
-                <MessengerPicker value={messengerId} onChange={setMessengerId} />
+                <PassoSurpresas
+                  music={music}
+                  onMusic={setMusic}
+                  montage={montage}
+                  onMontage={setMontage}
+                  nomes={{ de: anonymous ? "" : draft.fromName, para: replyTo?.toLabel ?? draft.toName }}
+                />
                 <div className="write-actions-inline">
                   <button
                     type="button"
@@ -690,13 +704,41 @@ function WritePage() {
                     onClick={() => (backToPay && canDeliver ? void goPay() : go(5))}
                     className="min-h-11 rounded-full bg-rose px-8 text-paper"
                   >
-                    {backToPay && canDeliver ? "Voltar ao resumo" : "Endereço de entrega"}
+                    {backToPay && canDeliver ? "Voltar ao resumo" : music || montage ? "Escolher o entregador" : "Seguir sem surpresas"}
                   </button>
                 </div>
               </>
             ) : null}
 
             {step === 5 ? (
+              <>
+                <div>
+                  <p className="text-sm uppercase tracking-widest text-muted">Mensageiro</p>
+                  <h2 className="mt-1 font-display text-3xl">Quem atravessa a cidade.</h2>
+                </div>
+                {/* Aqui aparece só mensageiro, preço e ritmo: o tempo de chegada aparece
+                    apenas no passo do endereço (depende da rota, do pino e do horário marcado). */}
+                <MessengerPicker value={messengerId} onChange={setMessengerId} />
+                <div className="write-actions-inline">
+                  <button
+                    type="button"
+                    onClick={() => go(4)}
+                    className="min-h-11 rounded-full border border-line bg-paper px-6"
+                  >
+                    Voltar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => (backToPay && canDeliver ? void goPay() : go(6))}
+                    className="min-h-11 rounded-full bg-rose px-8 text-paper"
+                  >
+                    {backToPay && canDeliver ? "Voltar ao resumo" : "Endereço de entrega"}
+                  </button>
+                </div>
+              </>
+            ) : null}
+
+            {step === 6 ? (
               <>
                 <div>
                   <p className="text-sm uppercase tracking-widest text-muted">Entrega</p>
@@ -784,7 +826,7 @@ function WritePage() {
                 <div className="write-actions-inline">
                   <button
                     type="button"
-                    onClick={() => go(4)}
+                    onClick={() => go(5)}
                     className="min-h-11 rounded-full border border-line bg-paper px-6"
                   >
                     Voltar
@@ -823,16 +865,16 @@ function WritePage() {
           <ChevronLeft size={22} />
         </button>
         <div className="app-actionbar-sum">
-          <span>{step === 3 ? "Até aqui" : step === 4 ? chosen.name : canDeliver ? "Total" : "Falta o endereço"}</span>
+          <span>{step <= 4 ? "Até aqui" : step === 5 ? chosen.name : canDeliver ? "Total" : "Falta o endereço"}</span>
           <strong>{formatBrl(cart.total)}</strong>
         </div>
-        {step < 5 ? (
+        {step < 6 ? (
           <button
             type="button"
             className="app-actionbar-go"
             onClick={() => (backToPay && canDeliver ? void goPay() : go(step + 1))}
           >
-            {backToPay && canDeliver ? "Voltar ao resumo" : step === 3 ? "Escolher o entregador" : "Endereço de entrega"}
+            {backToPay && canDeliver ? "Voltar ao resumo" : step === 3 ? "Continuar" : step === 5 ? "Endereço de entrega" : music || montage ? "Escolher o entregador" : "Seguir sem surpresas"}
           </button>
         ) : (
           <button
