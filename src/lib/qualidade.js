@@ -51,35 +51,38 @@ export function definicao(w, h, escala = 1, n = qualidade()) {
 }
 
 /**
- * Compasso dos quadros. Tela de 120 Hz ou mais fica em torno de 60 (não dobra o trabalho); parado, cai para 30.
+ * Compasso dos quadros: sempre a taxa máxima da tela (60, 90, 120 Hz...).
+ * Se a máquina não acompanha, primeiro sai definição; numa tela rápida que nem assim acompanha, desenha um quadro sim, um não.
+ * Uma taxa firme parece lisa; uma taxa que oscila parece tremida. Por isso um engasgo isolado nunca muda nada.
  * @param {{ aoMudar: (escala: number) => void, min?: number, aoDesistir?: () => void }} o
  */
 export function criarRitmo({ aoMudar, min = 0.6, aoDesistir }) {
-  let ultimo = 0, visto = 0, tela = 16.7, antes = 0, soma = 0, n = 0, escala = 1, folga = 0, teto = 1, cortes = 0, media0 = 0, travado = false, noChao = 0;
-  const zera = () => { soma = n = 0; };
+  let ultimo = 0, visto = 0, tela = 16.7, conta = 0, cada = 1, antes = 0, l = [], soma = 0, escala = 1, folga = 0, teto = 1, cortes = 0, media0 = 0, ruins = 0, travado = false, noChao = 0; const ult = [];
+  const meio = (v) => [...v].sort((a, b) => a - b)[v.length >> 1], zera = () => { l = []; soma = 0; };
   return {
     get escala() { return escala; },
-    /** Desenha agora? `parado`: nada na tela depende de rapidez. */
+    /** Intervalo da tela em ms e de quantos em quantos quadros dela se desenha. */
+    get tela() { return tela; }, get cada() { return cada; },
+    /** Desenha agora? `parado`: nada na tela depende de rapidez, 30 por segundo bastam. */
     vez(agora, parado = false) {
-      // `tela` = intervalo real do monitor. Até ~105 Hz desenha todos os quadros; acima disso, mira 60 sem perder o resto do tempo.
-      const cru = agora - visto; visto = agora; if (cru > 3 && cru < 60) tela += (cru - tela) * 0.08;
-      if (!parado && tela > 9.5) { ultimo = agora; return true; }
-      const passo = parado ? 1000 / 30 : 1000 / 60, d = agora - ultimo; if (d < passo - 2) return false;
-      ultimo = d > passo * 3 ? agora : agora - Math.min(d - passo > 0 ? d % passo : 0, passo / 2); return true;
+      const d = agora - visto; visto = agora; if (d > 3 && d < 60) { ult.push(d); if (ult.length > 23) { tela = Math.min(tela, meio(ult)); ult.length = 0; } }
+      if (parado) { if (agora - ultimo < 1000 / 30 - 2) return false; ultimo = agora; return true; }
+      if (++conta % cada) return false; ultimo = agora; return true;
     },
-    pausa() { antes = 0; zera(); },
+    /** A pessoa parou: hora de devolver definição sem que a troca apareça no movimento. */
+    pausa() { antes = 0; zera(); if (folga > 8 && escala < teto - 0.04) { folga = 0; escala = Math.min(teto, escala * 1.12); aoMudar(escala); } },
     /** Chamar em todo quadro do navegador, com o relógio dele. */
     mede(agora) {
       const d = agora - antes; antes = agora; if (d <= 0 || d > 400 || travado) return zera();
-      soma += d; if (++n < 24 && soma < 900) return; const m = soma / n; zera();
-      if (m > 21.5) {
-        folga = 0;
-        // Economia de bateria do Safari trava em 30: tirar definição não muda nada, então devolve e para de mexer.
-        if (cortes >= 2 && Math.abs(m - media0) < 1.6 && m > 31 && m < 35.5) { travado = true; escala = 1; return aoMudar(1); }
-        if (!cortes) media0 = m; cortes++;
-        if (escala <= min + 1e-3) { if (++noChao === 3) rebaixa(); if (noChao > 5 && m > 90) { travado = true; aoDesistir?.(); } return; }
-        teto = Math.min(teto, escala * 0.97); escala = Math.max(min, escala * (m > 45 ? 0.68 : m > 30 ? 0.8 : 0.9)); aoMudar(escala);
-      } else { noChao = 0; if (m < 18 && ++folga > 14 && escala < teto - 0.04) { folga = 0; escala = Math.min(teto, escala * 1.08); aoMudar(escala); } }
+      l.push(d); soma += d; if (soma < 600 || l.length < 8) return; const m = meio(l), lentos = l.filter((x) => x > tela * 1.5).length / l.length; zera();
+      if (m <= tela * 1.3 && lentos < 0.2) { ruins = noChao = 0; folga++; return; }
+      folga = 0; if (++ruins < 2 && m < 45) return; ruins = 0;
+      // Economia de bateria do Safari trava em 30: tirar definição não muda nada, então devolve e para de mexer.
+      if (cortes >= 2 && Math.abs(m - media0) < 1.6 && m > 31 && m < 35.5) { travado = true; escala = 1; return aoMudar(1); }
+      if (!cortes) media0 = m; cortes++;
+      if (tela < 12 && cada === 1 && escala <= 0.8) { cada = 2; escala = teto = 1; cortes = 0; return aoMudar(1); }
+      if (escala <= min + 1e-3) { if (++noChao === 3) rebaixa(); if (noChao > 5 && m > 90) { travado = true; aoDesistir?.(); } return; }
+      teto = Math.min(teto, escala * 0.97); escala = Math.max(min, escala * (m > 45 ? 0.68 : m > 30 ? 0.8 : 0.88)); aoMudar(escala);
     },
   };
 }

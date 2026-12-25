@@ -26,6 +26,7 @@ type Cena = {
   quadro: (p: number, t: number, dt: number) => void;
   tamanho: (w: number, h: number, dpr: number) => void;
   detalhe: (k: number) => void;
+  aquecer: (p: number) => void;
   carregar: Promise<void>;
   ceuPronto: Promise<unknown>;
   branco: number;
@@ -210,7 +211,7 @@ export function JornadaCeuTerra() {
       const calmo = parado && agora - quieto > 350;
       if (!cena || !tudoPronto || fixo || calmo) ritmo.pausa();
       else ritmo.mede(agora);
-      if (!ritmo.vez(agora, calmo)) return;
+      if (!ritmo.vez(agora)) return;
       const cru = antes ? (agora - antes) / 1000 : 0;
       antes = agora;
       const dt = Math.min(cru, 0.05);
@@ -274,8 +275,20 @@ export function JornadaCeuTerra() {
         nova.carregar.then(
           () => {
             if (!vivo || !cena) return;
+            // Aquece um trecho por vez, com a página parada: o primeiro encontro com cada animal não engasga a rolagem.
+            const trechos = [0.1, 0.15, 0.22, 0.32, 0.39, 0.43, 0.47, 0.52, 0.6, 0.67, 0.74, 0.82, 0.88, 0.95, 0.99];
+            const aquece = () => {
+              if (!vivo || !cena) return;
+              if (refazer || !naTela || document.hidden || (visivel && !mola.parada)) return void window.setTimeout(aquece, 160);
+              const q = trechos.shift();
+              if (q === undefined) return void window.setTimeout(() => (tudoPronto = true), 600);
+              cena.aquecer(q);
+              cena.quadro(p, relogio, 0); // no mesmo quadro: só este aparece
+              if (w.requestIdleCallback) w.requestIdleCallback(aquece, { timeout: 200 });
+              else window.setTimeout(aquece, 40);
+            };
             tamanho();
-            window.setTimeout(() => (tudoPronto = true), 1200);
+            aquece();
           },
           () => {},
         );

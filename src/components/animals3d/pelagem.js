@@ -119,8 +119,8 @@ export function criarPelagem(corpo, id, { camadas, msaa = true, ajuste, alt: alt
   s.position.copy(corpo.position); s.quaternion.copy(corpo.quaternion); s.scale.copy(corpo.scale); s.bind(corpo.skeleton, corpo.bindMatrix); corpo.parent.add(s);
   return {
     malha: s, material: m, U, P,
-    /** @param {number} n 0 esconde; senão, número de camadas */
-    camadas(n) { n = Math.round(Math.min(MAX, n)); s.visible = n > 0; if (n > 0) { g.instanceCount = n; U.uN.value = n; } },
+    /** @param {number} n 0 esconde; senão, número de camadas (pode ser quebrado: o pelo adensa sem saltos) */
+    camadas(n) { n = Math.min(MAX, n); s.visible = n > 0; if (n > 0) { g.instanceCount = Math.ceil(n); U.uN.value = n; } },
     dispose() { g.dispose(); m.dispose(); },
   };
 }
