@@ -11,7 +11,7 @@ type Props = {
 
 const TILE = 256;
 const TILE_URL =
-  "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile";
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile";
 
 /** Web Mercator em pixels do mundo para o zoom `z`. */
 function project(lat: number, lng: number, z: number) {

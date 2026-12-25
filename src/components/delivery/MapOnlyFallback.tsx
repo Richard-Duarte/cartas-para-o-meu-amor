@@ -110,7 +110,7 @@ function LeafletFallback({ letter, loadFailed = false }: Props) {
         const m = L.map(host, { zoomControl: false, scrollWheelZoom: false });
         map = m;
         L.tileLayer(
-          "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
           {
             attribution: "Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap",
             maxZoom: 17,

@@ -59,7 +59,7 @@ export function initialTileUrls(from: Geo, to: Geo, max = 16): string[] {
     for (let x = x0; x <= x1; x++) {
       if (urls.length >= max) return urls;
       urls.push(
-        `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`,
+        `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
       );
     }
   }

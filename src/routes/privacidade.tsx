@@ -133,8 +133,8 @@ function PrivacyPage() {
         <li><strong>Login:</strong> Google, se você escolher entrar por ele.</li>
         <li><strong>Avisos:</strong> Resend (e-mail) e WhatsApp.</li>
         <li>
-          <strong>Endereço e mapa:</strong> ViaCEP e OpenStreetMap recebem o CEP ou o endereço que você busca. Esri e
-          Amazon Web Services fornecem as imagens e o relevo do mapa e recebem seu IP e a região exibida.
+          <strong>Endereço e mapa:</strong> ViaCEP e OpenStreetMap recebem o CEP ou o endereço que você busca. OpenFreeMap,
+          Esri e Amazon Web Services fornecem as ruas, as imagens e o relevo do mapa e recebem seu IP e a região exibida.
         </li>
         <li>
           <strong>Música do YouTube:</strong> se a carta leva uma música do YouTube, quem escolhe e quem abre a carta se
