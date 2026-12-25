@@ -2906,6 +2906,9 @@ body.env-locked {
   cursor: not-allowed;
 }
 
+.pin-picker-icon { font-size: 1.75rem; line-height: 32px; text-align: center; }
+.addr-fav-btn.pin-picker-here { gap: 0.45rem; margin-top: 0.6rem; }
+
 .addr-fav-list {
   display: grid;
   gap: 0.45rem;

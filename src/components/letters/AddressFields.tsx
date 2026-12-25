@@ -26,6 +26,8 @@ type Props = {
   onConfirm?: () => void;
   /** Ponto já encontrado para este endereço (abre o mapa ali para ajustar o pino). */
   geo?: { lat: number; lng: number };
+  /** Endereço de quem escreve: o mapa já põe o pino na localização atual. */
+  pinHere?: boolean;
 };
 
 /** Dá para fechar o cartão num resumo: CEP completo, rua e cidade. */
@@ -34,7 +36,7 @@ function addressComplete(a: Address) {
   return digitsCep(a.cep).length === 8 && Boolean(a.street.trim()) && Boolean(a.city.trim());
 }
 
-export function AddressFields({ label, hint, value, onChange: emit, onConfirm, geo }: Props) {
+export function AddressFields({ label, hint, value, onChange: emit, onConfirm, geo, pinHere }: Props) {
   const [mapOpen, setMapOpen] = useState(false);
   /** Editar o endereço à mão tira o pino antigo (ele não corresponde mais). */
   const onChange = (next: Address) => {
@@ -179,6 +181,7 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
   const picker = mapOpen ? (
     <PinPicker
       start={value.pin ?? geo}
+      pinHere={pinHere}
       onCancel={() => setMapOpen(false)}
       onPick={(found) => {
         setMapOpen(false);

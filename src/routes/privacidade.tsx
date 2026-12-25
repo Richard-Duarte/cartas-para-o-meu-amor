@@ -68,7 +68,7 @@ function PrivacyPage() {
               <td>Execução de contrato (V)</td>
             </tr>
             <tr>
-              <td>Endereços ou pontos no mapa de saída e de chegada.</td>
+              <td>Endereços ou pontos no mapa de saída e de chegada. Ao marcar no mapa, a localização do aparelho só é lida se você permitir; guardamos apenas o ponto que você confirmar.</td>
               <td>Calcular o trajeto e a hora da chegada e desenhar o mapa.</td>
               <td>Execução de contrato (V)</td>
             </tr>

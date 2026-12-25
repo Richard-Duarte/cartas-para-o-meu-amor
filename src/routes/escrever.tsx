@@ -809,6 +809,7 @@ function WritePage() {
                         value={fromAddress}
                         onChange={setFromAddress}
                         geo={fromGeo}
+                        pinHere
                         onConfirm={() => scrollToSection(envioRef.current, false)}
                       />
                     </div>
