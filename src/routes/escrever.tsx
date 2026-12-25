@@ -41,6 +41,8 @@ import {
 } from "@/lib/messengers";
 import { limparMontagem, limparSom, midiasDaCarta, type Montagem, type Som } from "@/lib/midia";
 import { limparLocal } from "@/lib/midia-local";
+import { useEnvioDeMidias } from "@/lib/enviar-midia";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { isLive, pagesPlainText } from "@/lib/pages";
 import { trackViewMessenger } from "@/lib/tracking";
 import { scrollToSection } from "@/lib/scroll-to-section";
@@ -316,6 +318,9 @@ function WritePage() {
     arriveOn,
     replyTo,
   };
+  // Nos últimos passos as fotos já sobem: na hora de pagar está tudo guardado.
+  const { user } = useCurrentUserState();
+  useEnvioDeMidias(step >= 5 ? draft : null, user?.id);
   const addressless = draftAddressless({ anonymous, replyTo });
   // Resposta a carta anônima: sempre anônima (sem escolha, sem endereço, 2h).
   const anonForced = Boolean(replyTo?.anonymous);

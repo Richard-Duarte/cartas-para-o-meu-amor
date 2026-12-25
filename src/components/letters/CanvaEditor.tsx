@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  ALargeSmall,
   AlignCenter,
   AlignHorizontalJustifyCenter,
   AlignHorizontalJustifyEnd,
@@ -1121,6 +1122,7 @@ export function CanvaEditor({
             Fonte
           </button>
           <button type="button" className={cn(panel === "size" && "is-on")} onClick={() => setPanel("size")}>
+            <ALargeSmall size={18} />
             Tamanho
           </button>
         </nav>
