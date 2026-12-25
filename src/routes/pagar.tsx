@@ -97,6 +97,9 @@ function PayPage() {
     });
   }, [draft, couponInfo, credit, useCredit]);
 
+  // R$ 1,00 é só para as contas de teste no Mercado Pago (servidor: serverCartTotal). Fora isso, o valor de verdade.
+  const cobrado = payMode === "mercadopago" && canSkip && cart && cart.total > 0 ? 1 : (cart?.total ?? 0);
+
   // InitiateCheckout: 1x por carrinho aberto (sem conteúdo da carta, só mensageiro e valor).
   const checkoutKey = draft && cart ? `${draft.messengerId}:${draft.designId}` : "";
   useEffect(() => {
@@ -477,7 +480,7 @@ function PayPage() {
         <div className="checkout-pay">
           <CartSummary
             lines={cart.lines}
-            total={canSkip && cart.total > 0 ? 1 : cart.total}
+            total={cobrado}
             onAdjust={(kind) =>
               void navigate({
                 to: "/escrever",
@@ -534,7 +537,7 @@ function PayPage() {
           {payMode === "mercadopago" ? (
             cart.total > 0 ? (
               <MercadoPagoCheckout
-                total={canSkip && cart.total > 0 ? 1 : cart.total}
+                total={cobrado}
                 payerEmail={user?.primaryEmail ?? undefined}
                 onStart={async (p: BrickPayment) => {
                   const m = getMessenger(draft.messengerId);
@@ -561,7 +564,7 @@ function PayPage() {
           ) : null}
           {payMode === "test" && cart.total > 0 ? (
             <CheckoutForm
-              total={canSkip && cart.total > 0 ? 1 : cart.total}
+              total={cobrado}
               busy={busy}
               messengerName={getMessenger(draft.messengerId).name}
               onPay={(m) => void pay(m)}
