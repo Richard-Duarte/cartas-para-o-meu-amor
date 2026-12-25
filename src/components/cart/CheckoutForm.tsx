@@ -38,10 +38,9 @@ export function CheckoutForm({ total, busy, onPay, messengerName = "mensageiro" 
   return (
     <section className="pay-card">
       <p className="cart-kicker">Pagamento</p>
-      <h2>Antes que {animal.toLowerCase()} saia</h2>
+      <h2>Escolha como pagar</h2>
       <p className="pay-note">
-        O link só nasce depois do lacre. Papel livre não entra na conta — só o
-        mensageiro e o papel presente.
+        {animal} sai assim que o pagamento é aprovado, e o link da carta aparece aqui.
       </p>
 
       <div className="pay-methods">

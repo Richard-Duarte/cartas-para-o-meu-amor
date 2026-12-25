@@ -31,27 +31,19 @@ Os avaliadores olham o site rodando, no computador e no celular, uma área por a
 | 2. Pelos e penas | pronta |
 | 3. Gato, Spitz e velocidades | pronta, com pendências listadas abaixo |
 | 4. Acabamento novo nos nove | pronta, com pendências listadas abaixo |
-| 5. Landing 3D do céu à terra | cena 3D pronta em `src/components/mundo/`; falta a página em React, os textos e a integração |
-| 6. Trajeto ao vivo e transição para o palco | só o desenho |
-| 7. Chegada única por animal | só o desenho |
-| 8. Textos e usabilidade | a fazer |
-| 9. Testes no computador e no celular | a fazer |
-| 10. Autoavaliação e avaliadores | a fazer |
-| 11. Aplicar o que eles pedirem | a fazer |
+| 5. Landing 3D do céu à terra | pronta (`src/components/mundo/` e `src/components/home/JornadaCeuTerra.tsx`) |
+| 6. Trajeto ao vivo e transição para o palco | pronta (`src/components/delivery/liveMap.js`, com relevo e ruas reais) |
+| 7. Chegada única por animal | pronta, uma cena para cada um dos nove |
+| 8. Textos e usabilidade | pronta |
+| 9. Surpresas: música, recado de voz, carrossel e vídeo de fotos | pronta (`docs/trilhas.md`) |
+| 10. Carta entregue igual à do editor | pronta, medida em 320, 390 e 1280 px |
+| 11. Testes no computador e no celular | pronta |
+| 12. Avaliadores e correções | em andamento |
 
-### Pendências das etapas 3 e 4
+### Pendências
 
-- `migrations/0016_gato_spitz_velocidades.sql` ainda não foi vista rodando no PGlite. Conferir também se as velocidades com casa decimal (tartaruga 0,3) entram na coluna.
-- Ver em movimento as chegadas e entregas do gato e do Spitz.
-- `src/components/home/MessengerShowcase.tsx:231` e `:241` ainda dizem "sete"; o certo é nove.
-- As pálpebras de `src/components/delivery/engine.js` passaram para `src/components/animals3d/palpebras.js`. A página de entrega ainda não foi revista com os nove.
-- O envelope do Spitz mudou de lugar no modelo, de `(0, .368, .262)` para `(0, .365, .2535)`. O trecho de entrega em `engine.js` pode ainda usar o ponto antigo.
-- Subir `VERSAO_MODELOS` para 4 em `src/components/mundo/bichos.js`, e a versão equivalente em `engine.js`, porque gato, Spitz e cegonha mudaram.
-- As camadas de pena de cegonha, cisne e pombo (`cam` em `PELO`, `src/components/animals3d/pelagem.js`) devem subir de 14 para 20 a 22: a silhueta mostra riscos de pente.
-- Tirar a penugem dos pontos rosados na base do bico da cegonha (`REGRAS.stork` em `modelagem/pelagem.mjs`).
-- Refazer a mídia dos nove (`modelagem/midia.mjs`) quando modelos e pelagem estiverem fechados e, em seguida, os selos (`modelagem/ferramentas/selos.mjs`).
-- Olhar de perto cavalo, jegue, tartaruga e avião com o novo tom de pelo claro.
-- Os sons do gato e do Spitz foram sintetizados e ninguém ouviu ainda.
+- Ninguém ouviu ainda os sons do gato e do Spitz nem as sete trilhas: foram sintetizados e conferidos só por medição (volume, equilíbrio, estalos e notas).
+- Os blocos do mapa são da Esri. Para vender, confirme o plano de uso comercial ou troque o fornecedor em `src/components/delivery/liveMap.js`.
 
 ## Etapa 5: landing
 

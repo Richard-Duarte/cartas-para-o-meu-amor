@@ -28,7 +28,7 @@ const SHELL = `
   <div class="map-ui"><div class="eta"><span id="eta">Em voo…</span><div class="bar"><i id="prog"></i></div><span id="viagem" class="viagem" hidden></span></div><div id="vistas" class="vistas" role="group" aria-label="Como ver o mapa" hidden><button type="button" data-vista="vivo" aria-pressed="true">Ao vivo</button><button type="button" data-vista="rota" aria-pressed="false">Rota inteira</button></div><button id="skip" class="btn" type="button">Simular chegada</button></div></section>
 <section id="arrival" class="arrival hidden">
   <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage"></canvas></div><p id="hint" class="hint">A carta está chegando…</p><button id="receber" class="btn receber" type="button" hidden>Receber a carta</button></div>
-  <div class="card env-card"><p class="eyebrow">sua carta</p><h2 id="envTitle">Aguardando…</h2><div class="stage"><canvas id="envc"></canvas></div><p id="envHint" class="hint dim">Receba a carta</p></div>
+  <div class="card env-card"><p class="eyebrow">sua carta</p><h2 id="envTitle">A carta aparece aqui</h2><div class="stage"><canvas id="envc"></canvas></div><p id="envHint" class="hint dim">Receba a carta para abrir o envelope</p></div>
 </section>
 <div id="flyer" class="flyer"></div>
 <div id="letter" class="letter-overlay" aria-hidden="true"><article class="letter"><button id="close" class="close" type="button" aria-label="Fechar"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
@@ -779,7 +779,7 @@ function flyEnvelopeNow() {
   camMove(C0.clone(), T0.clone(), 1400);
   const T = (x, y, k, a) => ({ transform: `translate(${x}px,${y}px) scale(${k}) rotate(${a}deg)` });
   const anim = f.animate([T(x0, y0, 0.16, -8), { ...T((x0 + x1) / 2, Math.min(y0, y1) - 90, 0.62, 9), offset: 0.52 }, T(x1, y1, 1, 0)], { duration: reduced ? 1 : 1250, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
-  anim.onfinish = () => { env.visible = true; showEnvelope(true); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.display = 'none'; })); $('hint').textContent = `Carta entregue ♥ Toque ${AN.n.startsWith('A ') ? 'na' : 'no'} ${AN.n.slice(2).toLowerCase()} para fazer carinho`; };
+  anim.onfinish = () => { env.visible = true; showEnvelope(true); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.display = 'none'; })); $('hint').textContent = `Carta entregue ♥ Toque ${AN.n.startsWith('A ') ? 'na' : 'no'} ${/^. Spitz/.test(AN.n) ? 'Spitz' : AN.n.slice(2).toLowerCase()} para fazer carinho`; };
 }
 // camera collision: keep the camera outside prop volumes (vertical cylinders) and above the ground
 function keepCamClear() {

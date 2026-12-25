@@ -21,7 +21,7 @@ const mailto = (assunto: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURI
 
 function PrivacyPage() {
   return (
-    <LegalPage title="Política de Privacidade" updated="24 de dezembro de 2026">
+    <LegalPage title="Política de Privacidade" updated="25 de dezembro de 2026">
       <p>
         O Carta para o meu amor ("nós") leva cartas digitais de uma pessoa para outra. Esta política explica quais dados
         usamos, por que podemos usá-los, com quem os compartilhamos e como você exerce os direitos da Lei Geral de
@@ -63,7 +63,7 @@ function PrivacyPage() {
               <td>Execução de contrato (V)</td>
             </tr>
             <tr>
-              <td>Carta: texto, fotos, papel, envelope, selo, efeito, mensageiro e os nomes de quem envia e de quem recebe.</td>
+              <td>Carta: texto, fotos, recados de voz, áudios, música escolhida, papel, envelope, selo, efeito, mensageiro e os nomes de quem envia e de quem recebe. O microfone só liga quando você toca em gravar.</td>
               <td>Montar, entregar e mostrar a carta.</td>
               <td>Execução de contrato (V)</td>
             </tr>
@@ -135,6 +135,10 @@ function PrivacyPage() {
         <li>
           <strong>Endereço e mapa:</strong> ViaCEP e OpenStreetMap recebem o CEP ou o endereço que você busca. Esri e
           Amazon Web Services fornecem as imagens e o relevo do mapa e recebem seu IP e a região exibida.
+        </li>
+        <li>
+          <strong>Música do YouTube:</strong> se a carta leva uma música do YouTube, quem escolhe e quem abre a carta se
+          conectam ao YouTube (Google), que recebe o IP. Usamos o modo de privacidade reforçada do player.
         </li>
         <li><strong>Letras do site:</strong> Google Fonts recebe seu IP para enviar as fontes.</li>
         <li><strong>Selo da plataforma:</strong> o selo "Created with Grok" é carregado do site da Grok, que recebe seu IP.</li>

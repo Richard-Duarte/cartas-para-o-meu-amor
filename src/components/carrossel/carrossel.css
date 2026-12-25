@@ -1,0 +1,102 @@
+.carrossel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+  user-select: none;
+}
+.carrossel canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.carrossel-lado {
+  position: absolute;
+  inset: 0 60% 0 0;
+  border-radius: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.carrossel-lado.proxima {
+  inset: 0 0 0 40%;
+}
+.carrossel-pausa {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.carrossel-pausa span {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgb(255 250 244 / 0.86);
+  color: #7a2338;
+  box-shadow: 0 1px 5px rgb(60 24 34 / 0.25);
+}
+.carr-estudio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.carr-previa {
+  width: min(100%, calc(min(38dvh, 22rem) * var(--r, 1)));
+  aspect-ratio: var(--r, 1);
+  margin: 0 auto;
+}
+.carr-estudio fieldset {
+  min-width: 0;
+}
+.carr-estudio legend {
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+}
+.carr-jeitos {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 -1.25rem;
+  padding: 2px 1.25rem 0.5rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.carr-jeitos button {
+  flex: none;
+  display: grid;
+  gap: 0.25rem;
+  justify-items: center;
+  width: 100px;
+  padding: 0.375rem 0.25rem 0.5rem;
+  border: 1.5px solid var(--color-line);
+  border-radius: 16px;
+  background: #fff;
+  font-size: 0.9rem;
+}
+.carr-jeitos canvas {
+  width: 90px;
+  height: 72px;
+}
+.carr-jeitos button[aria-pressed="true"] {
+  border-color: var(--color-rose);
+  background: color-mix(in srgb, var(--color-rose) 7%, #fff);
+  font-weight: 600;
+}
+.carr-tempos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+.carr-tempos button {
+  min-height: 48px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: #fff;
+}
+.carr-tempos button[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-paper);
+}

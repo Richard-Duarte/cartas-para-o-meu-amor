@@ -16,7 +16,7 @@ export const Route = createFileRoute("/termos")({
 function TermsPage() {
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
   return (
-    <LegalPage title="Termos de Uso" updated="24 de dezembro de 2026">
+    <LegalPage title="Termos de Uso" updated="25 de dezembro de 2026">
       <p>
         Estes Termos de Uso regem o uso do site Carta para o meu amor (cartas-para-o-meu-amor.vercel.app e
         cartaparaomeuamor.com.br). Ao criar uma conta, escrever, enviar, receber ou responder uma carta, você declara
@@ -27,7 +27,7 @@ function TermsPage() {
       <h2>1. O serviço</h2>
       <ul>
         <li>
-          O Carta para o meu amor permite escrever uma carta digital (texto, fotos, adesivos, papel, envelope, selo e efeito de abertura escolhidos) e enviá-la a
+          O Carta para o meu amor permite escrever uma carta digital (texto, fotos, adesivos, recado de voz, música, vídeo de fotos, papel, envelope, selo e efeito de abertura escolhidos) e enviá-la a
           outra pessoa por um <strong>mensageiro virtual</strong>, como pombo-correio, cegonha, cisne, cavalo, jegue,
           cachorro, gato, tartaruga ou avião.
         </li>
@@ -114,7 +114,10 @@ function TermsPage() {
         <li>enviar conteúdo de ódio, discriminatório, violento, difamatório ou que incentive crimes;</li>
         <li>enviar conteúdo sexual envolvendo menores de idade, em qualquer hipótese;</li>
         <li>enviar conteúdo sexual explícito a quem não consentiu;</li>
-        <li>violar direitos autorais, de imagem ou de privacidade de terceiros;</li>
+        <li>
+          violar direitos autorais, de imagem ou de privacidade de terceiros, inclusive com fotos, áudios ou músicas que
+          você não pode usar;
+        </li>
         <li>enviar spam, golpes, links maliciosos ou se passar por outra pessoa;</li>
         <li>burlar pagamentos, cupons, créditos ou o programa de indicação, ou atacar o funcionamento do site.</li>
       </ul>

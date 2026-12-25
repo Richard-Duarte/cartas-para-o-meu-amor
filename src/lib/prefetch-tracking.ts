@@ -90,8 +90,7 @@ export function prefetchTracking(opts: { messengerId: MessengerId; from?: Geo; t
         load("/draco/draco_wasm_wrapper.js", "text"),
         load("/draco/draco_decoder.wasm", "arraybuffer"),
         // eyes/gait são lidos com fetch(): basta o cache HTTP.
-        fetch(`/models/${aid}_eyes.json`, { priority: "low" } as RequestInit).catch(() => undefined),
-        fetch(`/models/${aid}_gait.json`, { priority: "low" } as RequestInit).catch(() => undefined),
+        ...["eyes", "gait"].filter((x) => (x === "eyes" ? !["dog", "cat"].includes(aid) : ["dog", "cat", "donkey", "horse", "turtle"].includes(aid))).map((x) => fetch(`/models/${aid}_${x}.json`, { priority: "low" } as RequestInit).catch(() => undefined)),
       ]);
       // O céu fotográfico só entra no nível mais alto.
       const { qualidade } = await import("@/lib/qualidade.js");

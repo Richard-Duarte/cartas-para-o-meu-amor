@@ -33,6 +33,9 @@ export function digitsCep(value: string) {
   return value.replace(/\D/g, "").slice(0, 8);
 }
 
+/** O correio devolve no complemento a faixa de números do CEP ("de 612 a 1510 - lado par"): isso não é complemento de ninguém. */
+const semFaixa = (c?: string) => (/^(de |até |a partir|lado |ao fim)|lado (par|ímpar)/i.test(c ?? "") ? "" : (c ?? ""));
+
 export async function lookupCep(cep: string): Promise<Partial<Address> | { error: string }> {
   const d = digitsCep(cep);
   if (d.length !== 8) return { error: "CEP incompleto" };
@@ -50,7 +53,7 @@ export async function lookupCep(cep: string): Promise<Partial<Address> | { error
   return {
     cep: formatCep(d),
     street: data.logradouro ?? "",
-    complement: data.complemento ?? "",
+    complement: semFaixa(data.complemento),
     neighborhood: data.bairro ?? "",
     city: data.localidade ?? "",
     state: data.uf ?? "",
@@ -164,7 +167,7 @@ export async function lookupStreet(
             out.push({
               cep: formatCep(row.cep ?? ""),
               street: row.logradouro ?? q,
-              complement: row.complemento ?? "",
+              complement: semFaixa(row.complemento),
               neighborhood: row.bairro ?? "",
               city: row.localidade ?? city,
               state: row.uf ?? uf,

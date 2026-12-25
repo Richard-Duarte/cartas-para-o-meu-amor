@@ -126,7 +126,7 @@ export function buildCart(
       id: `paper:${paper.id}`,
       kind: "paper",
       title: `Papel ${paper.name}`,
-      detail: paper.paid ? paper.tagline : "Cortesia — papel livre",
+      detail: paper.paid ? paper.tagline : "Papel sem custo",
       priceBrl: paper.paid ? paper.priceBrl : 0,
       image: paper.src,
     },
@@ -180,6 +180,10 @@ export function buildCart(
     if (has.carouselId !== "nenhum") {
       const x = getExtra("carrossel", has.carouselId);
       lines.push({ id: `carrossel:${x.id}`, kind: "paper", title: x.name, detail: x.tagline, priceBrl: extraPrice("carrossel", x.id), image: "/surpresas/carrossel.webp" });
+    }
+    const vozes = (pages ?? []).reduce((n, p) => n + p.blocks.filter((b) => b.kind === "voz" && b.voz).length, 0);
+    if (vozes) {
+      lines.push({ id: "voz", kind: "paper", title: "Recado de voz", detail: vozes > 1 ? `${vozes} recados gravados na folha.` : "A sua voz, num toque no lacre.", priceBrl: 0, image: "/surpresas/voz.webp" });
     }
     if (music) {
       const x = getExtra("musica", has.musicId);

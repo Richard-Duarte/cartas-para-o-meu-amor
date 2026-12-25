@@ -1,0 +1,114 @@
+.voz-etiqueta {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.voz-etiqueta canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.voz-falhou {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 8%;
+  border-radius: 14px;
+  background: rgb(255 250 242 / 0.94);
+  color: #8f1c37;
+  font: 600 clamp(0.7rem, 22cqh, 0.95rem) / 1.2 var(--font-sans);
+}
+.voz-estudio {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 0.5rem 0 1rem;
+  text-align: center;
+}
+.voz-fala {
+  max-width: 24rem;
+  color: var(--color-muted);
+}
+.voz-onda {
+  width: 100%;
+  height: 96px;
+  border-bottom: 1px dashed var(--color-line);
+}
+.voz-onda:not(.viva) {
+  opacity: 0.35;
+}
+.voz-relogio {
+  font: 600 2.25rem/1 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.voz-relogio span {
+  font: 400 1rem var(--font-sans);
+  color: var(--color-muted);
+}
+.voz-lacre {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%;
+  background: radial-gradient(circle at 34% 28%, #e96a83, #c5324f 48%, #8f1c37);
+  color: #fff3ee;
+  box-shadow:
+    inset 0 0 0 9px rgb(120 16 42 / 0.22),
+    0 8px 22px rgb(143 28 55 / 0.35);
+  transition: transform 0.2s;
+}
+.voz-lacre:active {
+  transform: scale(0.95);
+}
+.voz-lacre:disabled {
+  opacity: 0.55;
+}
+.voz-lacre.gravando {
+  animation: voz-pulsa 1.5s ease-out infinite;
+}
+@keyframes voz-pulsa {
+  0% {
+    box-shadow:
+      inset 0 0 0 9px rgb(120 16 42 / 0.22),
+      0 0 0 0 rgb(197 50 79 / 0.45);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 9px rgb(120 16 42 / 0.22),
+      0 0 0 26px rgb(197 50 79 / 0);
+  }
+}
+.voz-erro {
+  max-width: 24rem;
+  color: #a8213f;
+}
+.voz-arquivo,
+.voz-refaz {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  padding: 0 1rem;
+  color: #b13553;
+  font-weight: 600;
+}
+.voz-previa {
+  width: min(100%, 25rem);
+  aspect-ratio: 4.9;
+}
+.voz-acoes {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 0.5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voz-lacre.gravando {
+    animation: none;
+  }
+}

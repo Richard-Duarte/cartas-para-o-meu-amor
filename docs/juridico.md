@@ -20,6 +20,8 @@ O [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2013/
 - **Exclusão de conta** e **cópia dos dados** também são manuais.
 - **Maiores de 18**, ou menores com o responsável.
 
+- **Música do YouTube** toca pelo player oficial, à vista, e nunca entra no vídeo baixado. O áudio que a pessoa envia é responsabilidade dela (Termos, item 6). As trilhas da casa são próprias (ver [trilhas.md](trilhas.md)).
+
 ## 3. Perguntas para o advogado
 
 1. **ECA Digital (Lei 15.211/2025)**, [em vigor desde março de 2026](https://www12.senado.leg.br/noticias/materias/2026/03/17/eca-digital-para-protecao-on-line-de-criancas-e-adolescentes-entra-em-vigor): o serviço é "de acesso provável" por adolescentes? Hoje o site só declara a idade nos Termos, sem verificar.

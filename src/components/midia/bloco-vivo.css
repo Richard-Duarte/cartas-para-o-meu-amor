@@ -8,13 +8,7 @@
   width: 100%;
   height: 100%;
 }
-/* Imagem baixada e impressão: vale o desenho parado. */
-.is-foto .bloco-vivo {
-  display: none;
-}
-.is-foto .bloco-parado {
-  display: block;
-}
+/* Na impressão (e na imagem baixada) vale o desenho parado. */
 @media print {
   .bloco-vivo {
     display: none;

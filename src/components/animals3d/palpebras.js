@@ -30,6 +30,7 @@ function medeLid(o) {
 const cache = new Map();
 /** Dados dos olhos (uma busca por mensageiro). */
 export function dadosDosOlhos(id) {
+  // Cachorro, gato e tartaruga têm pálpebra no próprio modelo; os dois primeiros nem têm este arquivo.
   if (id === 'dog' || id === 'cat') return Promise.resolve(null);
   if (!cache.has(id)) cache.set(id, fetch(`/models/${id}_eyes.json`).then((r) => (r.ok ? r.text() : null)).catch(() => null));
   return cache.get(id).then((t) => (t ? JSON.parse(t) : null));

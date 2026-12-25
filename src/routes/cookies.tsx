@@ -60,7 +60,7 @@ function Tabela({ rows, label }: { rows: Row[]; label: string }) {
 
 function CookiesPage() {
   return (
-    <LegalPage title="Política de Cookies" updated="24 de dezembro de 2026">
+    <LegalPage title="Política de Cookies" updated="25 de dezembro de 2026">
       <p>
         Cookies são pequenos arquivos que o site guarda no seu navegador. Também usamos o armazenamento local do
         navegador, que funciona de um jeito parecido. Aqui tratamos os dois igual.
@@ -74,6 +74,13 @@ function CookiesPage() {
       <h2>Necessários</h2>
       <p>Fazem o site funcionar e por isso não dependem de consentimento.</p>
       <Tabela rows={NECESSARIOS} label="Cookies necessários" />
+
+      <h2>Música do YouTube</h2>
+      <p>
+        Uma carta com música do YouTube abre o player dele (youtube-nocookie.com, no modo de privacidade reforçada). O
+        YouTube pode guardar dados no seu navegador quando a música toca. Sem música do YouTube na carta, nada dele é
+        carregado.
+      </p>
 
       <h2>Anúncios e medição</h2>
       <p>

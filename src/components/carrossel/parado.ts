@@ -1,18 +1,14 @@
 import type { Carrossel } from "@/lib/pages";
-import { urlDaMidia } from "@/lib/midia-local";
+import { abreFoto, desenhaCarrossel, type Foto } from "./desenho";
+import { getLayout } from "./layouts";
 
-/** O carrossel parado, para a folha impressa, a imagem baixada e os efeitos de abertura. */
+/** O carrossel parado na primeira foto, para a folha impressa, a imagem baixada e os efeitos de abertura. */
 export async function pintaCarrossel(canvas: HTMLCanvasElement, c: Carrossel) {
   const g = canvas.getContext("2d");
-  const primeira = c.fotos[0];
-  if (!g || !primeira) return;
-  const img = new Image();
-  img.src = await urlDaMidia(primeira.id);
-  await img.decode();
-  const { width: W, height: H } = canvas;
-  g.beginPath();
-  g.roundRect(0, 0, W, H, W * 0.04);
-  g.clip();
-  const k = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-  g.drawImage(img, (W - img.naturalWidth * k) / 2, (H - img.naturalHeight * k) / 2, img.naturalWidth * k, img.naturalHeight * k);
+  const n = c.fotos.length;
+  if (!g || !n) return;
+  const v = getLayout(c.layout).vizinhas;
+  const fotos: Foto[] = Array.from({ length: n }, () => null);
+  await Promise.all(c.fotos.map(async (f, i) => (i <= v || i >= n - v) && (fotos[i] = await abreFoto(f.id).catch(() => null))));
+  desenhaCarrossel(g, canvas.width, canvas.height, fotos, getLayout(c.layout).id, 0);
 }

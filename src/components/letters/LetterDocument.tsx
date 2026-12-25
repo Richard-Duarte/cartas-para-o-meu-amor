@@ -139,19 +139,21 @@ export function LetterDocument({
         </Suspense>
       ) : null}
       <div ref={packRef} className="letter-pack" data-letter-ui="document">
+        {/* A folha é a mesma do editor, então a data e a despedida ficam do lado de fora dela. */}
+        {date && pages?.length ? <p className="letter-data">{date}</p> : null}
         {sheets.map((page, i) => (
           <article
             key={page?.id ?? "body"}
             data-letter-page={i + 1}
             aria-label={sheets.length > 1 ? `Página ${i + 1} de ${sheets.length}` : undefined}
-            className={cn("letter-sheet", design.ink === "light" && "is-light", fx.blank(i) && "is-blank")}
+            className={cn("letter-sheet", page && "is-pagina", design.ink === "light" && "is-light", fx.blank(i) && "is-blank")}
             style={{
               fontFamily: design.fontFamily,
               backgroundImage: `url(${design.src})`,
             }}
           >
             <div className="letter-sheet-inner">
-              {date && i === 0 ? <p className="letter-sheet-date">{date}</p> : null}
+              {date && !page ? <p className="letter-sheet-date">{date}</p> : null}
               {/* De/Para ficam no envelope; sem número de página nem nome do papel na carta. */}
               {page ? (
                 <div className="letter-sheet-stage">
@@ -216,7 +218,7 @@ export function LetterDocument({
               ) : (
                 <p className="letter-sheet-body">{body.trim()}</p>
               )}
-              {i === sheets.length - 1 ? (
+              {!page ? (
                 <p className="letter-sheet-sign">
                   Com todo o carinho,
                   <br />
@@ -226,6 +228,13 @@ export function LetterDocument({
             </div>
           </article>
         ))}
+        {pages?.length ? (
+          <p className="letter-assina">
+            Com todo o carinho,
+            <br />
+            <em>{from}</em>
+          </p>
+        ) : null}
       </div>
       {montage ? (
         <Suspense fallback={null}>

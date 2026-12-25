@@ -64,9 +64,8 @@ export function SendCeremony({ letter, extra }: Props) {
       />
 
       <div className={revealed ? "send-copy is-in" : "send-copy"}>
-        <p className="section-kicker">A caminho</p>
-        <h1 id="send-title">O envelope fechou. O link é o correio.</h1>
-        <p>Quem abrir entra na conta e a carta fica na caixa de recebidos.</p>
+        <h1 id="send-title">A carta para {letter.toName} saiu.</h1>
+        <p>Agora mande este link. É por ele que a carta chega e fica guardada na conta de quem recebe.</p>
         <div className="send-modal-card">
           {letter.anonymous ? (
             <p>

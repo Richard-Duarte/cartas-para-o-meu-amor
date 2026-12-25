@@ -1735,9 +1735,19 @@ body.env-locked {
 
 .site-footer-nav {
   display: flex;
+  align-items: center;
   gap: 1.2rem;
   font-size: 0.9rem;
   color: var(--color-muted);
+}
+
+.site-footer-nav > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+@media (max-width: 860px) {
+  .site-footer-nav { row-gap: 0 !important; }
 }
 
 .site-footer-note {
@@ -2106,6 +2116,45 @@ body.env-locked {
   font-family: var(--font-display);
   font-size: 1.15rem;
   line-height: 1.35;
+}
+
+/* Carta feita no editor: a mesma folha 3 × 4, com tudo no lugar em que foi posto, em qualquer tela. */
+.letter-sheet.is-pagina {
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  aspect-ratio: 3 / 4 !important;
+  overflow: hidden !important;
+  border: 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--color-line), 0 10px 30px rgb(60 24 34 / 0.12);
+}
+.letter-sheet.is-pagina .letter-sheet-inner,
+.letter-sheet.is-pagina .letter-sheet-stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  height: auto !important;
+  min-height: 0 !important;
+  aspect-ratio: auto !important;
+  padding: 0 !important;
+}
+.letter-data {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  margin: 0 3.5rem -0.5rem 0.25rem;
+  font-style: italic;
+  opacity: 0.78;
+}
+.letter-assina {
+  margin: 0.25rem 0 0.75rem;
+  text-align: center;
+  font: 1.15rem/1.35 var(--font-display);
+}
+.letter-assina em {
+  font-size: 1.35em;
 }
 
 .letter-sheet-sign em {
@@ -4459,6 +4508,10 @@ body.env-locked {
   text-align: center;
 }
 
+.send-copy .send-modal-card {
+  margin-top: 1.5rem;
+}
+
 .send-copy .section-kicker {
   text-align: center;
 }
@@ -6314,7 +6367,7 @@ html {
   .arrival-note { padding: 0.8rem 0.9rem; font-size: 0.88rem; }
 }
 
-/* —— início: os sete mensageiros num carrossel que anda sozinho —— */
+/* —— início: os mensageiros num carrossel que anda sozinho —— */
 .messenger-carousel {
   --pv: 1.18;
   --gap: 0.8rem;
@@ -7700,8 +7753,6 @@ body > a[href*="netlify.com"] {
   border-radius: inherit;
   pointer-events: none;
 }
-.is-capture .letter-sheet.is-blank .letter-sheet-inner { opacity: 1; }
-.is-capture .letter-effect { display: none; }
 .letter-effect-bar {
   position: sticky;
   bottom: 0.75rem;

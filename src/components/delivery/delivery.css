@@ -171,6 +171,18 @@
 .delivery-preview .env-card canvas {
   touch-action: manipulation;
 }
+/* Antes da entrega: o contorno do envelope que vai chegar. */
+.delivery-preview .env-card .stage:has(canvas:not([aria-label="Abrir o envelope"]))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(62%, 17rem);
+  aspect-ratio: 1.5;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 100' fill='none' stroke='%23d98a9c' stroke-width='1.4' stroke-dasharray='5 4' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='2' width='146' height='96' rx='5'/%3E%3Cpath d='M4 5l71 52 71-52'/%3E%3Cpath d='M75 69c-9-6-12-10-12-14a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 4-3 8-12 14z' fill='%23f6dfe3'/%3E%3C/svg%3E") center / contain no-repeat;
+  opacity: 0.75;
+  pointer-events: none;
+}
 
 .delivery-preview .stage canvas:active {
   cursor: grabbing;
@@ -596,11 +608,6 @@
 
 .delivery-preview .letter .letter-sheet-draw {
   margin-top: 0;
-}
-
-.delivery-preview .letter-overlay.is-capture .letter {
-  transform: none !important;
-  transition: none !important;
 }
 
 .envelope-slot .delivery-preview .stage {
