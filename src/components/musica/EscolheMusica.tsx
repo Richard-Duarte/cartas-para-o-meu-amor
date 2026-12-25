@@ -139,7 +139,11 @@ function DaCasa({ valor, repetir, onChange, ouvir, alvo }: Aba) {
         return (
           <li key={f.id} className={cn("musica-faixa", ligada && "ligada", toca && "toca")}>
             <div className="musica-linha">
-              <button type="button" className="musica-capa" aria-label={toca ? `Parar ${f.nome}` : `Ouvir ${f.nome}`} onClick={() => ouvir.alterna(som)}>
+              <button type="button" className="musica-capa" aria-label={toca ? `Parar ${f.nome}` : `Escolher e ouvir ${f.nome}`} onClick={() => {
+                // Ouvir também escolhe: quem gosta do que ouve toca em "Pronto" e espera que ela vá.
+                if (!ligada) onChange(som);
+                ouvir.alterna(som);
+              }}>
                 <img src={capaDaTrilha(f.id)} alt="" width={64} height={64} loading="lazy" />
                 <span>{toca ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</span>
               </button>

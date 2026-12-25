@@ -371,9 +371,10 @@ function WritePage() {
     : replyTo
       ? true
       : Boolean(
-          (fromAddress.pin || (fromAddress.cep && fromAddress.city)) &&
-            (toAddress.pin || (toAddress.cep && toAddress.city)),
+          (fromAddress.pin || (fromAddress.cep && fromAddress.city && fromAddress.number.trim())) &&
+            (toAddress.pin || (toAddress.cep && toAddress.city && toAddress.number.trim())),
         );
+  const faltaNumero = !canAddress && [fromAddress, toAddress].every((a) => a.pin || (a.cep && a.city));
   const addressKey = canAddress
     ? [
         fromAddress.street,
@@ -561,7 +562,7 @@ function WritePage() {
           </p>
           <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">De quem. Para quem.</h1>
           <p className="mt-3 text-muted">
-            Esses nomes aparecem no topo da carta, inclusive em tela cheia.
+            Os nomes vão escritos no envelope.
           </p>
           {stepsNav}
           <form
@@ -870,7 +871,7 @@ function WritePage() {
           <ChevronLeft size={22} />
         </button>
         <div className="app-actionbar-sum">
-          <span>{step <= 4 ? "Até aqui" : step === 5 ? chosen.name : canDeliver ? "Total" : "Falta o endereço"}</span>
+          <span>{step <= 4 ? "Até aqui" : step === 5 ? chosen.name : canDeliver ? "Total" : faltaNumero ? "Falta o número" : canAddress ? "Falta a data" : "Falta o endereço"}</span>
           <strong>{formatBrl(cart.total)}</strong>
         </div>
         {step < 6 ? (

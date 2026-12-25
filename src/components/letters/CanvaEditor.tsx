@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   ALargeSmall,
   AlignCenter,
@@ -62,6 +62,7 @@ import {
   resizeBox,
   TYPE_SIZE,
   scaleText,
+  lugarLivre,
   rotatedSize,
   snapRotation,
   wrapAfter,
@@ -667,9 +668,11 @@ export function CanvaEditor({
     closeStickers();
   }
 
-  function addBlock(block: TextBlock) {
+  function addBlock(novo: TextBlock) {
     const target = pages[pageI] ?? pages[0];
     if (!target) return;
+    // Foto, adesivo, voz e carrossel procuram um lugar livre: nada nasce em cima do texto.
+    const block = isText(novo) ? novo : { ...novo, ...lugarLivre(novo, target.blocks) };
     patchPageAt(pageI, { ...target, blocks: [...target.blocks, block] });
     setActive(block.id);
     setEditing(isText(block));
@@ -822,7 +825,25 @@ export function CanvaEditor({
     outsideTap.current = null;
     if (!start || start.id !== e.pointerId || !isOutside) return;
     if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) return;
+    // Papel ainda sem nada escrito: tocar em qualquer ponto dele já é escrever.
+    const folha = (e.target as HTMLElement).closest(".canva-page");
+    const vazio = folha && !active ? pages[pageI]?.blocks.find((b) => isText(b) && !b.text.trim()) : undefined;
+    if (vazio) {
+      escreve(vazio.id);
+      return;
+    }
     clearSelection();
+  }
+  /** Abre o texto para digitar ainda dentro do toque: o iPhone só mostra o teclado assim. */
+  function escreve(id: string) {
+    flushSync(() => {
+      setActive(id);
+      setEditing(true);
+    });
+    // O mousedown que o navegador simula depois do toque tiraria o foco do texto recém-aberto.
+    const segura = (e: Event) => e.preventDefault();
+    document.addEventListener("mousedown", segura, { capture: true, once: true });
+    window.setTimeout(() => document.removeEventListener("mousedown", segura, true), 500);
   }
   function outsideCancel() {
     outsideTap.current = null;
@@ -831,6 +852,11 @@ export function CanvaEditor({
   /** Abas da barra de baixo no celular: tocar de novo fecha a folha. */
   function togglePanel(next: Panel) {
     setPanel((current) => (current === next ? null : next));
+  }
+
+  function segue() {
+    if (canContinue) onContinue();
+    else setAviso("Escreva pelo menos uma linha para continuar.");
   }
 
   function clearSelection() {
@@ -898,6 +924,11 @@ export function CanvaEditor({
                 ? { x: 0, y: step }
                 : null;
       const block = page.blocks.find((b) => b.id === active);
+      // Texto marcado e a pessoa começou a digitar: a letra já entra nele.
+      if (block && isText(block) && e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key !== " ") {
+        escreve(block.id);
+        return;
+      }
       if (delta && block) {
         e.preventDefault();
         patchBlock(block.id, clampBlockPosition(block, block.x + delta.x, block.y + delta.y));
@@ -1090,7 +1121,7 @@ export function CanvaEditor({
           onChange={applyType}
           onAlignPage={(where) => selected && patchBlock(selected.id, alignOnPage(selected, where))}
         />
-        <button type="button" className="canva-share" disabled={!canContinue} onClick={onContinue}>
+        <button type="button" className="canva-share" aria-disabled={!canContinue} onClick={segue}>
           Continuar
         </button>
       </div>
@@ -1475,7 +1506,7 @@ export function CanvaEditor({
           <Mic size={20} />
           <span>Voz</span>
         </button>
-        <button type="button" className="canva-tabbar-next" disabled={!canContinue} onClick={onContinue}>
+        <button type="button" className="canva-tabbar-next" aria-disabled={!canContinue} onClick={segue}>
           Continuar
         </button>
       </nav>
@@ -1718,7 +1749,7 @@ export function CanvaEditor({
           <header className="canva-picker-bar">
             <div>
               <p className="canva-picker-kicker">Papel</p>
-              <h2>Escolha o template</h2>
+              <h2>Escolha o papel</h2>
             </div>
             <button type="button" className="canva-picker-min" onClick={closePicker}>
               <Check size={18} />
@@ -3116,8 +3147,8 @@ function CanvasItem({
         return;
       }
       // Toque sem arrastar: no celular já entra no modo digitar (um toque só); no mouse,
-      // o primeiro clique seleciona e o segundo (ou dois cliques) escreve.
-      if (!moved && kind0 === "move" && !wasEditing && !isObject && ev.type === "pointerup" && (wasActive || ev.pointerType !== "mouse")) {
+      // o primeiro clique seleciona e o segundo escreve. Texto ainda vazio já abre no primeiro.
+      if (!moved && kind0 === "move" && !wasEditing && !isObject && ev.type === "pointerup" && (wasActive || ev.pointerType !== "mouse" || !block.text.trim())) {
         // Foca ainda dentro do gesto: o iPhone só abre o teclado assim.
         const t = textRef.current;
         if (t) {

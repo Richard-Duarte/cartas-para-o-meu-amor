@@ -10,6 +10,9 @@
   --color-ink: #1a1410;
   --color-muted: #6b5b52;
   --color-gold: #c4a35a;
+  /* Rosa e dourado para LETRAS: passam de 4,5:1 no creme. Os claros ficam para fundos e traços. */
+  --color-rosa-tinta: #b92c53;
+  --color-ouro-tinta: #77601f;
   --color-line: rgb(26 20 16 / 0.12);
   --color-pigeon: #e85a7a;
   --color-horse: #8b5e3c;
@@ -263,7 +266,7 @@ body.nav-open .map-look-switch {
   font-size: 0.68rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .map-stage-speed {
@@ -350,7 +353,7 @@ body.map-full-open { overflow: hidden; }
 
 .map-look-gray .person-pin {
   background: transparent;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   padding: 0;
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.85);
 }
@@ -382,7 +385,7 @@ body.map-full-open { overflow: hidden; }
 .clothesline-arrow {
   width: 3.6rem;
   height: 1.15rem;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   animation: clothesline-nudge 1.35s ease-in-out infinite;
 }
 
@@ -698,7 +701,7 @@ body.env-locked {
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .cinematic-kicker {
@@ -1036,7 +1039,7 @@ body.env-locked {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-size: 0.68rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -1059,7 +1062,7 @@ body.env-locked {
 }
 
 .notice-go {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-size: 0.78rem;
 }
 
@@ -1254,7 +1257,7 @@ body.env-locked {
 
 .site-menu a:hover,
 .site-menu button.site-menu-link:hover:not(:disabled) {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .site-menu-identity {
@@ -1335,7 +1338,7 @@ body.env-locked {
 .site-header.is-ghost .site-menu a:hover,
 .site-menu.is-ghost-menu a:hover,
 .site-menu.is-ghost-menu button.site-menu-link:hover:not(:disabled) {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .site-menu-veil {
@@ -1448,7 +1451,7 @@ body.env-locked {
   font-size: 0.8rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--color-gold);
+  color: var(--color-ouro-tinta);
 }
 
 @media (min-width: 960px) {
@@ -1515,7 +1518,7 @@ body.env-locked {
   font-size: 0.72rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--color-gold);
+  color: var(--color-ouro-tinta);
 }
 
 .ritual-card h3 {
@@ -1619,7 +1622,7 @@ body.env-locked {
 .messenger-tilt-tag {
   margin: 0.15rem 0 0;
   font-size: 0.88rem;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .messenger-tilt-flavor {
@@ -1634,7 +1637,7 @@ body.env-locked {
   font-size: 0.7rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--color-gold);
+  color: var(--color-ouro-tinta);
 }
 
 @media (min-width: 720px) {
@@ -2173,7 +2176,7 @@ body.env-locked {
 
 .letter-action-error {
   margin: 0;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-size: 0.88rem;
 }
 
@@ -2212,7 +2215,7 @@ body.env-locked {
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--color-gold);
+  color: var(--color-ouro-tinta);
 }
 
 .gift-banner {
@@ -2248,7 +2251,7 @@ body.env-locked {
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .track-screen {
@@ -2320,7 +2323,7 @@ body.env-locked {
 }
 
 .track-note-error {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .track-demo {
@@ -2424,7 +2427,7 @@ body.env-locked {
 }
 
 .delivery-error {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .share-bar {
@@ -2544,7 +2547,7 @@ body.env-locked {
   font-size: 0.7rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .cart-card h2,
@@ -2867,7 +2870,7 @@ body.env-locked {
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .addr-fav {
@@ -2893,7 +2896,7 @@ body.env-locked {
 
 .addr-fav-btn.is-save {
   border-color: rgb(232 90 122 / 0.45);
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .addr-fav-btn:disabled {
@@ -3022,7 +3025,7 @@ body.env-locked {
 }
 
 .messenger-picker-meta {
-  color: var(--color-gold);
+  color: var(--color-ouro-tinta);
   font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -3097,7 +3100,7 @@ body.env-locked {
 .addr-status {
   margin: 0.35rem 0 0;
   font-size: 0.8rem;
-  color: var(--color-gold);
+  color: var(--color-ouro-tinta);
 }
 
 .coupon-row {
@@ -4632,7 +4635,7 @@ body.env-locked {
   font-size: 0.68rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .canva-picker h2 {
@@ -5053,7 +5056,7 @@ body.canva-full-open {
   border-radius: 999px;
   border: 1.5px solid var(--color-rose);
   background: var(--color-paper);
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-family: var(--font-display);
   font-size: 0.95rem;
 }
@@ -5101,7 +5104,7 @@ body.canva-full-open {
   z-index: 1;
   width: 100%;
   height: 100%;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   pointer-events: none;
 }
 
@@ -5638,7 +5641,7 @@ body.is-placing {
   font-size: 0.72rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .arrival-eta-empty,
@@ -5663,7 +5666,7 @@ body.is-placing {
 }
 
 .arrival-eta-when strong {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-weight: 600;
 }
 
@@ -5724,7 +5727,7 @@ body.is-placing {
 }
 
 .messenger-picker-eta.is-off {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .messenger-picker-note {
@@ -5914,7 +5917,7 @@ html {
     font-size: 0.72rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--color-rose);
+    color: var(--color-rosa-tinta);
   }
   .canva-steplabel strong {
     overflow: hidden;
@@ -6311,7 +6314,7 @@ html {
   font-size: 0.72rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 .addr-summary-main {
   padding-right: 5.5rem;
@@ -6746,9 +6749,9 @@ html {
 }
 .canva-ctx-btn.is-on {
   background: rgb(232 90 122 / 0.12);
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
-.canva-ctx-btn.is-on span { color: var(--color-rose); }
+.canva-ctx-btn.is-on span { color: var(--color-rosa-tinta); }
 .canva-ctx-btn.is-danger { color: #b4232c; }
 .canva-ctx-btn:active { background: rgb(26 20 16 / 0.06); }
 /* A cor é um alvo de toque inteiro (bolinha pequena no meio, nada cortado). */
@@ -6926,7 +6929,7 @@ html {
   padding: 0 0.5rem;
   border: 0;
   background: transparent;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-size: 0.8rem;
   font-weight: 600;
   text-decoration: underline;
@@ -6993,7 +6996,7 @@ html {
   padding: 0 1rem;
   border: 1px solid var(--color-line);
   border-radius: 999px;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
@@ -7077,7 +7080,7 @@ html {
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 .track-route-addr {
   font-size: 0.92rem;
@@ -7372,7 +7375,7 @@ img.messenger-picker-live-media {
   height: 3rem;
   border-radius: 999px;
   background: rgb(232 90 122 / 0.1);
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 .install-app svg {
   width: 1.4rem;
@@ -7494,7 +7497,7 @@ img.messenger-picker-live-media {
   height: 2.6rem;
   border-radius: 0.8rem;
   background: rgb(232 90 122 / 0.1);
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   counter-increment: s;
 }
 .install-step-icon::after {
@@ -7606,7 +7609,7 @@ img.messenger-picker-live-media {
 }
 
 .amor-promo-text b {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   letter-spacing: 0.04em;
 }
 
@@ -7652,11 +7655,11 @@ img.messenger-picker-live-media {
   font-size: 0.7rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 
 .amor-nudge-code {
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   letter-spacing: 0.06em;
 }
 
@@ -7930,3 +7933,36 @@ html[data-qualidade="leve"] .eta { background: rgb(251 246 240 / 0.96); }
 .canva-full .canva-regua { top: calc(4.6rem + env(safe-area-inset-top)); }
 @keyframes regua-entra { from { opacity: 0; transform: translateX(-1.4rem); } }
 @media (prefers-reduced-motion: reduce) { .canva-bandeja, .canva-regua { animation: none; } }
+
+/* —— letras em rosa e dourado: tom que passa no contraste —— */
+.text-rose { color: var(--color-rosa-tinta); }
+.text-gold { color: var(--color-ouro-tinta); }
+.write-step:disabled { opacity: 0.68; }
+.write-step.is-on:disabled { opacity: 1; }
+.canva-share[aria-disabled="true"],
+.canva-tabbar-next[aria-disabled="true"] { opacity: 0.6; }
+
+.login-forgot { justify-self: start; min-height: 2.75rem; color: var(--color-muted); font-size: 0.92rem; text-decoration: underline; text-underline-offset: 4px; }
+.login-aviso { padding: 0.85rem 1rem; border-radius: 1rem; background: var(--color-paper); font-size: 0.92rem; overflow-wrap: anywhere; }
+.login-aviso a { text-decoration: underline; }
+.addr-sn { justify-self: start; min-height: 2.75rem; color: var(--color-muted); font-size: 0.85rem; letter-spacing: 0; text-transform: none; text-decoration: underline; text-underline-offset: 4px; }
+.addr-sn[aria-pressed="true"] { color: var(--color-ink); font-weight: 600; }
+.coupon-erro { margin: 0; color: var(--color-rosa-tinta); font-size: 0.92rem; font-weight: 500; }
+.coupon-row input[aria-invalid="true"] { border-color: var(--color-rosa-tinta); }
+.pagar-aqui { scroll-margin-top: 5rem; }
+
+.nao-achou { display: grid; justify-items: center; gap: 1rem; max-width: 34rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; text-align: center; }
+.nao-achou img { width: 220px; height: 220px; object-fit: contain; }
+.nao-achou > div { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.75rem 1.5rem; margin-top: 0.75rem; }
+.nao-achou-acao { display: inline-flex; align-items: center; justify-content: center; width: auto; padding-inline: 1.6rem; }
+.nao-achou-outra { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; text-underline-offset: 4px; }
+
+/* No celular o que se paga vem antes da prévia da carta. */
+@media (max-width: 959px) {
+  .checkout > div:first-child { display: contents; }
+  .checkout-pay { order: 1; }
+  .checkout-letter { order: 2; }
+  .checkout-messenger { order: 3; }
+  .checkout-messenger ~ a { order: 4; }
+  .checkout { gap: 1rem; padding-bottom: calc(5rem + var(--app-bar-space, 0px)); }
+}

@@ -28,6 +28,8 @@ export function SiteHeader({ className }: Props) {
   const ghost = className?.includes("is-ghost");
   const path = useRouterState({ select: (s) => s.location.pathname });
   const writing = path.startsWith("/escrever");
+  /** Escrevendo ou pagando: nada de convite para começar outra carta. */
+  const buying = writing || path.startsWith("/pagar");
   const isAdmin = useGoogleAdmin(user?.id);
   const accountTo = isAdmin ? "/admin" : "/conta";
   const accountLabel = isAdmin ? "Painel Admin" : "Minha conta";
@@ -210,7 +212,7 @@ export function SiteHeader({ className }: Props) {
                 </SignedIn>
               </>
             )}
-            {!writing ? (
+            {!buying ? (
               <Link to="/escrever" className="site-header-cta">
                 Escrever
               </Link>
@@ -311,7 +313,7 @@ export function SiteHeader({ className }: Props) {
         <Link to="/" hash="app" style={{ "--i": 2 } as CSSProperties} onClick={() => setOpen(false)}>
           Baixe o app
         </Link>
-        {!writing ? (
+        {!buying ? (
           <Link to="/escrever" style={{ "--i": 3 } as CSSProperties} onClick={() => setOpen(false)}>
             Escrever
           </Link>

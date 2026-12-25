@@ -63,6 +63,7 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
   const typedStreet = useRef(false);
   const cardRef = useRef<HTMLFieldSetElement>(null);
   const complete = addressComplete(value);
+  const faltaNumero = complete && !value.pin && !value.number.trim();
 
   function refreshFavorites() {
     setFavorites(listFavoriteAddresses());
@@ -78,7 +79,7 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
       setStatus(found.error);
       return;
     }
-    setStatus("Endereço encontrado. Falta o número.");
+    setStatus("Endereço encontrado.");
     typedStreet.current = false;
     setHits([]);
     setOpen(false);
@@ -270,7 +271,11 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
           placeholder="00000-000"
         />
       </label>
-      {status ? <p className="addr-status">{status}</p> : null}
+      {status || faltaNumero ? (
+        <p className="addr-status" role="status">
+          {[status, faltaNumero ? "Falta o número." : ""].filter(Boolean).join(" ")}
+        </p>
+      ) : null}
       <label className="addr-street">
         Rua
         <input
@@ -317,6 +322,9 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
             value={value.number}
             onChange={(e) => onChange({ ...value, number: e.target.value })}
           />
+          <button type="button" className="addr-sn" aria-pressed={value.number === "s/n"} onClick={() => onChange({ ...value, number: value.number === "s/n" ? "" : "s/n" })}>
+            Sem número
+          </button>
         </label>
         <label>
           Complemento

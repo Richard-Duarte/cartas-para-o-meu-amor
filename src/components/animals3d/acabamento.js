@@ -4,7 +4,7 @@
 //  - luz de contorno que a cena colore conforme o céu;
 //  - olhos com verniz; pele, casco, couro e bico com veludo discreto;
 //  - pelo ou penugem em camadas (pelagem.js), quando o GLB traz a pelagem gravada;
-//  - avião com pintura automotiva; tartaruga com casco encerado.
+//  - avião de feltro com metais dourados; tartaruga com casco acetinado.
 import * as THREE from 'three';
 import { criarPelagem, PELO } from './pelagem.js';
 
@@ -46,6 +46,14 @@ function olho(m, id) {
       diffuseColor.rgb += uIrA * b3 * .16 * uIr.z; brOlho = max( b1, b2 * .85 );`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n diffuseColor.rgb *= 1. - brOlho; totalEmissiveRadiance += vec3( .96, .95, .92 ) * brOlho;'); };
   return m;
 }
+/** Feltro: fibras miúdas que quebram a cor lisa, presas ao modelo (sem mapa). */
+function feltro(m, freq = 60, forca = 0.5) {
+  m.onBeforeCompile = (sh) => { sh.vertexShader = 'varying vec3 vFel;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFel = position;');
+    sh.fragmentShader = `varying vec3 vFel; float hF( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+      float nF( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( mix( hF( i ), hF( i + vec3( 1., 0., 0. ) ), f.x ), mix( hF( i + vec3( 0., 1., 0. ) ), hF( i + vec3( 1., 1., 0. ) ), f.x ), f.y ), mix( mix( hF( i + vec3( 0., 0., 1. ) ), hF( i + vec3( 1., 0., 1. ) ), f.x ), mix( hF( i + vec3( 0., 1., 1. ) ), hF( i + 1. ), f.x ), f.y ), f.z ); }
+` + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec3 q = vFel * ${freq.toFixed(1)}; float some = 1. - smoothstep( .5, 1.6, length( fwidth( q ) ) ); diffuseColor.rgb *= 1. + ( nF( q + nF( q * .5 ) * 3. ) * .6 + nF( q * vec3( 3., .9, 2.2 ) ) * .4 - .5 ) * ${forca.toFixed(2)} * some; }`); };
+}
 const ESC = (m) => { m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; return 1 / Math.max(b.max.y - b.min.y, 1e-6); };
 const fisico = (a) => { const b = new THREE.MeshPhysicalMaterial(); THREE.MeshStandardMaterial.prototype.copy.call(b, a); b.defines = { STANDARD: '', PHYSICAL: '' }; return b; };
 
@@ -67,17 +75,17 @@ export function acabar(raiz, id, o = {}) {
       if (mats.has(a)) return mats.get(a);
       let b = a; const ehOlho = /^(Eye|Olhos|Glint)/.test(a.name), textura = !!a.map, casco = id === 'turtle' && textura;
       if (a.isMeshStandardMaterial) {
-        if (o.baixo) b = a.clone();
+        if (o.baixo) { b = a.clone(); if (id === 'plane' && /Navy|Pink|Blush|Heart/.test(a.name)) { b.roughness = 0.92; b.metalness = 0; feltro(b); } if (casco) b.roughness = Math.max(b.roughness, 0.75); }
         else if (ehOlho) { b = fisico(a); b.clearcoat = 1; b.clearcoatRoughness = 0.02; }
-        else if (casco) { b = fisico(a); b.clearcoat = 0.35; b.clearcoatRoughness = 0.32; }
-        else if (id === 'plane') { b = fisico(a); if (/Navy|Pink|Blush|Heart/.test(a.name)) { b.clearcoat = 1; b.clearcoatRoughness = 0.06; b.roughness = 0.42; } if (/Gold/.test(a.name)) { b.metalness = 1; b.roughness = 0.24; } }
+        else if (casco) { b = fisico(a); b.roughness = 1; feltro(b, 70 * ESC(m), 0.26); b.sheen = 0.3; b.sheenRoughness = 0.7; b.sheenColor = new THREE.Color('#e9f3c0'); }
+        else if (id === 'plane') { b = fisico(a); if (/Navy|Pink|Blush|Heart/.test(a.name)) { b.roughness = 0.92; b.metalness = 0; b.sheen = 0.9; b.sheenRoughness = 0.5; b.sheenColor = new THREE.Color(/Navy/.test(a.name) ? '#8fa3d8' : '#ffe3ea'); feltro(b); } if (/Gold/.test(a.name)) { b.metalness = 1; b.roughness = 0.36; } }
         else if (v && (textura || /Clay|Feather|Wing/i.test(a.name))) { b = fisico(a); b.sheen = v[1]; b.sheenRoughness = 0.55; b.sheenColor = new THREE.Color(v[0]); }
         else b = a.clone();
         if (OLHO[id] && a.name === 'Olhos') olho(b, id);
         for (const k of ['map', 'normalMap', 'roughnessMap']) if (b[k]) b[k].anisotropy = o.anisotropia || 4;
         const pele = temPelo && (a === corpo.material || !!(m.isSkinnedMesh && m.geometry.attributes._pelo));
         // sob o pelo a pele escurece um pouco: é a sombra entre os fios
-        comContorno(b, U, pele ? 'pele' : a.name === 'Olhos' ? 'olho' : 'liso', pele && ((sh) => {
+        comContorno(b, U, pele ? 'pele' : a.name === 'Olhos' ? 'olho' : id === 'plane' ? 'aviao-' + a.name : 'liso', pele && ((sh) => {
           sh.uniforms.uEsc2 = { value: ESC(m) }; sh.uniforms.uPele = { value: PELO[id]?.pele ?? 0.5 };
           sh.vertexShader = 'attribute vec4 _pelo, _pente; uniform float uEsc2; varying float vPl, vPena; varying vec2 vEst;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
             vPl = _pelo.x; vPena = _pelo.x < .02 ? _pelo.z : 0.; vEst = vec2( dot( position, normalize( cross( normal, _pente.xyz + 1e-4 ) ) ), dot( position, _pente.xyz ) ) * uEsc2;`);

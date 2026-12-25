@@ -216,3 +216,11 @@ describe("gestos como nos stories", () => {
     assert.equal(snapBlock(block, [], 30, 130).y, 98);
   });
 });
+
+it("elemento novo nasce num lugar livre da folha", async () => {
+  const { lugarLivre } = await import("./pages.ts");
+  const texto = { id: "t", kind: "text", x: 10, y: 38, w: 80, h: 20, text: "oi" };
+  const r = lugarLivre({ x: 30, y: 34, w: 35, h: 30 }, [texto] as never);
+  assert.ok(r.y + r.h <= 38 || r.y >= 58, JSON.stringify(r));
+  assert.deepEqual(lugarLivre({ x: 30, y: 5, w: 20, h: 20 }, [texto] as never), { x: 30, y: 5, w: 20, h: 20 });
+});

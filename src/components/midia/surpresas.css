@@ -29,7 +29,7 @@
   height: 44px;
   border-radius: 14px;
   background: color-mix(in srgb, var(--color-rose) 12%, transparent);
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
 }
 .surpresa-texto {
   display: grid;
@@ -61,6 +61,6 @@
 .envio-midia button {
   justify-self: start;
   min-height: 2.75rem;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-weight: 600;
 }

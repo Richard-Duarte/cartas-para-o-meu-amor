@@ -64,8 +64,8 @@ export function Trecho({ duracao, inicio, fim, onChange, picos, agulha, alvo }: 
   const tamanhos = [...(alvo && alvo < duracao - 1 ? [{ s: alvo, nome: "Tamanho do vídeo" }] : []), ...[15, 30, 60].filter((s) => s < duracao - 3).map((s) => ({ s, nome: s === 60 ? "1 min" : `${s} s` })), { s: 0, nome: "Inteira" }];
   const atual = b - inicio;
   return (
-    <div className="trecho">
-      <div className="trecho-onda" ref={area} data-nao-arrasta="" onPointerDown={desce} onPointerMove={anda} onPointerUp={() => (pega.current = null)} onPointerCancel={() => (pega.current = null)}>
+    <div className="musica-trecho">
+      <div className="musica-trecho-onda" ref={area} data-nao-arrasta="" onPointerDown={desce} onPointerMove={anda} onPointerUp={() => (pega.current = null)} onPointerCancel={() => (pega.current = null)}>
         <svg viewBox={`0 0 ${barras.length} 100`} preserveAspectRatio="none" aria-hidden="true">
           {barras.map((p, i) => {
             const t = ((i + 0.5) / barras.length) * duracao;
@@ -73,21 +73,21 @@ export function Trecho({ duracao, inicio, fim, onChange, picos, agulha, alvo }: 
             return <rect key={i} x={i + 0.2} width={0.6} y={50 - h / 2} height={h} rx={0.3} className={t >= inicio && t <= b ? "dentro" : ""} />;
           })}
         </svg>
-        <span className="trecho-janela" style={{ left: pct(inicio), right: `calc(100% - ${pct(b)})` }} aria-hidden="true">
+        <span className="musica-trecho-janela" style={{ left: pct(inicio), right: `calc(100% - ${pct(b)})` }} aria-hidden="true">
           <i />
           <i />
         </span>
-        {agulha !== undefined ? <span className="trecho-agulha" style={{ left: pct(agulha) }} aria-hidden="true" /> : null}
+        {agulha !== undefined ? <span className="musica-trecho-agulha" style={{ left: pct(agulha) }} aria-hidden="true" /> : null}
         {/* Teclado e leitor de tela: os mesmos dois pontos como controles deslizantes. */}
-        <input type="range" className="trecho-tecla" aria-label="Começo do trecho" aria-valuetext={relogio(inicio)} min={0} max={duracao - LIMITES.trecho} step={1} value={inicio} onChange={(e) => muda(Number(e.target.value), Math.max(b, Number(e.target.value) + LIMITES.trecho))} />
-        <input type="range" className="trecho-tecla" aria-label="Fim do trecho" aria-valuetext={relogio(b)} min={LIMITES.trecho} max={duracao} step={1} value={b} onChange={(e) => muda(Math.min(inicio, Number(e.target.value) - LIMITES.trecho), Number(e.target.value))} />
+        <input type="range" className="musica-trecho-tecla" aria-label="Começo do trecho" aria-valuetext={relogio(inicio)} min={0} max={duracao - LIMITES.trecho} step={1} value={inicio} onChange={(e) => muda(Number(e.target.value), Math.max(b, Number(e.target.value) + LIMITES.trecho))} />
+        <input type="range" className="musica-trecho-tecla" aria-label="Fim do trecho" aria-valuetext={relogio(b)} min={LIMITES.trecho} max={duracao} step={1} value={b} onChange={(e) => muda(Math.min(inicio, Number(e.target.value) - LIMITES.trecho), Number(e.target.value))} />
       </div>
-      <p className="trecho-conta">
+      <p className="musica-trecho-conta">
         <span>{relogio(inicio)}</span>
         <b>{relogio(atual)} de música</b>
         <span>{relogio(b)}</span>
       </p>
-      <div className="trecho-atalhos" role="group" aria-label="Tamanho do trecho">
+      <div className="musica-trecho-atalhos" role="group" aria-label="Tamanho do trecho">
         {tamanhos.map((t) => {
           const ligado = t.s ? Math.abs(atual - t.s) < 0.6 : !fim && !inicio;
           return (

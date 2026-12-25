@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { authClient, authEnabled } from "@/lib/auth/client";
 import { SocialSignInButtons } from "@/components/auth/SocialButtons";
 import { SiteHeader } from "@/components/layout/SiteHeader";
+import { CONTACT_EMAIL } from "@/lib/empresa";
 import { queueEvent } from "@/lib/tracking";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 
@@ -45,6 +46,19 @@ function Login() {
       : "",
   );
   const [busy, setBusy] = useState(false);
+  const [aviso, setAviso] = useState("");
+  const emailRef = useRef<HTMLInputElement>(null);
+
+  /** A resposta é a mesma com ou sem conta: ninguém descobre por aqui quem usa o site. */
+  async function onForgot() {
+    if (!emailRef.current?.reportValidity()) return;
+    setBusy(true);
+    setError("");
+    const { error: err } = await authClient.requestPasswordReset({ email, redirectTo: "/nova-senha" });
+    setBusy(false);
+    if (err) setError(err.status === 429 ? "Muitos pedidos seguidos. Espere um minuto e tente de novo." : "Não deu para pedir agora. Tente de novo.");
+    else setAviso(`Se ${email} tem conta, o link para criar uma senha nova chega em alguns minutos. Olhe também o spam.`);
+  }
   const formRef = useRef<HTMLFormElement>(null);
   // Voltou com erro do Google mas a sessão já existe (ex.: o callback chegou duas
   // vezes e só o 2º falhou): o login deu certo, então segue em frente.
@@ -98,7 +112,9 @@ function Login() {
               <label>
                 E-mail
                 <input
+                  ref={emailRef}
                   type="email"
+                  autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -111,10 +127,19 @@ function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={8}
+                  autoComplete="current-password"
                   required
                 />
               </label>
-              {error ? <p className="text-sm text-rose">{error}</p> : null}
+              <button type="button" className="login-forgot" disabled={busy} onClick={() => void onForgot()}>
+                Esqueci minha senha
+              </button>
+              {error ? <p role="alert" className="text-sm text-rose">{error}</p> : null}
+              {aviso ? (
+                <p role="status" className="login-aviso">
+                  {aviso} Não chegou? Escreva para <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
+                </p>
+              ) : null}
               <button type="submit" className="pay-submit" disabled={busy}>
                 {busy && mode === "in" ? "Entrando…" : "Entrar"}
               </button>

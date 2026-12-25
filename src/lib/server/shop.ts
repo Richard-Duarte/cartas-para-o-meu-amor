@@ -161,7 +161,7 @@ export const geocodeAddress = createServerFn({ method: "POST" })
       [data.cep, data.city, data.state, "Brasil"],
       [data.city, data.state, "Brasil"],
     ]
-      .map((parts) => parts.map((p) => (p === "Brasil" ? country : p)))
+      .map((parts) => parts.map((p) => (p === "Brasil" ? country : p === "s/n" ? "" : p)))
       .map((parts) => parts.map((p) => String(p || "").trim()).filter(Boolean).join(", "))
       .filter((q, i, all) => q.length > 3 && all.indexOf(q) === i);
 

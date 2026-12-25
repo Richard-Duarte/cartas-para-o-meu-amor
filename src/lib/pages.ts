@@ -122,6 +122,29 @@ export function newPage(): LetterPage {
   return { id: crypto.randomUUID().slice(0, 8), blocks: [bodyBlock()] };
 }
 
+/** Onde um elemento novo cobre menos o que já está na folha. Aperta um pouco se só assim couber. */
+export function lugarLivre(b: Pick<TextBlock, "x" | "y" | "w" | "h">, outros: TextBlock[]) {
+  const cobre = (x: number, y: number, w: number, h: number) =>
+    outros.reduce((n, o) => n + Math.max(0, Math.min(x + w, o.x + o.w + 1) - Math.max(x, o.x - 1)) * Math.max(0, Math.min(y + h, o.y + o.h + 1) - Math.max(y, o.y - 1)), 0);
+  let melhor = { x: b.x, y: b.y, w: b.w, h: b.h };
+  let custo = cobre(b.x, b.y, b.w, b.h);
+  for (const k of [1, 0.85, 0.7]) {
+    if (custo === 0) break;
+    const w = b.w * k;
+    const h = b.h * k;
+    const xs = [b.x + (b.w - w) / 2, 8, 92 - w];
+    for (let y = 5; y + h <= 95; y += 2) {
+      for (const x of xs) {
+        const c = cobre(x, y, w, h) + (1 - k) * 60;
+        // Empate: fica o mais perto de onde nasceria.
+        if (c < custo - 0.01 || (Math.abs(c - custo) <= 0.01 && Math.abs(y - b.y) < Math.abs(melhor.y - b.y))) [melhor, custo] = [{ x, y, w, h }, c];
+      }
+    }
+    if (custo <= (1 - k) * 60 + 0.01) break;
+  }
+  return melhor;
+}
+
 export function pagesPlainText(pages: LetterPage[]) {
   return pages
     .flatMap((p) => p.blocks.filter(isText).map((b) => b.text.trim()))

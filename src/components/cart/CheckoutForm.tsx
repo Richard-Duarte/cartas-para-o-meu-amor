@@ -155,7 +155,7 @@ export function CheckoutForm({ total, busy, onPay, messengerName = "mensageiro" 
       )}
 
       <p className="pay-fine">
-        Demonstração neste preview. No produto, PIX e cartão abrem o lacre de verdade.
+        Pagamento de teste: nada é cobrado.
       </p>
     </section>
   );

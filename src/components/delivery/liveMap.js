@@ -97,7 +97,7 @@ export function criarMapaVivo(o) {
 
   // ---- fita de cetim da rota
   const FN = 260, fitaG = new THREE.BufferGeometry(), fp = new Float32Array((FN + 1) * 6), fu = new Float32Array((FN + 1) * 4), pts = []; let total = 0, refazFita = true;
-  for (let i = 0; i <= FN; i++) { const m = merc(...o.bez(i / FN)), p = mundo(m); if (i) total += p.distanceTo(pts[i - 1].p); pts.push({ m, p, s: total }); }
+  function traca() { pts.length = 0; total = 0; for (let i = 0; i <= FN; i++) { const m = merc(...o.bez(i / FN)), p = mundo(m); if (i) total += p.distanceTo(pts[i - 1].p); pts.push({ m, p, s: total }); } refazFita = true; } traca();
   { const ix = []; for (let i = 0; i < FN; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } fitaG.setIndex(ix); } fitaG.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fitaG.setAttribute('uv', new THREE.BufferAttribute(fu, 2));
   const fitaU = { feito: { value: 0 }, corre: { value: 0 }, fogC: { value: NEVOA }, fogD: { value: new THREE.Vector2(9, 26) } };
   const fita = new THREE.Mesh(fitaG, new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, toneMapped: false, uniforms: fitaU,
@@ -150,10 +150,12 @@ export function criarMapaVivo(o) {
   ouve(tl, 'pointerdown', (e) => { arrasta = e.clientX; giroV = 0; tl.setPointerCapture && tl.setPointerCapture(e.pointerId); tl.style.cursor = 'grabbing'; });
   ouve(tl, 'pointermove', (e) => { if (arrasta === null) return; const d = (e.clientX - arrasta) * 0.007; arrasta = e.clientX; giro -= d; giroV = -d * 30; });
   for (const n of ['pointerup', 'pointercancel']) ouve(tl, n, () => { arrasta = null; tl.style.cursor = 'grab'; });
-  const meio = V(), tam = V(); { const bx = new THREE.Box3(); for (const q of pts) bx.expandByPoint(q.p); bx.getCenter(meio); bx.getSize(tam); }
+  const meio = V(), tam = V(); function medeRota() { const bx = new THREE.Box3(); for (const q of pts) bx.expandByPoint(q.p); bx.getCenter(meio); bx.getSize(tam); } medeRota();
 
   return {
-    grupo: G, camera: cam, km, fog, total,
+    grupo: G, camera: cam, km, fog, get total() { return total; },
+    /** A rota mudou (caminho por terra pronto): redesenha a fita no novo traçado. */
+    refaz() { traca(); medeRota(); rumo = null; altoAgora = null; },
     get geral() { return alvoGeral > 0.5; }, set geral(v) { alvoGeral = v ? 1 : 0; },
     /** 0..1: a câmera desce até o rosto do mensageiro, antes de trocar para o palco. */
     set mergulho(k) { mergulho = k; },
@@ -169,8 +171,9 @@ export function criarMapaVivo(o) {
       mundo(m).add(tmp.set(0, 0, 0)); pos.copy(mundo(m)); { const y = naFita(t); altoAgora = altoAgora === null ? y : altoAgora + (y - altoAgora) * (1 - Math.exp(-dt * 5)); pos.y = altoAgora; }
       animal.position.set(pos.x * U, (pos.y + voo * cresce + 0.01) * U, pos.z * U); animal.scale.setScalar(cresce);
       if (arrasta === null) { giro += giroV * dt; giroV *= Math.exp(-dt * 3); }
-      const az = rumo + PI * 0.34 + giro + (o.reduzido ? 0 : Math.sin(tempo * 0.09) * 0.16), r0 = (asp < 1.15 ? 4.5 : 3.7) * (1 - 0.42 * mergulho), el = 0.36 - 0.14 * mergulho;
-      tmp.set(pos.x + Math.sin(az) * Math.cos(el) * r0, pos.y + voo + 0.25 + Math.sin(el) * r0, pos.z + Math.cos(az) * Math.cos(el) * r0); alvoP.set(pos.x, pos.y + voo + 0.34 + (asp < 1.15 ? 0.06 : 0.08), pos.z);
+      // de trás e de lado, olhando para a frente: a estrada que falta ocupa o quadro. No fim a câmera dá a volta até o rosto.
+      const az = rumo + PI * (0.86 - 0.58 * mergulho) + giro + (o.reduzido ? 0 : Math.sin(tempo * 0.09) * 0.1), r0 = (asp < 1.15 ? 5.0 : 4.3) * (1 - 0.48 * mergulho), el = (o.voa ? 0.56 : 0.46) - 0.24 * mergulho, frente = (o.voa ? 1.15 : 1.0) * (1 - mergulho);
+      tmp.set(pos.x + Math.sin(az) * Math.cos(el) * r0, pos.y + voo + 0.25 + Math.sin(el) * r0, pos.z + Math.cos(az) * Math.cos(el) * r0); alvoP.set(pos.x + Math.sin(rumo) * frente, pos.y + voo * (0.55 + 0.45 * mergulho) + 0.34 * (0.6 + 0.4 * mergulho) + (asp < 1.15 ? 0.06 : 0.08), pos.z + Math.cos(rumo) * frente);
       if (gk > 0) { const inc = 0.5; const zc = meio.z - dG * (asp < 1.15 ? 0.09 : 0.045); tmp2.set(meio.x, Math.cos(inc) * dG, zc + Math.sin(inc) * dG); tmp.lerp(tmp2, gk); pan.set(meio.x, 0, zc); alvoP.lerp(pan, gk); }
       cam.position.copy(tmp).multiplyScalar(U); cam.aspect = asp; cam.near = (0.1 + gk * dG * 0.02) * U; cam.far = (160 + gk * dG * 2.6) * U; cam.lookAt(alvoP.x * U, alvoP.y * U, alvoP.z * U); cam.updateProjectionMatrix(); olho.copy(tmp); alcance = 27 + gk * (dG * 1.6); fog.near = (9 + gk * dG * 1.4) * U; fog.far = (25 + gk * dG * 2.4) * U; fitaU.fogD.value.set(fog.near, fog.far); // distância na cena já vem com a escala U
       const L = 0.17 * (1 + gk * preso(dG / 16, 0, 2.4)); if (Math.abs(L - larg) > 0.01) { larg = L; refazFita = true; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { avanco, CAUDA, criarMola, rolagemDe, TELAS } from "@/components/mundo/compasso.js";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { MagneticButton } from "@/components/ui/MagneticButton";
 import { bilhete, Selo, type IdCapitulo } from "@/components/home/Bilhetes";
@@ -11,7 +12,6 @@ type Capitulo = { id: IdCapitulo; de: number; ate: number; texto: "esq" | "dir" 
 const CAPS = CAPITULOS as Capitulo[];
 const PARADAS = CAPS.filter((c) => c.id !== "terra");
 /** Alturas de tela que a viagem inteira ocupa. */
-const TELAS = 12;
 
 const preso = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const rampa = (x: number, a: number, b: number) => {
@@ -28,6 +28,7 @@ type Cena = {
   detalhe: (k: number) => void;
   carregar: Promise<void>;
   ceuPronto: Promise<unknown>;
+  branco: number;
   bichos: Record<string, unknown>;
   T: { pronta: boolean };
   dispose: () => void;
@@ -50,6 +51,7 @@ export function JornadaCeuTerra() {
   const palco = useRef<HTMLDivElement>(null);
   const tela = useRef<HTMLDivElement>(null);
   const veu = useRef<HTMLDivElement>(null);
+  const bruma = useRef<HTMLDivElement>(null);
   const cartoes = useRef(new Map<string, HTMLElement>());
   const fotos = useRef(new Map<string, HTMLElement>());
   const salto = useRef<((p: number) => void) | null>(null);
@@ -97,13 +99,18 @@ export function JornadaCeuTerra() {
     let pulando = false;
     let primeira = true;
 
+    const mola = criarMola();
+    /** Quanto já se rolou, em telas da viagem, e quanto falta para o palco soltar. */
     const medir = () => {
       const r = el.getBoundingClientRect();
-      return preso(-r.top / Math.max(1, r.height - caixa.offsetHeight));
+      const curso = Math.max(1, r.height - caixa.offsetHeight);
+      const tela = curso / (TELAS + CAUDA);
+      return { x: Math.min(TELAS, Math.max(0, -r.top / tela)), solta: Math.max(0, (curso + r.top) / tela) };
     };
     const irA = (alvo: number) => {
       const r = el.getBoundingClientRect();
-      window.scrollTo({ top: window.scrollY + r.top + alvo * (r.height - caixa.offsetHeight), behavior: "instant" });
+      const tela = (r.height - caixa.offsetHeight) / (TELAS + CAUDA);
+      window.scrollTo({ top: window.scrollY + r.top + rolagemDe(alvo) * tela, behavior: "instant" });
     };
     // Atalho longe demais para rolar: uma nuvem cobre a tela, a câmera muda de lugar, a nuvem abre.
     salto.current = (alvo) => {
@@ -115,6 +122,7 @@ export function JornadaCeuTerra() {
       window.setTimeout(() => {
         irA(alvo);
         p = alvo;
+        mola.vai(rolagemDe(alvo));
         window.setTimeout(() => {
           nuvem.classList.remove("cobre");
           pulando = false;
@@ -138,8 +146,9 @@ export function JornadaCeuTerra() {
         if (dentro) novo = c.id;
         if (foto) foto.style.opacity = dentro ? "1" : "0";
         if (!cartao) continue;
-        const entra = c.id === "inicio" ? 1 : rampa(p, c.de + (c.id === "fim" ? 0.012 : 0.002), c.de + (c.id === "fim" ? 0.035 : 0.02));
-        const saiu = c.id === "fim" ? 0 : c.id === "inicio" ? rampa(p, 0.03, 0.058) : rampa(p, c.ate - 0.015, c.ate - 0.001);
+        const k = Math.min(1, (c.ate - c.de) / 0.07); // capítulo curto, entrada e saída curtas
+        const entra = c.id === "inicio" ? 1 : rampa(p, c.de + (c.id === "fim" ? 0.012 : 0.002), c.de + (c.id === "fim" ? 0.035 : 0.02 * k));
+        const saiu = c.id === "fim" ? 0 : c.id === "inicio" ? rampa(p, 0.03, 0.058) : rampa(p, c.ate - 0.03 * k, c.ate - 0.014 * k);
         const o = entra * (1 - saiu);
         cartao.style.opacity = o.toFixed(3);
         cartao.style.setProperty("--entra", (1 - entra).toFixed(3));
@@ -195,8 +204,8 @@ export function JornadaCeuTerra() {
         return;
       }
       raf = window.requestAnimationFrame(laco);
-      const alvo = medir();
-      const parado = Math.abs(alvo - p) < 0.00004;
+      const { x: alvo, solta } = medir();
+      const parado = mola.parada && mola.x === alvo;
       quieto = parado ? quieto || agora : 0;
       const calmo = parado && agora - quieto > 350;
       if (!cena || !tudoPronto || fixo || calmo) ritmo.pausa();
@@ -206,13 +215,17 @@ export function JornadaCeuTerra() {
       antes = agora;
       const dt = Math.min(cru, 0.05);
       relogio += dt;
-      p = primeira ? alvo : p + (alvo - p) * (1 - Math.exp(-Math.min(cru, 0.5) * 8));
-      if (Math.abs(alvo - p) < 0.00004) p = alvo;
+      // Perto do fim a cena não pode ficar para trás: ela termina antes de a página seguir.
+      if (primeira) mola.vai(alvo);
+      else mola.passo(alvo, Math.min(cru, 0.1), solta < 3 ? solta : Infinity);
+      p = avanco(mola.x);
       if (primeira || !calmo) textos();
       primeira = false;
       if (cena && canvas) {
         if (refazer) dimensiona();
         cena.quadro(p, relogio, dt);
+        // A frente da nuvem, em qualquer qualidade: suaviza a troca do céu para o vale sem apagar o cisne.
+        if (bruma.current) bruma.current.style.opacity = visivel ? (cena.branco * 0.34).toFixed(3) : "0";
         const mostra = pronto(CAPS.find((c) => p >= c.de && p < c.ate) ?? CAPS[CAPS.length - 1]);
         if (mostra !== visivel) {
           visivel = mostra;
@@ -298,7 +311,7 @@ export function JornadaCeuTerra() {
     <section
       ref={raiz}
       className={parada ? "jornada is-parada" : "jornada"}
-      style={{ "--telas": TELAS } as CSSProperties}
+      style={{ "--telas": TELAS + CAUDA } as CSSProperties}
       aria-label="A viagem da carta, do céu à terra"
     >
       <div className="jornada-palco" ref={palco}>
@@ -317,6 +330,7 @@ export function JornadaCeuTerra() {
               <img src={quadro(c.id, "d")} alt="" loading={i ? "lazy" : "eager"} fetchPriority={i ? "low" : "high"} decoding="async" />
             </picture>
           ))}
+          <div className="jornada-bruma" ref={bruma} />
         </div>
 
         {CAPS.map((c) => {

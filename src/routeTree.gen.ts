@@ -17,6 +17,7 @@ import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as EntrandoRouteImport } from './routes/entrando'
 import { Route as EscreverRouteImport } from './routes/escrever'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as NovaSenhaRouteImport } from './routes/nova-senha'
 import { Route as PagarRouteImport } from './routes/pagar'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as TermosRouteImport } from './routes/termos'
@@ -65,6 +66,11 @@ const EscreverRoute = EscreverRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NovaSenhaRoute = NovaSenhaRouteImport.update({
+  id: '/nova-senha',
+  path: '/nova-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PagarRoute = PagarRouteImport.update({
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/entrando': typeof EntrandoRoute
   '/escrever': typeof EscreverRoute
   '/login': typeof LoginRoute
+  '/nova-senha': typeof NovaSenhaRoute
   '/pagar': typeof PagarRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
@@ -140,6 +147,7 @@ export interface FileRoutesByTo {
   '/entrando': typeof EntrandoRoute
   '/escrever': typeof EscreverRoute
   '/login': typeof LoginRoute
+  '/nova-senha': typeof NovaSenhaRoute
   '/pagar': typeof PagarRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
@@ -160,6 +168,7 @@ export interface FileRoutesById {
   '/entrando': typeof EntrandoRoute
   '/escrever': typeof EscreverRoute
   '/login': typeof LoginRoute
+  '/nova-senha': typeof NovaSenhaRoute
   '/pagar': typeof PagarRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/entrando'
     | '/escrever'
     | '/login'
+    | '/nova-senha'
     | '/pagar'
     | '/privacidade'
     | '/termos'
@@ -199,6 +209,7 @@ export interface FileRouteTypes {
     | '/entrando'
     | '/escrever'
     | '/login'
+    | '/nova-senha'
     | '/pagar'
     | '/privacidade'
     | '/termos'
@@ -218,6 +229,7 @@ export interface FileRouteTypes {
     | '/entrando'
     | '/escrever'
     | '/login'
+    | '/nova-senha'
     | '/pagar'
     | '/privacidade'
     | '/termos'
@@ -238,6 +250,7 @@ export interface RootRouteChildren {
   EntrandoRoute: typeof EntrandoRoute
   EscreverRoute: typeof EscreverRoute
   LoginRoute: typeof LoginRoute
+  NovaSenhaRoute: typeof NovaSenhaRoute
   PagarRoute: typeof PagarRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   TermosRoute: typeof TermosRoute
@@ -303,6 +316,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nova-senha': {
+      id: '/nova-senha'
+      path: '/nova-senha'
+      fullPath: '/nova-senha'
+      preLoaderRoute: typeof NovaSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pagar': {
@@ -394,6 +414,7 @@ const rootRouteChildren: RootRouteChildren = {
   EntrandoRoute: EntrandoRoute,
   EscreverRoute: EscreverRoute,
   LoginRoute: LoginRoute,
+  NovaSenhaRoute: NovaSenhaRoute,
   PagarRoute: PagarRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   TermosRoute: TermosRoute,

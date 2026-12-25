@@ -95,7 +95,7 @@
 .btn-danger { background: #c62835; color: #fff; }
 .btn-outline { border: 1px solid var(--color-line); background: var(--color-paper); color: var(--color-ink); }
 .btn-danger:disabled, .btn-outline:disabled { opacity: 0.5; }
-.link-btn { min-height: 2.2rem; color: var(--color-rose); text-decoration: underline; font-size: 0.85rem; }
+.link-btn { min-height: 2.2rem; color: var(--color-rosa-tinta); text-decoration: underline; font-size: 0.85rem; }
 
 .user-blocked-banner {
   padding: 0.9rem 1rem; border-radius: 1rem; background: #fde7e9; border: 1px solid #f3b3b9; color: #7d1a23; font-size: 0.92rem;

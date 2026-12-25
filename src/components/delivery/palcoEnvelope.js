@@ -60,25 +60,27 @@ export function criarPalcoEnvelope({ $, renderer, tween, reduced, vivo, options,
   function abreFolha(doEnvelope) { const o = camada(); if (!o) return; sobe(o); if (doEnvelope) alvo(); requestAnimationFrame(() => { o.classList.add('open'); o.setAttribute('aria-hidden', 'false'); options.onOpened && options.onOpened(); }); $('envHint').textContent = 'Toque na carta para ler de novo'; }
   const dica = () => options.hint || 'Toque no selo para abrir';
 
+  /** Com a folha para fora o conjunto fica mais alto: encolhe e desce para caber inteiro no cartão. */
+  const recua = (k) => { const s = 1 - 0.28 * k; env.scale.setScalar(s); env.position.y = -0.42 * k; };
   function abre() {
     // Tocou antes de a folha ficar pronta: espera um instante, para nunca sair um papel errado.
     if (!folhaOk && options.paintSheet && estado === 'closed') { if (esperando) return; esperando = true; folhaPronta.then(() => { esperando = false; folhaOk = true; if (vivo() && estado === 'closed') abre(); }); return; }
     if (estado !== 'closed') return; estado = 'opening'; $('envHint').textContent = 'Abrindo…'; const y0 = FOLHA_Y();
     tween(220, (k, u) => (flutua = 1 - u));
     tween(280, (k, u) => E.selo(easeOutBack(u)), () => tween(520, (k, u) => E.selo(1 + easeOutCubic(u)), () => { E.selo(2);
-      tween(1000, (k, u) => E.aba(easeInOut(u)), () => tween(1050, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * easeInOut(u); }, () =>
+      tween(1000, (k, u) => E.aba(easeInOut(u)), () => tween(1050, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * easeInOut(u); recua(easeInOut(u)); }, () =>
         tween(480, (k, u) => { const e = easeOutCubic(u); folha.position.z = FOLHA_Z + e * 0.9; folha.rotation.x = -0.15 * e; }, () => { estado = 'open'; if (options.semCamada) { options.onOpened && options.onOpened(); } else abreFolha(true); }))); }));
   }
   function guarda() {
     if (estado !== 'open') return; estado = 'closing'; $('envHint').textContent = 'Guardando…'; if (options.paintSheet) pintaFolha(); // depois do efeito, a folha guardada já é a escrita
    
     tween(450, (k, u) => { const e = 1 - easeInOut(u); folha.position.z = FOLHA_Z + e * 0.9; folha.rotation.x = -0.15 * e; }, () =>
-      tween(950, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * (1 - easeInOut(u)); }, () =>
+      tween(950, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * (1 - easeInOut(u)); recua(1 - easeInOut(u)); }, () =>
         tween(1000, (k, u) => E.aba(1 - easeInOut(u)), () => { E.aba(0);
           tween(460, (k, u) => E.carimba(easeOutBack(u) * (1 + 0.12 * Math.sin(Math.PI * u))), () => { E.carimba(1); tween(400, (k, u) => (flutua = u)); estado = 'closed'; $('envHint').textContent = dica(); aoFechar && aoFechar(); }); })));
   }
   function fechaFolha() { const o = camada(); if (!o || !o.classList.contains('open')) return false; alvo(); o.classList.remove('open'); desce(o); o.setAttribute('aria-hidden', 'true'); options.onSheetClosed && options.onSheetClosed(); tween(reduced ? 1 : 620, () => {}, guarda); return true; }
-  function posa(aberto, comFolha) { env.visible = true; env.scale.setScalar(1); env.position.y = 0; env.rotation.set(0, 0, 0); folha.position.set(0, FOLHA_Y(), FOLHA_Z); folha.rotation.x = 0; E.aba(0); E.carimba(1); flutua = 1; estado = 'closed'; if (aberto) { E.selo(2); E.aba(1); folha.position.y = FOLHA_Y() + SOBE(); folha.position.z = FOLHA_Z + 0.9; folha.rotation.x = -0.15; flutua = 0; estado = 'open'; if (comFolha) abreFolha(false); } else { const o = camada(); if (o) { o.classList.remove('open'); desce(o); o.setAttribute('aria-hidden', 'true'); } } }
+  function posa(aberto, comFolha) { env.visible = true; env.scale.setScalar(1); env.position.y = 0; env.rotation.set(0, 0, 0); folha.position.set(0, FOLHA_Y(), FOLHA_Z); folha.rotation.x = 0; E.aba(0); E.carimba(1); flutua = 1; estado = 'closed'; if (aberto) { E.selo(2); E.aba(1); folha.position.y = FOLHA_Y() + SOBE(); folha.position.z = FOLHA_Z + 0.9; folha.rotation.x = -0.15; flutua = 0; recua(1); estado = 'open'; if (comFolha) abreFolha(false); } else { const o = camada(); if (o) { o.classList.remove('open'); desce(o); o.setAttribute('aria-hidden', 'true'); } } }
 
   // ---- toque: selo abre, folha reabre a leitura (arrastar não conta)
   const ray = new THREE.Raycaster(); let ini = null, arrastou = false, tocou = 0;
@@ -93,13 +95,13 @@ export function criarPalcoEnvelope({ $, renderer, tween, reduced, vivo, options,
   c.addEventListener('pointerup', (e) => { const foi = arrastou; ini = null; if (!e.pointerType || e.pointerType === 'mouse' || foi) return; tocou = performance.now(); toque(e); });
   c.addEventListener('click', (e) => { if (performance.now() - tocou < 800 || arrastou) { arrastou = false; return; } toque(e); });
   // teclado: o envelope também é um botão
-  c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('aria-label', estado === 'none' ? 'O envelope ainda não chegou' : 'Abrir o envelope'); if (estado === 'none') c.setAttribute('aria-disabled', 'true');
+  c.tabIndex = 0; c.setAttribute('role', 'button'); const rotula = () => { const falta = estado === 'none'; c.setAttribute('aria-label', falta ? 'O envelope ainda não chegou' : 'Abrir o envelope'); c.toggleAttribute('data-espera', falta); if (falta) c.setAttribute('aria-disabled', 'true'); else c.removeAttribute('aria-disabled'); }; rotula();
   c.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (estado === 'closed') abre(); else if (estado === 'open' && !options.semCamada) abreFolha(true); });
 
   const pal = {
-    cena, cam, env, folha, get E() { return E; }, get estado() { return estado; }, set estado(v) { estado = v; }, get folhaPronta() { return folhaPronta; }, easeOutBack, easeOutCubic,
+    cena, cam, env, folha, get E() { return E; }, get estado() { return estado; }, set estado(v) { estado = v; rotula(); }, get folhaPronta() { return folhaPronta; }, easeOutBack, easeOutCubic,
     abre, guarda, abreFolha, fechaFolha, posa, monta, pintaFolha,
-    flutua(t) { if (reduced || !env.visible || (estado !== 'closed' && estado !== 'opening')) return; const f = flutua; env.position.y = Math.sin(t * 1.3) * 0.05 * f; env.rotation.y = Math.sin(t * 0.8) * 0.16 * f; env.rotation.x = Math.sin(t * 1.1) * 0.05 * f; env.rotation.z = Math.sin(t * 0.7) * 0.025 * f; },
+    flutua(t) { if (reduced || !env.visible || estado !== 'closed') return; const f = flutua; env.position.y = Math.sin(t * 1.3) * 0.05 * f; env.rotation.y = Math.sin(t * 0.8) * 0.16 * f; env.rotation.x = Math.sin(t * 1.1) * 0.05 * f; env.rotation.z = Math.sin(t * 0.7) * 0.025 * f; },
     /** Foto do envelope fechado, para a viagem do palco até o cartão. */
     foto() { const v = env.visible; env.visible = true; const s = env.scale.x, ry = env.rotation.y, py = env.position.y; env.scale.setScalar(1); env.rotation.y = 0; env.position.y = 0; renderer.render(cena, cam); const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); env.scale.setScalar(s); env.rotation.y = ry; env.position.y = py; env.visible = v; renderer.render(cena, cam); return o; },
     dispose() { E.dispose(); geo.dispose(); folhaM.dispose(); versoM.dispose(); folhaT.dispose(); apagaLuz(); },

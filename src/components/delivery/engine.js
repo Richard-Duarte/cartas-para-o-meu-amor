@@ -15,6 +15,8 @@ import { buildScene, softTex } from './scenes.js';
 import { criarEnvelope, vestirEnvelope } from './envelope3d.js';
 import { criarPalcoEnvelope } from './palcoEnvelope.js';
 import { criarMapaVivo, distanciaKm } from './liveMap.js';
+import { rotaPorTerra } from './rotaTerra.js';
+import { cidadePerto } from '@/lib/cidades';
 import { criarChegada } from './chegadas.js';
 import { TIER } from './tier.js';
 import { criarRitmo, definicao } from '@/lib/qualidade.js';
@@ -129,10 +131,10 @@ function fit(renderer, camera, el) {
 const draco = new DRACOLoader().setDecoderPath('/draco/');
 const loader = new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder);
 const ANIMALS = {
-  pigeon: { n: 'O pombo', v: 'voa', land: 'O pombo pousou', fly: true, sp: 1 },
-  plane: { n: 'O aviãozinho', v: 'voa', land: 'O aviãozinho pousou', fly: true, sp: 1.1 },
-  stork: { n: 'A cegonha', v: 'voa', land: 'A cegonha pousou', fly: true, sp: 1 },
-  swan: { n: 'O cisne', v: 'voa', land: 'O cisne pousou', fly: true, sp: 0.95 },
+  pigeon: { n: 'O pombo', v: 'voa', land: 'O pombo chegou', fly: true, sp: 1 },
+  plane: { n: 'O aviãozinho', v: 'voa', land: 'O aviãozinho chegou', fly: true, sp: 1.1 },
+  stork: { n: 'A cegonha', v: 'voa', land: 'A cegonha chegou', fly: true, sp: 1 },
+  swan: { n: 'O cisne', v: 'voa', land: 'O cisne chegou', fly: true, sp: 0.95 },
   horse: { n: 'O cavalo', v: 'trota', land: 'O cavalo chegou', fly: false, sp: 0.85 },
   donkey: { n: 'O burrinho', v: 'caminha', land: 'O burrinho chegou', fly: false, sp: 0.75 },
   dog: { n: 'O Spitz', v: 'corre', land: 'O Spitz chegou', fly: false, sp: 1 },
@@ -270,7 +272,8 @@ if (Math.hypot(routeFrom[0] - routeTo[0], routeFrom[1] - routeTo[1]) < 0.00005) 
 const span = Math.hypot(routeTo[0] - routeFrom[0], routeTo[1] - routeFrom[1]) || 1;
 const bow = span * (AN.fly ? 0.18 : 0.05); // quem anda faz uma curva mais fechada: menos chance de passar pelo mar
 const CTRL = [(routeFrom[0] + routeTo[0]) / 2 + (-(routeTo[1] - routeFrom[1]) / span) * bow, (routeFrom[1] + routeTo[1]) / 2 + ((routeTo[0] - routeFrom[0]) / span) * bow];
-const bez = (t) => [0, 1].map((k) => (1 - t) ** 2 * routeFrom[k] + 2 * (1 - t) * t * CTRL[k] + t * t * routeTo[k]);
+let porTerra = null; // caminho que contorna o mar, quando fica pronto
+const bez = (t) => porTerra ? porTerra(t) : [0, 1].map((k) => (1 - t) ** 2 * routeFrom[k] + 2 * (1 - t) * t * CTRL[k] + t * t * routeTo[k]);
 const route = Array.from({ length: 80 }, (_, i) => bez(i / 79));
 let map = null, sceneApi = null, routeBounds = null, refreshLeaflet = null, vivo = null;
 // Mapa plano: só quando o 3D não está disponível (ou os dados do relevo não chegam).
@@ -334,6 +337,7 @@ try {
       const A = [0.2, 0], B = [0.7, 3.1], curva = (t) => [A[0] + (B[0] - A[0]) * t + 0.42 * Math.sin(t * Math.PI) - 0.16 * Math.sin(t * Math.PI * 2), B[1] * t];
       vivo = criarMapaVivo({ cena: ms, inventado: Boolean(SCENE), bez: SCENE ? curva : bez, de: SCENE ? A : fromLL, para: SCENE ? B : toLL, voa: AN.fly, U: flyer.root.scale.x, leve: TIER.name === 'low', reduzido: reduced, cartao: card, tela: mapCanvas, rotulos: [options.from.label || 'Origem', options.to.label || 'Destino'],
         aoFalhar: () => { if (!vivo) return; const v = vivo; vivo = null; mc = plana; ms.fog = null; yawG.scale.setScalar(1); flyer.root.position.y = -20; card.classList.remove('is-vivo'); $('vistas').hidden = true; v.dispose(); (SCENE ? montaCena : montaMapaPlano)(); fit(mr, mc, mapEl); ARC = null; } });
+      if (!SCENE && !AN.fly) rotaPorTerra(fromLL, toLL, bez).then((f) => { if (!f || !alive || !vivo) return; porTerra = f; vivo.refaz(); ARC = null; yawS = null; }).catch(() => {});
       mc = vivo.camera; ms.fog = vivo.fog; flyer.root.position.y = 0; card.classList.add('is-vivo'); $('vistas').hidden = false; fit(mr, mc, mapEl);
       $('vistas').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; vista(b.dataset.vista === 'rota'); });
     } catch (e) { console.warn('[delivery-live-map]', e); vivo = null; mc = plana; }
@@ -356,7 +360,7 @@ if (vivo) listen(mapCanvas, 'pointermove', () => { mapFrames = Math.max(mapFrame
 const numero = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: n < 10 ? 1 : 0 });
 function painelViagem(j) { // velocidade e o que falta, contas da própria carta
   const el = $('viagem'); if (SCENE || !j || !j.ritmo) return; const km = vivo ? vivo.km : distanciaKm(fromLL, toLL), v = Math.min(j.ritmo, j.horas > 0 ? km / j.horas : j.ritmo); el.hidden = j.waiting || progress >= 1;
-  const falta = km * (1 - progress), txt = `${numero(v)} km/h · ${falta < 1 ? `faltam ${numero(Math.round(falta * 1000))} m` : `faltam ${numero(falta)} km`}`; if (el.textContent !== txt) el.textContent = txt;
+  const falta = km * (1 - progress), [la, ln] = bez(arcT(arcFrac(progress))), cid = km > 40 && progress > 0.02 ? cidadePerto(la, ln) : null, txt = `${cid ? `perto de ${cid} · ` : ''}${numero(v)} km/h · ${falta < 1 ? `faltam ${numero(Math.round(falta * 1000))} m` : `faltam ${numero(falta)} km`}`; const tudo = j.acelerada ? `${txt} · demonstração acelerada` : txt; if (el.textContent !== tudo) el.textContent = tudo;
 }
 let gliding = false, phaseT = 0, phaseLim = 3;
 function updateFlightMode(dt) {
@@ -487,7 +491,7 @@ function updFidget(dt) {
   fidT -= dt; if (fidT <= 0) { fidT = 6 + Math.random() * 9; playFidget(Math.floor(Math.random() * FIDS.length)); }
 }
 const scam = new THREE.PerspectiveCamera(34, 1, 0.1, 100); // R7: tighter near/far for depth precision (lids, contact shadow)
-const T0 = new THREE.Vector3(...SET.target), C0 = new THREE.Vector3(...SET.cam);
+const T0 = new THREE.Vector3(...SET.target), C0 = new THREE.Vector3(...SET.cam).sub(T0).multiplyScalar({ pigeon: 0.74, swan: 0.74, donkey: 0.78, horse: 0.84, stork: 0.9, dog: 0.9 }[AID] || 1).add(T0); // perto o bastante para o bicho encher o palco
 scam.position.copy(C0); scam.lookAt(T0);
 const orbit = new OrbitControls(scam, $('stage'));
 if (matchMedia('(pointer: coarse)').matches) $('stage').style.touchAction = 'pan-y'; // page can still scroll vertically; horizontal drags orbit
@@ -599,7 +603,7 @@ function startArrival(opts) {
   $('arrival').classList.remove('hidden'); root.querySelector('.stage-card').appendChild(muteBtn); medePes();
   if (stageReady) fit(sr, scam, stageEl);
   if (envReady) fitEnv();
-  if (!(opts && opts.quiet)) $('arrival').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+  if (!(opts && (opts.quiet || opts.abrindo))) $('arrival').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
   if (!stageReady) {
     stageState = 'waiting';
     if (envReady) showEnvelope();
@@ -608,6 +612,12 @@ function startArrival(opts) {
   }
   idleA = perch.act('Idle_Wait');
   if (reduced || (opts && opts.quiet)) { idleA.play(); stageState = 'waiting'; return; }
+  if (opts && opts.abrindo) { stageState = 'arriving'; perch.root.visible = false; return; }
+  comecaChegada();
+}
+/** A entrada do mensageiro. Fica separada para só começar com o palco à vista. */
+function comecaChegada() {
+  if (!stageReady || stageState === 'waiting' || !idleA) return; perch.root.visible = true;
   unlock();
   const a = perch.act('Arrive', true); a.play(); stageState = 'arriving'; curClip = a;
   play('arrive', 0.75);
@@ -650,7 +660,7 @@ function deliverEnvelope(D) {
     at(rel, () => { show(); emit('star', p, 6, { speed: 0.2, life: 0.8, size: 0.04 }); const p0 = p.clone(); let t = 0; fol.push((dt) => { t += dt; const u = Math.min(1, t / (0.12 * D)); const hp = beakTip(new THREE.Vector3()).add(new THREE.Vector3(0, -0.035 * HGT / 0.62, 0)); penv.position.lerpVectors(p0, hp, u * u * (3 - 2 * u)); penv.rotation.set(0, 0, Math.sin(t * 8) * 0.06 * (1 - u)); return t < (0.53 * D); }); });
     at(0.87 * D, () => { const s = penv.position.clone(); land.set(0.02, 0.3, 0.4); let t = 0; fol.push((dt) => { t += dt; const u = Math.min(1, t / 1.4); const e = 1 - Math.pow(1 - u, 3); penv.position.lerpVectors(s, land, e); penv.position.y += Math.sin(u * Math.PI) * 0.08 + Math.sin(t * 4) * 0.01; penv.rotation.set(-0.3 * e, Math.sin(t * 3) * 0.3, Math.sin(t * 5) * 0.12); if (u >= 1 && !penv.userData.done) { penv.userData.done = 1; emit('heart', land, 6, { speed: 0.25, up: 0.8, life: 1.2, size: 0.05 }); } return u < 1; }); settle(2000); });
   } else if (AID === 'stork') {
-    const gy = SET.groundY; camMove(new THREE.Vector3(1.7, 0.15, 3.1), new THREE.Vector3(0.1, -0.15, 0.2), 1500);
+    const gy = SET.groundY; camMove(new THREE.Vector3(2.0, 0.45, 3.9), new THREE.Vector3(0.05, 0.02, 0.05), 1300); at(rel + 0.35, () => camMove(new THREE.Vector3(0.3, gy + 0.6, 1.95), new THREE.Vector3(0.05, gy + 0.2, 0.25), 900));
     at(rel, () => { if (MB) { let bm = null; perch.bundleMesh.traverse((o) => { if (o.isSkinnedMesh && (!bm || o.geometry.attributes.position.count > bm.geometry.attributes.position.count)) bm = o; }); perch.root.updateMatrixWorld(true); const c = new THREE.Vector3(), q = new THREE.Vector3(); const n = bm.geometry.attributes.position.count; let m = 0; for (let i = 0; i < n; i += 17) { bm.getVertexPosition(i, q); c.add(q.applyMatrix4(bm.matrixWorld)); m++; } c.multiplyScalar(1 / m); const k = HGT / 0.62; bundle.position.set(c.x, c.y - 0.065 * k * 0.85 * 0.95, c.z); bundle.scale.setScalar(k); } bundleCarried = false; if (MB) perch.bundleMesh.visible = false; bundle.visible = true; penv.visible = false; bundle.rotation.set(0, bundle.rotation.y, 0);
       const vel = new THREE.Vector3(0.0, -0.05, 0.08); const g = 9.8 * 0.55; let t = 0, bounces = 0, rest = false, spin = 2.2;
       fol.push((dt) => { t += dt; if (!rest) { vel.y -= g * dt; bundle.position.addScaledVector(vel, dt); bundle.rotation.y += spin * dt; bundle.rotation.z = Math.sin(t * 6) * 0.15 * (1 - bounces / 3);
@@ -663,7 +673,7 @@ function deliverEnvelope(D) {
         let k = 0; penv.visible = true; penv.position.copy(land); emit('petal', land.clone().add(new THREE.Vector3(0, 0.05, 0)), 14, { speed: 0.5, up: 0.7, g: 0.4, life: 2, size: 0.04 });
         fol.push((dt2) => { k += dt2 / 0.9; const e2 = Math.min(1, k); const eo = 1 - Math.pow(1 - e2, 3); bundle.userData.flaps.forEach((h) => (h.rotation.z = 1.35 * (1 - eo) - 0.05 * Math.sin(eo * Math.PI))); bundle.userData.knot.scale.setScalar(Math.max(0.001, 1 - e2)); bundle.userData.pouch.scale.set(1 - 0.3 * eo, 0.85 - 0.75 * eo, 1 - 0.3 * eo); bundle.userData.pouch.position.y = 0.065 - 0.05 * eo; penv.position.y = land.y + 0.14 * e2 + Math.sin(k * 5) * 0.005; penv.rotation.set(-0.2, k * 0.8, 0); return k < 1.6; });
         return false; });
-      settle(3600); });
+      settle(2700); });
   } else if (AID === 'swan') {
     at(rel, () => { show(); const p0 = p.clone(); let th = 0; fol.push((dt) => { th += dt; const u = Math.min(1, th / (0.1 * D)); const bt = beakTip(new THREE.Vector3()).add(new THREE.Vector3(0, -0.03 * HGT / 0.62, 0)); penv.position.lerpVectors(p0, bt, u * u * (3 - 2 * u)); penv.rotation.set(0, 0.3 * u, 0); return th < 0.47 * D; }); });
     at(0.88 * D, () => { const s = penv.position.clone(); land.set(0, 0.012, 0.62); let t = 0; fol.push((dt) => { t += dt; const u = Math.min(1, t / 0.9); const e = u * u * (3 - 2 * u); penv.position.lerpVectors(s, land, e); penv.position.y += Math.sin(u * Math.PI) * 0.06; penv.rotation.set(-Math.PI / 2 * e, 0.4 * e, 0); if (u >= 1) { penv.position.y = land.y + Math.sin(t * 2.5) * 0.006; penv.rotation.z = Math.sin(t * 1.7) * 0.08; if (!penv.userData.r) { penv.userData.r = 1; ripple(land.x, land.z, 0.006, 0.05, 2.4); at(0.5, () => ripple(land.x, land.z, 0.006, 0.05, 2.4)); emit('splash', land, 8, { spread: 0.1, speed: 0.4, up: 0.6, g: 1.5, life: 0.7, size: 0.03 }); } } return t < 6; }); settle(2300); });
@@ -871,10 +881,15 @@ let lastNow = null, paused = false, simClock = 0, mapFrames = 40;
 let pousando = false;
 const irisEm = (el, k) => { if (k === null) { el.style.removeProperty('--iris'); el.classList.remove('iris'); return; } el.classList.add('iris'); el.style.setProperty('--iris', `${Math.max(0.01, k * k * 420).toFixed(2)}%`); };
 function pousa() {
-  pousando = true; $('skip').hidden = true; vista(false); mapFrames = 900; mapEl.closest('.map-card').classList.add('is-pousando'); // painel, nomes e créditos somem antes de o coração fechar
-  tween(1500, (k, u) => { if (vivo) vivo.mergulho = u * u * (3 - 2 * u); if (u > 0.5) irisEm(mapEl, 1 - (u - 0.5) / 0.5); }, () => {
-    const sw = $('stageWrap'); irisEm(sw, 0); arrived = true; pousando = false; startArrival(); tellDelivered();
-    tween(420, () => {}, () => { tween(1100, (k, u) => irisEm(sw, u), () => irisEm(sw, null)); yawG.visible = false; if (vivo) { vivo.mergulho = 0; vista(true); } irisEm(mapEl, null); mapEl.closest('.map-card').classList.remove('is-pousando'); });
+  pousando = true; $('skip').hidden = true; vista(false); mapFrames = 900; const cartao = mapEl.closest('.map-card'); cartao.classList.add('is-pousando'); // painel, nomes e créditos somem antes de o coração fechar
+  const MIN = 0.17; // o coração nunca some: encolhe até caber na mão e é dentro dele que o palco aparece
+  tween(1500, (k, u) => { if (vivo) vivo.mergulho = u * u * (3 - 2 * u); if (u > 0.5) irisEm(mapEl, 1 - (1 - MIN) * (u - 0.5) / 0.5); }, () => {
+    const sw = $('stageWrap'), palco = sw.closest('.stage-card'); irisEm(sw, MIN); arrived = true; pousando = false; palco.classList.add('is-abrindo'); startArrival({ abrindo: true }); tellDelivered();
+    // O palco abre no lugar do mapa. Enquanto o coração cresce, a página desce e ele fica parado na tela até chegar à própria posição.
+    const a = mapEl.getBoundingClientRect(), b = sw.getBoundingClientRect(), dy = a.top + a.height / 2 - (b.top + b.height / 2), dx = a.left + a.width / 2 - (b.left + b.width / 2), y0 = scrollY, alvoY = Math.max(0, Math.min(y0 + $('arrival').getBoundingClientRect().top - 84, document.documentElement.scrollHeight - innerHeight));
+    let entrou = false; const poe = (k) => { sw.style.transform = k < 1 ? `translate(${(dx * (1 - k)).toFixed(1)}px,${(dy * (1 - k)).toFixed(1)}px)` : ''; }; poe(0); mapEl.style.opacity = 0;
+    tween(1500, (k, u) => { irisEm(sw, MIN + (1 - MIN) * Math.min(1, u / 0.62)); const v = Math.min(1, Math.max(0, (u - 0.08) / 0.92)), e = v * v * (3 - 2 * v); poe(e); window.scrollTo({ top: y0 + (alvoY - y0) * e, behavior: 'instant' }); if (!entrou && u > 0.3) { entrou = true; comecaChegada(); } }, () => {
+      irisEm(sw, null); poe(1); palco.classList.remove('is-abrindo'); if (!entrou) comecaChegada(); yawG.visible = false; if (vivo) { vivo.mergulho = 0; vista(true); } irisEm(mapEl, null); mapEl.style.opacity = ''; cartao.classList.remove('is-pousando'); });
   });
 }
 function tickVivo(dt, t) {
@@ -903,7 +918,7 @@ function advance(dt) {
     }
     $('prog').style.width = (progress * 100).toFixed(1) + '%';
     if (sceneApi) sceneApi.setProgress(progress);
-    if (progress >= 1) $('eta').textContent = (SCENE ? `Chegou para ${options.to.label || 'você'}` : `Chegou em ${options.to.label || 'o destino'}`);
+    if (progress >= 1) $('eta').textContent = `Chegou para ${options.to.label || 'você'}`;
     else if (skipping) $('eta').textContent = `${AN.fly ? "Em voo" : "A caminho"} · ${Math.round(progress * 100)}% do caminho`;
     else $('eta').textContent = (options.getJourney && options.getJourney().label) || '';
     painelViagem(journey);
@@ -963,7 +978,7 @@ if ((boot.arrived || boot.progress >= 1) && options.firstArrival) {
   progress = 1; arrived = true; synced = true;
   yawG.visible = false; if (mapBundle) mapBundle.visible = false;
   $('skip').hidden = true; $('prog').style.width = '100%'; if (sceneApi) { sceneApi.setProgress(1); sceneApi.settle(); }
-  $('eta').textContent = (SCENE ? `Chegou para ${options.to.label || 'você'}` : `Chegou em ${options.to.label || 'o destino'}`);
+  $('eta').textContent = `Chegou para ${options.to.label || 'você'}`;
   startArrival({ quiet: true });
   if (boot.arrived) tellDelivered();
   vista(true);

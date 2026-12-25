@@ -22,7 +22,7 @@
 
 .delivery-preview .eyebrow {
   margin: 0;
-  color: var(--rose);
+  color: var(--color-rosa-tinta);
   font-size: 13px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -172,7 +172,7 @@
   touch-action: manipulation;
 }
 /* Antes da entrega: o contorno do envelope que vai chegar. */
-.delivery-preview .env-card .stage:has(canvas:not([aria-label="Abrir o envelope"]))::before {
+.delivery-preview .env-card .stage:has(canvas[data-espera])::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -190,7 +190,7 @@
 
 .delivery-preview .hint {
   margin: 6px 0 0;
-  color: var(--rose);
+  color: var(--color-rosa-tinta);
   font-size: 20px;
   font-style: italic;
   animation: delivery-pulse 2s infinite;
@@ -281,7 +281,7 @@
 }
 
 .delivery-preview .letter h3 {
-  color: var(--rose);
+  color: var(--color-rosa-tinta);
   font-size: 30px;
 }
 
@@ -390,7 +390,7 @@
 .delivery-preview .heart {
   position: absolute;
   z-index: 5;
-  color: var(--rose);
+  color: var(--color-rosa-tinta);
   font-size: 26px;
   text-shadow: 0 2px 6px rgb(232 90 122 / 0.35);
   pointer-events: none;
@@ -723,7 +723,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--rose);
+  color: var(--color-rosa-tinta);
   font: inherit;
   font-size: 0.85em;
   text-decoration: underline;
@@ -915,6 +915,10 @@
 .carta-sem-3d { display: grid; justify-items: center; gap: 1rem; padding: 1.25rem 0; }
 
 .delivery-preview .stage-card { position: relative; }
+/* enquanto o palco abre em coração por cima do mapa, só ele aparece */
+.delivery-preview .stage-card.is-abrindo { z-index: 700; border-color: transparent; background: none; box-shadow: none; overflow: visible; }
+.delivery-preview .stage-card.is-abrindo > :not(.stage) { opacity: 0; }
+.delivery-preview .stage-card > * { transition: opacity 0.35s; }
 .delivery-preview .stage-card > .mute { top: 12px; right: 12px; bottom: auto; left: auto; }
 .delivery-preview .receber { min-height: 44px; margin: 10px auto 0; padding: 10px 22px; }
 .delivery-preview .receber[hidden] { display: none; }

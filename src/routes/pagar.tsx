@@ -1,6 +1,7 @@
 import { formatDateBr } from "@/lib/dates";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { MeasuredBar } from "@/components/ui/MeasuredBar";
 import { CartSummary } from "@/components/cart/CartSummary";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
 import { MercadoPagoCheckout, type BrickPayment } from "@/components/cart/MercadoPagoCheckout";
@@ -58,6 +59,16 @@ function PayPage() {
   const [payMode, setPayMode] = useState<"test" | "mercadopago" | null>(null);
   /** Conta de teste do dono (PAYMENT_BYPASS_EMAILS): vê também os botões de avançar sem pagar. */
   const [canSkip, setCanSkip] = useState(false);
+  const [couponError, setCouponError] = useState("");
+  /** O AMOR só vale no segundo envio: antes disso a faixa não aparece aqui. */
+  const [amorVale, setAmorVale] = useState(false);
+  const pagarRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!user) return;
+    void secondSendPromo()
+      .then((r) => setAmorVale(r.state === "ok"))
+      .catch(() => setAmorVale(false));
+  }, [user]);
 
   useEffect(() => {
     if (!user) return;
@@ -165,21 +176,22 @@ function PayPage() {
     if (!code) return;
     setCoupon(code);
     setCouponNote("");
+    setCouponError("");
     void checkCoupon({ data: code })
       .then((r) => {
         if (r.ok) {
           setCouponInfo({ code: r.code, percent: r.percent, amountBrl: r.amountBrl, rule: r.rule });
           writeDraft({ ...draft, couponCode: r.code });
-          setError("");
+          setCouponError("");
           setCouponNote(
             r.rule === SECOND_SEND_RULE ? "Cupom AMOR aplicado: este envio sai grátis." : `Cupom ${r.code} aplicado.`,
           );
         } else {
           setCouponInfo(null);
-          setError(r.message);
+          setCouponError(r.message);
         }
       })
-      .catch(() => setError("Não deu para conferir o cupom agora. Tente de novo."));
+      .catch(() => setCouponError("Não deu para conferir o cupom agora. Tente de novo."));
   }
 
   /** Pagamento real aprovado (Mercado Pago): a carta já foi criada no servidor. */
@@ -284,7 +296,8 @@ function PayPage() {
         setBusy(false);
         setCouponInfo(null);
         setCouponNote("");
-        setError(message);
+        setCouponError(message);
+        document.querySelector(".coupon-row")?.scrollIntoView({ block: "center" });
         return;
       }
       if (message === "checkout-timeout" || message.includes("crédito")) {
@@ -506,11 +519,9 @@ function PayPage() {
               )}
             </div>
           ) : null}
-          <AmorPromoBanner
-            variant="checkout"
-            applied={couponInfo?.code === SECOND_SEND_CODE}
-            onApply={() => applyCouponCode(SECOND_SEND_CODE)}
-          />
+          {amorVale || couponInfo?.code === SECOND_SEND_CODE ? (
+            <AmorPromoBanner variant="checkout" applied={couponInfo?.code === SECOND_SEND_CODE} onApply={() => applyCouponCode(SECOND_SEND_CODE)} />
+          ) : null}
           <form
             className="coupon-row"
             onSubmit={(e) => {
@@ -523,17 +534,22 @@ function PayPage() {
               onChange={(e) => setCoupon(e.target.value.toUpperCase())}
               placeholder="Cupom"
               aria-label="Cupom"
+              aria-invalid={Boolean(couponError)}
+              aria-describedby="cupom-aviso"
               autoCapitalize="characters"
             />
             <button type="submit">Aplicar</button>
           </form>
-          {couponNote ? <p className="coupon-ok">{couponNote}</p> : null}
+          <p id="cupom-aviso" role="status" className={couponError ? "coupon-erro" : "coupon-ok"} hidden={!couponError && !couponNote}>
+            {couponError || couponNote}
+          </p>
           {credit > 0 ? (
             <label className="credit-toggle">
               <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />
               Usar {credit.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de crédito
             </label>
           ) : null}
+          <div ref={pagarRef} className="pagar-aqui" />
           {payMode === "mercadopago" ? (
             cart.total > 0 ? (
               <MercadoPagoCheckout
@@ -570,13 +586,38 @@ function PayPage() {
               onPay={(m) => void pay(m)}
             />
           ) : null}
-          {error ? <p className="mt-3 text-sm text-rose">{error}</p> : null}
+          {error ? <p role="alert" className="mt-3 text-sm text-rose">{error}</p> : null}
           <p className="pay-legal">
             Ao pagar, você aceita os <Link to="/termos">Termos de Uso</Link>. Mudou de ideia? Você pode desistir em até 7
             dias e receber o dinheiro de volta.
           </p>
         </div>
       </main>
+      <PayBar total={cobrado} arrival={arrivalText} alvo={pagarRef} />
     </div>
+  );
+}
+
+/** No celular: o total sempre à vista. Some quando as formas de pagar já estão na tela. */
+function PayBar({ total, arrival, alvo }: { total: number; arrival: string; alvo: React.RefObject<HTMLDivElement | null> }) {
+  const [chegou, setChegou] = useState(false);
+  useEffect(() => {
+    const el = alvo.current;
+    if (!el) return;
+    const o = new IntersectionObserver(([e]) => setChegou(e.isIntersecting || e.boundingClientRect.top < 0), { rootMargin: "0px 0px -25% 0px" });
+    o.observe(el);
+    return () => o.disconnect();
+  }, [alvo]);
+  if (chegou) return null;
+  return (
+    <MeasuredBar spaceVar="--app-bar-space" className="app-actionbar" role="region" aria-label="Pagar">
+      <div className="app-actionbar-sum">
+        <span>{arrival}</span>
+        <strong>{formatBrl(total)}</strong>
+      </div>
+      <button type="button" className="app-actionbar-go" onClick={() => alvo.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })}>
+        Pagar
+      </button>
+    </MeasuredBar>
   );
 }

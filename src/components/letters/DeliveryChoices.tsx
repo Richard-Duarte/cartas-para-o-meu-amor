@@ -140,7 +140,7 @@ export function DeliveryChoices(props: Props) {
           }}
         >
           <strong>Escolher dia e hora</strong>
-          <span>O animal habilitado chega nesse dia e horário. O envio soma {formatMoney(getScheduleFee())}.</span>
+          <span>O mensageiro chega nesse dia e hora. Soma {formatMoney(getScheduleFee())}.</span>
         </button>
       </div>
 

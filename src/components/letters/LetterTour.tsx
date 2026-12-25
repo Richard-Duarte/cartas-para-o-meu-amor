@@ -16,7 +16,7 @@ type Tip = {
 /** Uma lista curta por passo. `at`: o primeiro elemento visível da lista é o destacado. */
 const TIPS: Record<number, Tip[]> = {
   1: [
-    { at: [".pay-card-form"], title: "Comece pelos nomes", text: "Quem escreve e quem recebe. Os dois aparecem no topo da carta e no envelope." },
+    { at: [".pay-card-form"], title: "Comece pelos nomes", text: "Quem escreve e quem recebe. Os dois nomes vão no envelope." },
     { at: [".write-steps"], title: "São sete passos", text: "Você pode voltar a qualquer passo já feito. O texto fica salvo neste aparelho." },
   ],
   2: [

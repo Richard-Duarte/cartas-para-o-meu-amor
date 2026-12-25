@@ -21,14 +21,14 @@
   text-align: left;
   line-height: 1.25;
 }
-.canva-fotos svg { color: var(--color-rose); margin-bottom: 0.35rem; }
+.canva-fotos svg { color: var(--color-rosa-tinta); margin-bottom: 0.35rem; }
 .canva-fotos span { color: var(--color-muted); font-size: 0.82rem; }
 .canva-font-link {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   min-height: 2.75rem;
-  color: var(--color-rose);
+  color: var(--color-rosa-tinta);
   font-size: 0.92rem;
 }
 .canva-aviso {

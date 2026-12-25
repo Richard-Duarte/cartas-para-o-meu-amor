@@ -1,5 +1,6 @@
 /* —— Do céu à terra: a viagem da página inicial —— */
-.jornada { position: relative; height: calc(var(--telas) * 100svh + 100lvh); background: #f0b9a8; --ameixa: #47203a; --papel: #fdf6ec; }
+.jornada { position: relative; height: calc(var(--telas) * var(--passo, 100svh) + 100lvh); background: #f0b9a8; --ameixa: #47203a; --papel: #fdf6ec; }
+@media (pointer: coarse) { .jornada { --passo: 112svh; } } /* o dedo arrasta mais longe que a roda */
 .jornada-palco { position: sticky; top: 0; height: 100vh; height: 100lvh; overflow: hidden; }
 .jornada-tela, .jornada-foto, .jornada-foto img, .jornada-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .jornada-foto { transition: opacity 0.7s ease; }
@@ -102,6 +103,7 @@
 .trilho button:is(:hover, :focus-visible) span { opacity: 1; translate: 0 0; }
 .jornada-barra { display: none; }
 
+.jornada-bruma { position: absolute; inset: 0; z-index: 1; opacity: 0; background: radial-gradient(90% 60% at 20% 30%, #fffaf3, transparent 70%), radial-gradient(80% 60% at 80% 65%, #fbe6e4, transparent 72%), rgb(253 241 232 / 0.72); }
 .jornada-veu { position: absolute; inset: -12%; z-index: 5; pointer-events: none; opacity: 0; scale: 1.25; background: radial-gradient(circle at 24% 34%, #fff 0 18%, transparent 46%), radial-gradient(circle at 72% 26%, #fff6ef 0 20%, transparent 50%), radial-gradient(circle at 48% 72%, #fff 0 24%, transparent 58%), #fff3ea; transition: opacity 0.3s ease, scale 0.6s ease; }
 .jornada-veu.cobre { opacity: 1; scale: 1; }
 

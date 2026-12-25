@@ -60,10 +60,15 @@ export function criarChegada(p) {
     },
     // escreve um coração de fumaça no céu, atrás dele
     aviao() {
-      entra([2.3, 0.05, 0.9], [0.2, 0.22, -0.4], D * 0.8); const d = V(-C0.x, 0, -C0.z).normalize(), lado = V(-d.z, 0, d.x), c = d.clone().multiplyScalar(2.1).add(V(0, 0.2, 0)), N = 110;
-      const ponto = (k) => { const a = k * 2 * PI, x = 16 * Math.sin(a) ** 3, y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a); return c.clone().addScaledVector(lado, x * 0.052).add(V(0, y * 0.05 + 0.05, 0)); };
-      for (let i = 0; i < N; i++) at(D * 0.12 + i / N * D * 0.7, () => { const q = ponto(i / N), s0 = R(0.2, 0.3), vx = R(-0.012, 0.012), vy = R(-0.006, 0.02); voador(p.PT.soft, { pos: q, vida: 7.5 - i / N * 2, tam: 0.05, op: 0.8, cor: i % 5 ? 0xf08aa6 : 0xffd0da, move: (s, t, dt) => { s.scale.setScalar(s0 * (0.35 + 0.65 * sai(Math.min(1, t))) + t * 0.012); s.position.x += vx * dt; s.position.y += vy * dt; } }); });
-      let ac = 0; segue((dt) => { if (passou() > D * 0.6) return false; ac += dt; while (ac > 0.03) { ac -= 0.03; const q = raiz(); voador(p.PT.soft, { pos: q.add(V(R(-0.02, 0.02), 0.12, -0.2)), vida: 1.6, tam: 0.07, op: 0.7, move: (s, t, dt) => { s.position.z -= 0.35 * dt; s.scale.setScalar(0.07 + t * 0.13); } }); } });
+      entra([2.3, 0.05, 0.9], [0.2, 0.22, -0.4], D * 0.8); const d = V(-C0.x, 0, -C0.z).normalize(), lado = V(-d.z, 0, d.x), c = d.clone().multiplyScalar(1.9).add(V(0, 0.42, 0)), N = 120, EX = 1.55, T1 = D * 0.1, T2 = D * 0.8;
+      const ponto = (k) => { const a = k * 2 * PI, x = 16 * Math.sin(a) ** 3, y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a); return c.clone().addScaledVector(lado, x * 0.052 * EX).add(V(0, y * 0.05 * EX, 0)); };
+      for (let i = 0; i < N; i++) at(T1 + (i / N) * (T2 - T1), () => { const q = ponto(i / N), s0 = R(0.24, 0.36), vx = R(-0.012, 0.012), vy = R(-0.006, 0.02); voador(p.PT.soft, { pos: q, vida: 7.5 - i / N * 2, tam: 0.05, op: 0.8, cor: i % 5 ? 0xf08aa6 : 0xffd0da, move: (s, t, dt) => { s.scale.setScalar(s0 * (0.35 + 0.65 * sai(Math.min(1, t))) + t * 0.012); s.position.x += vx * dt; s.position.y += vy * dt; } }); });
+      // é ele quem desenha: segue o traço de lado, com a fumaça saindo da cauda, e depois vem para perto
+      const r = p.grupo, p0 = r.position.clone(), g0 = r.rotation.y, q0 = V(), alvo = V(); let gira = 0;
+      segue(() => { const s = passou(), k = Math.min(1, Math.max(0, (s - T1) / (T2 - T1))); if (s > D * 1.02) { r.position.copy(p0); r.rotation.set(0, g0, 0); r.scale.setScalar(1); return false; }
+        r.rotation.set(0, g0, 0); r.position.copy(p0); r.updateMatrixWorld(true); q0.copy(raiz()); const volta = vai(Math.min(1, Math.max(0, (s - T2) / (D * 0.98 - T2)))), w = 1 - volta, a = ponto(Math.min(1, k + 0.004)), b = ponto(Math.max(0, k - 0.004)), dx = a.clone().sub(b); alvo.copy(ponto(k)).sub(q0); r.position.copy(p0).addScaledVector(alvo, w);
+        const quer = Math.atan2(dx.x, dx.z); gira += Math.atan2(Math.sin(quer - gira), Math.cos(quer - gira)) * 0.18; r.rotation.set(0, g0 + Math.atan2(Math.sin(gira - g0), Math.cos(gira - g0)) * w, 0); });
+      let ac = 0; segue((dt) => { if (passou() > D * 0.8) return false; ac += dt; while (ac > 0.03) { ac -= 0.03; const q = raiz(); voador(p.PT.soft, { pos: q.add(V(R(-0.02, 0.02), 0.12, -0.2)), vida: 1.6, tam: 0.07, op: 0.7, move: (s, t, dt) => { s.position.z -= 0.35 * dt; s.scale.setScalar(0.07 + t * 0.13); } }); } });
     },
     // uma espiral de pétalas sobe em volta dela e se abre como um buquê
     cegonha() {

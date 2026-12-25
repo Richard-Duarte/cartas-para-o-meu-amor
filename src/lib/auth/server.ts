@@ -260,7 +260,24 @@ export const auth = betterAuth({
   session: { cookieCache: { enabled: true, maxAge: 300 } },
 
   // Local email/password — toggled only via `./email-password` (not a plugin).
-  ...(emailAndPasswordEnabled ? { emailAndPassword: { enabled: true } } : {}),
+  ...(emailAndPasswordEnabled ? {
+        emailAndPassword: {
+          enabled: true,
+          resetPasswordTokenExpiresIn: 60 * 60,
+          // Senha nova derruba as outras sessões: quem tinha a senha antiga sai.
+          revokeSessionsOnPasswordReset: true,
+          sendResetPassword: async ({ user, url }: { user: { email: string }; url: string }) => {
+            const { sendEmail } = await import("@/lib/server/notices");
+            const r = await sendEmail(
+              user.email,
+              "Crie uma senha nova",
+              `Você pediu uma senha nova para a sua conta no Carta para o meu amor.\n\nAbra este link em até 1 hora:\n${url}\n\nSe não foi você, ignore este e-mail. A senha atual continua valendo.`,
+            );
+            if (!r.ok) console.warn("[auth] e-mail de senha nova não saiu:", r.reason);
+            if (import.meta.env.DEV) console.info("[auth] link de senha nova (só no desenvolvimento):", url);
+          },
+        },
+      } : {}),
 
   // `__Host-` prefixed cookies: the browser REFUSES any same-named cookie that
   // carries a `Domain` attribute, so a sibling `*.grok.me` app cannot "toss" a
