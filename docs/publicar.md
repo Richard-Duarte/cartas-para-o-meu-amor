@@ -18,6 +18,7 @@ Um Postgres (Supabase, Neon ou outro) em `DATABASE_URL`. Na publicação, `npm r
 | `0017` | papéis, envelopes e efeitos novos |
 | `0018` | sessões do painel (**quem estiver no painel entra de novo**) |
 | `0019` | música, recado de voz, carrossel e vídeo de fotos |
+| `0020` | o Spitz Alemão passa a se chamar Valentino |
 
 **Fotos e áudios das cartas ficam no banco.** Acompanhe o espaço usado: uma carta com vídeo de 20 fotos e áudio próprio pode passar de 15 MB.
 
@@ -35,7 +36,7 @@ Um Postgres (Supabase, Neon ou outro) em `DATABASE_URL`. Na publicação, `npm r
 
 ## 4. Preços
 
-Confira antes de abrir. Os que entraram nesta versão são **sugestões**: gato R$ 7,90, Spitz R$ 8,90, música R$ 2,00 e vídeo de fotos R$ 19,90. Recado de voz e carrossel saem de graça. Mudam no painel do administrador ou no banco ([precos-e-cupom-amor.md](precos-e-cupom-amor.md)).
+Confira antes de abrir. Os que entraram nesta versão são **sugestões**: gato R$ 7,90, Valentino R$ 8,90, música R$ 2,00 e vídeo de fotos R$ 19,90. Recado de voz e carrossel saem de graça. Mudam no painel do administrador ou no banco ([precos-e-cupom-amor.md](precos-e-cupom-amor.md)).
 
 ## 5. Contratos de terceiros
 

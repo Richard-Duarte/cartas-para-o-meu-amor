@@ -38,7 +38,7 @@ export function shareMeta({
     { property: "og:image:height", content: "630" },
     {
       property: "og:image:alt",
-      content: `${SITE_NAME}: um gato preto e branco, um Spitz Alemão e um pombo em volta de um envelope vinho com selo de coração.`,
+      content: `${SITE_NAME}: um gato preto e branco, o cãozinho Valentino e um pombo em volta de um envelope vinho com selo de coração.`,
     },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: title },

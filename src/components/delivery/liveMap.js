@@ -195,6 +195,8 @@ export function criarMapaVivo(o) {
     grupo: G, camera: cam, km, fog, get total() { return total; },
     /** A rota mudou (caminho por terra pronto): redesenha a fita no novo traçado. */
     refaz() { traca(); medeRota(); rumo = null; altoAgora = null; },
+    /** Ainda há mapa para chegar (ou alguém girando): depois da chegada, só para de desenhar quando isso acaba. */
+    get ocupado() { if (baixando || fila.length || obras.length || ruasIndo || arrasta !== null || Math.abs(giroV) > 0.02) return true; for (const p of pecas.values()) if (p.uso === quadroN && (p.pronta ? p.ruasEm < Infinity && p.malha.visible : p.volta > agora)) return true; return false; },
     get geral() { return alvoGeral > 0.5; }, set geral(v) { alvoGeral = v ? 1 : 0; },
     /** 0..1: a câmera desce até o rosto do mensageiro, antes de trocar para o palco. */
     set mergulho(k) { mergulho = k; },

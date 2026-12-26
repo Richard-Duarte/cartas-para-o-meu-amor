@@ -101,14 +101,14 @@ export const MESSENGERS: Messenger[] = [
   {
     id: "dog",
     mode: "terra",
-    name: "Spitz Alemão",
+    name: "Valentino",
     tagline: "Pequeno, peludo, apressado.",
     flavor: "Leva a carta na boca e o rabo não para um segundo.",
     speedKmh: 5,
     basePriceBrl: 8.9,
     token: "dog",
     arrival: "dog-zoomies",
-    arrivalCopy: "O Spitz passa do ponto, derrapa, gira atrás do rabo e só então entrega.",
+    arrivalCopy: "O Valentino passa do ponto, derrapa, gira atrás do rabo e só então entrega.",
     etaHint: "alguns dias",
   },
   {

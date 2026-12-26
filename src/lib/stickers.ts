@@ -12,7 +12,7 @@ export const STICKERS: Sticker[] = [
   { id: "msg-stork", name: "Cegonha", src: "/stickers/msg-stork.png", group: "mensageiros" },
   { id: "msg-swan", name: "Cisne", src: "/stickers/msg-swan.png", group: "mensageiros" },
   { id: "msg-cat", name: "Gato frajola", src: "/stickers/msg-cat.png", group: "mensageiros" },
-  { id: "msg-dog", name: "Spitz Alemão", src: "/stickers/msg-dog.png", group: "mensageiros" },
+  { id: "msg-dog", name: "Valentino", src: "/stickers/msg-dog.png", group: "mensageiros" },
   { id: "msg-turtle", name: "Tartaruga", src: "/stickers/msg-turtle.png", group: "mensageiros" },
   { id: "msg-plane", name: "Avião", src: "/stickers/msg-plane.png", group: "mensageiros" },
   { id: "heart", name: "Coração", src: "/stickers/heart.png", group: "coracoes" },

@@ -137,7 +137,7 @@ const ANIMALS = {
   swan: { n: 'O cisne', v: 'voa', land: 'O cisne chegou', fly: true, sp: 0.95 },
   horse: { n: 'O cavalo', v: 'trota', land: 'O cavalo chegou', fly: false, sp: 0.85 },
   donkey: { n: 'O burrinho', v: 'caminha', land: 'O burrinho chegou', fly: false, sp: 0.75 },
-  dog: { n: 'O Spitz', v: 'corre', land: 'O Spitz chegou', fly: false, sp: 1 },
+  dog: { n: 'O Valentino', v: 'corre', land: 'O Valentino chegou', fly: false, sp: 1 },
   cat: { n: 'O gato', v: 'caminha', land: 'O gato chegou', fly: false, sp: 0.9 },
   turtle: { n: 'A tartaruga', v: 'caminha devagar', land: 'A tartaruga chegou', fly: false, sp: 0.5 },
 };
@@ -789,7 +789,7 @@ function flyEnvelopeNow() {
   camMove(C0.clone(), T0.clone(), 1400);
   const T = (x, y, k, a) => ({ transform: `translate(${x}px,${y}px) scale(${k}) rotate(${a}deg)` });
   const anim = f.animate([T(x0, y0, 0.16, -8), { ...T((x0 + x1) / 2, Math.min(y0, y1) - 90, 0.62, 9), offset: 0.52 }, T(x1, y1, 1, 0)], { duration: reduced ? 1 : 1250, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
-  anim.onfinish = () => { env.visible = true; showEnvelope(true); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.display = 'none'; })); $('hint').textContent = `Carta entregue ♥ Toque ${AN.n.startsWith('A ') ? 'na' : 'no'} ${/^. Spitz/.test(AN.n) ? 'Spitz' : AN.n.slice(2).toLowerCase()} para fazer carinho`; };
+  anim.onfinish = () => { env.visible = true; showEnvelope(true); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.display = 'none'; })); $('hint').textContent = `Carta entregue ♥ Toque ${AN.n.startsWith('A ') ? 'na' : 'no'} ${AID === 'dog' ? 'Valentino' : AN.n.slice(2).toLowerCase()} para fazer carinho`; };
 }
 // camera collision: keep the camera outside prop volumes (vertical cylinders) and above the ground
 function keepCamClear() {
@@ -952,6 +952,7 @@ function advance(dt) {
       tellDelivered();
     }
   }
+  if (arrived && vivo && onScreen(mapEl) && vivo.ocupado) mapFrames = Math.max(mapFrames, 60);
   if (vivo && onScreen(mapEl) && (!arrived || mapFrames > 0)) tickVivo(dt, t);
   if (!semDesenho && map3dOk && ms && mc && onScreen(mapEl) && (!arrived || mapFrames-- > 0)) mr.render(ms, mc);
   if (!$('arrival').classList.contains('hidden')) {
