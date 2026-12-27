@@ -271,12 +271,12 @@ export default function GravadorVoz({ aberto, onFechar, onPronto }: Props) {
               </button>
             ) : null}
           </div>
-          {noAr ? null : feito && fase === "inicio" ? (
+          {feito && fase === "inicio" ? (
             <button type="button" className="gv-volta" onClick={() => setFase("pronto")}>
               Voltar ao recado de {relogio(feito.s)}
             </button>
           ) : (
-            <p className="gv-dica">{ajuda ? "" : "O aparelho pede o microfone só para gravar este recado."}</p>
+            <p className="gv-dica">{ajuda || noAr ? "" : "O aparelho pede o microfone só para gravar este recado."}</p>
           )}
         </div>
       )}

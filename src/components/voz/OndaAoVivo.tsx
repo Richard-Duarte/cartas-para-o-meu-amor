@@ -33,7 +33,7 @@ export function OndaAoVivo({ nivel, gravando }: { nivel: () => number; gravando:
       g.clearRect(0, 0, L, A);
       g.lineCap = "round";
       g.fillStyle = "rgba(152, 129, 118, 0.5)";
-      for (let x = pena + 10; x < L; x += 8) g.fillRect(x, A / 2 - 1, 2.5, 2);
+      for (let x = lista.length || gravando ? pena + 10 : 4; x < L; x += 8) g.fillRect(x, A / 2 - 1, 2.5, 2);
       g.lineWidth = 3;
       g.strokeStyle = gravando ? TINTA : LAPIS;
       // Quem pede menos movimento vê a linha encher parada e virar a página de vez em quando.
