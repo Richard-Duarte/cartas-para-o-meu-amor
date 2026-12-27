@@ -3,7 +3,8 @@ import piano
 from interprete import Andamento, curva, freia, le_midi, pedais, recorta, toca_em
 from motor import reverbera
 
-FICHA = dict(id="gymnopedie", nome="Gymnopédie nº 1", autor="Erik Satie", clima="Calma, para ler devagar", estilo="piano")
+FICHA = dict(id="gymnopedie", nome="Gymnopédie nº 1", autor="Erik Satie", clima="Calma, para ler devagar", estilo="piano",
+             credito="Gymnopédie nº 1, de Erik Satie, em domínio público. Interpretação própria. Piano: Salamander Grand Piano, de Alexander Holm (CC BY 3.0).")
 C = 3  # tempos por compasso
 em = lambda comp, tempo=1.0: (comp - 1) * C + tempo - 1
 
@@ -39,15 +40,15 @@ def toca():
                    (em(13, 2), 60), (em(13, 3), 68), (em(14), 74), (em(15), 68), (em(16), 66), (em(17), 70), (em(18), 74), (em(19), 57),
                    (em(22), 60), (em(23), 74), (em(24), 72), (em(25), 68), (em(26, 3), 66), (em(27, 3), 78), (em(28), 82), (em(29), 74), (em(30), 68), (em(31, 3), 66),
                    (em(32), 80), (em(33), 74), (em(34), 63), (em(35), 66), (em(36), 63), (em(37), 54), (em(38), 50), (em(39), 45)])
-    fundo = curva([(em(1), 45), (em(3), 47), (em(5), 45), (em(9), 47), (em(12), 44), (em(18), 48), (em(21), 44), (em(23), 48), (em(28), 53), (em(31), 47),
-                   (em(32), 51), (em(35), 47), (em(37), 41), (em(39), 39)])
+    fundo = curva([(em(1), 43), (em(3), 48), (em(5), 44), (em(7), 47), (em(9), 45), (em(12), 41), (em(15), 47), (em(18), 52), (em(21), 41), (em(23), 48), (em(28), 60), (em(31), 48),
+                   (em(32), 54), (em(35), 46), (em(37), 39), (em(39), 36)])
     for i, n in enumerate(N):
         if n.voz == "canto":
-            n.v = float(canto(n.b)) + (2.5 if n.d >= 2 else 0)
+            n.v = 9 + float(canto(n.b)) + (2.5 if n.d >= 2 else 0)
         elif n.voz == "baixo":
-            n.v = float(fundo(n.b)) + 7
+            n.v = float(fundo(n.b)) + 5
         else:
-            n.v = float(fundo(n.b)) - 3 + (n.p - 60) * 0.12
+            n.v = float(fundo(n.b)) - 7 + (n.p - 60) * 0.12
         n.v += ((i * 7919) % 11 - 5) * 0.35
     toca_em(N, tempo, 3, canto=("canto",), adianta=0.018, abre=0.008, solto=0.007, liga=0.06)
     # os dois últimos acordes se abrem devagar, de baixo para cima
@@ -58,8 +59,8 @@ def toca():
             n.t = t0 + i * passo
             n.s = 3.4 if comp == 39 else n.s
     fim = float(tempo(fim_b)) + 6.5
-    ped = pedais(tempo, [em(c) for c in range(1, 40)], float(tempo(fim_b)) + 2.4, sobe=0.035, baixa=0.2)
-    seco = piano.toca([(n.t, n.s, n.p, n.v) for n in N], piano.Pedal(fim, ped), fim, toque=-0.06, semente=4)
+    ped = pedais(tempo, [em(c) for c in range(1, 40)], float(tempo(fim_b)) + 2.4, baixa=0.22)
+    seco = piano.toca([(n.t, n.s, n.p, n.v) for n in N], piano.Pedal(fim, ped), fim, toque=0.06, semente=4)
     x = seco + reverbera(seco, -13.0, rt=2.3, brilho=0.85)
     return dict(audio=x, notas=N, tempo=tempo, compassos=[em(c) for c in range(1, 40)],
-                eqs=[("sino", 300, -1.5, 0.9), ("sino", 2600, -1.5, 0.8), ("agudo", 9000, -1.0)])
+                eqs=[("sino", 300, -1.5, 0.9), ("agudo", 5000, 1.5)])

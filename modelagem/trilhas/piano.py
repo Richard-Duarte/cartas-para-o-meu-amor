@@ -2,7 +2,6 @@
 pedal contínuo (inclusive meio pedal), ressonância por simpatia e ruídos do mecanismo."""
 import os, re
 import numpy as np, soundfile as sf
-from numba import njit
 from scipy.interpolate import PchipInterpolator
 from scipy.signal import butter, firwin, lfilter, oaconvolve, sosfilt
 from motor import BANCOS, SR, amostra, ataque, db, hz, lin, pondera_k, soma
@@ -101,7 +100,7 @@ def _pronta(p, i, j, dur):
     return _prontas[k]
 
 
-TAU = lambda p: float(np.interp(p, [21, 36, 48, 60, 72, 84, 89, 90, 108], [0.30, 0.19, 0.125, 0.085, 0.065, 0.055, 0.06, 9.0, 9.0]))
+TAU = lambda p: float(np.interp(p, [21, 36, 48, 60, 72, 84, 89, 90, 108], [0.20, 0.125, 0.085, 0.058, 0.045, 0.040, 0.045, 9.0, 9.0]))
 PASSO = 64  # taxa de controle do pedal
 
 
@@ -144,7 +143,7 @@ def _cordas_soltas(dur=3.6, semente=5):
 _halo = None
 
 
-def toca(notas, pedal, dur, toque=0.0, halo_db=-17.0, mecanica_db=0.0, semente=1):
+def toca(notas, pedal, dur, toque=0.0, halo_db=-23.0, mecanica_db=0.0, semente=1):
     """notas: [(inicio_s, duracao_tecla_s, altura, força)]. Devolve o piano seco, estéreo."""
     global _halo
     rng = np.random.default_rng(semente)
@@ -179,28 +178,20 @@ def toca(notas, pedal, dur, toque=0.0, halo_db=-17.0, mecanica_db=0.0, semente=1
     if halo_db is not None:
         if _halo is None:
             _halo = _cordas_soltas()
-        baixo = np.interp(np.arange(len(b)), np.arange(pedal.n) * PASSO, pedal.y)[:, None]
-        mono = b.mean(1, keepdims=True) * baixo
-        r = np.stack([oaconvolve(mono[:, 0], _halo[:, c])[: len(b)] for c in (0, 1)], 1)
-        # quando o pedal sobe, o halo morre junto
-        r *= _porta(pedal.y, len(b))[:, None]
-        b += r * lin(halo_db)
+        # cada pisada do pedal tem o seu halo: quando o pé sobe ele morre, e não volta na pisada seguinte
+        baixo = pedal.y > 0.2
+        muda = np.flatnonzero(np.diff(np.concatenate([[0], baixo.astype(int), [0]])))
+        for i, f in zip(muda[::2] * PASSO, muda[1::2] * PASSO):
+            f = min(f, len(b))
+            if f - i < 0.1 * SR:
+                continue
+            m = b[i:f].mean(1) * np.interp(np.arange(f - i), np.arange(pedal.n) * PASSO - i, pedal.y)
+            n = min(len(b) - i, f - i + int(0.5 * SR))
+            r = np.stack([oaconvolve(m, _halo[:, c])[:n] for c in (0, 1)], 1)
+            r *= np.exp(-np.maximum(0, np.arange(len(r)) - (f - i)) / (0.06 * SR))[:, None]
+            b[i : i + len(r)] += r * lin(halo_db)
     for (t0, y0), (t1, y1) in zip([(-1.0, 0.0)] + pedal.pontos[:-1], pedal.pontos):
         if abs(y1 - y0) > 0.6 and t1 > 0.05:
             f = f"pedal{'D' if y1 > y0 else 'U'}{rng.integers(1, 3)}.flac"
             soma(b, t1, amostra(PASTA + f), lin(-25 + mecanica_db))
     return b
-
-
-@njit(cache=True)
-def _porta_ctrl(y, sobe, desce):
-    v, s = np.empty_like(y), 0.0
-    for i in range(len(y)):
-        s += (sobe if y[i] > s else desce) * (y[i] - s)
-        v[i] = s
-    return v
-
-
-def _porta(y, n):
-    v = _porta_ctrl(y, 1 - np.exp(-PASSO / SR / 0.02), 1 - np.exp(-PASSO / SR / 0.12))
-    return np.interp(np.arange(n), np.arange(len(v)) * PASSO, v)

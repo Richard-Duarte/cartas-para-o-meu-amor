@@ -1,6 +1,6 @@
 """Base de áudio das trilhas: amostras, sala (reverberação), equalização, compressão, limitador e medição.
 Tudo em numpy, 44,1 kHz, estéreo (n, 2)."""
-import os, subprocess
+import os, shutil, subprocess
 from functools import lru_cache
 import numpy as np, soundfile as sf, soxr
 from numba import njit
@@ -243,8 +243,9 @@ def cauda_final(x, limiar=-62.0, sobra=0.25, saida=1.2):
     """Corta depois que o som morreu e fecha com uma saída suave até o zero absoluto."""
     e = np.sqrt(_segue((x**2).mean(1), 1.0, 1 - np.exp(-1 / (0.08 * SR))) + 1e-15)
     fim = len(e) - int(np.argmax(db(e[::-1]) > limiar)) + int(sobra * SR)
-    x = x[: min(fim, len(x))].copy()
-    return x * rampa(len(x), 0.004, saida)
+    x = x[: min(fim, len(x))]
+    # 0,1 s de silêncio no fim: sem ele o último quadro do AAC termina num estalo
+    return np.concatenate([x * rampa(len(x), 0.004, saida), np.zeros((SR // 10, 2))])
 
 
 def grava_wav(caminho, x):
@@ -252,9 +253,14 @@ def grava_wav(caminho, x):
     sf.write(caminho, x.astype(np.float32), SR, subtype="FLOAT")
 
 
-def m4a(wav, destino, taxa="128k"):
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-c:a", "aac", "-aac_coder", "twoloop", "-b:a", taxa, "-ar", str(SR), "-ac", "2",
-                    "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-movflags", "+faststart", destino], check=True)
+def m4a(wav, destino, taxa=128):
+    """AAC-LC estéreo com o índice na frente. O fdkaac erra 6 dB menos que o codificador do ffmpeg no mesmo tamanho."""
+    if shutil.which("fdkaac"):
+        subprocess.run(["fdkaac", "-S", "-p", "2", "-b", str(taxa * 1000), "--moov-before-mdat", "--gapless-mode", "1", "-o", destino, wav], check=True)
+        return
+    print("aviso: sem fdkaac, usando o AAC do ffmpeg")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", wav, "-c:a", "aac", "-aac_coder", "twoloop", "-b:a", f"{taxa}k", "-ar", str(SR), "-ac", "2",
+                    "-map_metadata", "-1", "-movflags", "+faststart", destino], check=True)
 
 
 def le_audio(caminho):

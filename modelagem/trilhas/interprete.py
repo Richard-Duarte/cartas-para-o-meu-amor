@@ -50,6 +50,35 @@ def le_midi(arquivo, trilhas=("d", "e")):
     return sorted(u.values(), key=lambda n: (n.b, n.p))
 
 
+SEMITONS = dict(C=0, D=2, E=4, F=5, G=7, A=9, B=11)
+
+
+def altura(nome):
+    """'Eb4' -> 63 (C4 = 60)."""
+    p = SEMITONS[nome[0]] + nome.count("#") - nome[1:].count("b")
+    return p + 12 * (int(nome.lstrip("ABCDEFG#b")) + 1)
+
+
+def linha(texto, b=0.0, u=1.0, voz="", compasso=None):
+    """Escreve notas em texto: 'G5:4 F5 G5 | -:2 Eb3+G3:1'. O número é a duração em unidades `u` (vale até mudar),
+    '-' é pausa, '+' junta acorde, '~' no fim marca nota destacada. Com `compasso`, cada '|' confere a conta."""
+    r, d, ini = [], 1.0, b
+    for x in texto.split():
+        if x == "|":
+            q = (b - ini) / compasso if compasso else 0
+            assert abs(q - round(q)) < 1e-6, f"compasso torto antes de '|' na batida {b}: {texto[:60]}"
+            continue
+        arte = "stac" if x.endswith("~") else ""
+        x = x.rstrip("~")
+        if ":" in x:
+            x, n = x.split(":")
+            d = float(eval(n, {}))
+        if x != "-":
+            r += [Nota(b, d * u, altura(k), voz, arte=arte) for k in x.split("+")]
+        b += d * u
+    return r
+
+
 def recorta(notas, ini, fim, para=0.0):
     """Notas que começam em [ini, fim), levadas para a batida `para`."""
     return [replace(n, b=n.b - ini + para) for n in notas if ini - 1e-6 <= n.b < fim - 1e-6]
@@ -128,7 +157,7 @@ def toca_em(notas, tempo, semente=0, canto="", adianta=0.016, abre=0.006, solto=
     return notas
 
 
-def pedais(tempo, trocas, fim, sobe=0.03, baixa=0.17, meio=None):
+def pedais(tempo, trocas, fim, sobe=0.01, baixa=0.2, meio=None):
     """Pedal sincopado: solta quando a harmonia nova entra e pisa logo depois.
     trocas: batidas; `meio`: {batida: posição} para meio pedal na troca."""
     meio, r = meio or {}, []
