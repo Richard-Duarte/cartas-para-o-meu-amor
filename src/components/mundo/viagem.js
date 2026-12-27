@@ -7,8 +7,8 @@
 import { CAPITULOS } from './capitulos.js';
 import { preso, lerp, janela, trilha } from './util.js';
 
-/** Onde a câmera descansa em cada cena. O avião para antes do coração de fumaça; o cisne, ainda no céu, antes da nuvem. */
-const EXATAS = { inicio: 0, plane: 0.1, swan: 0.395, terra: 0.545, fim: 1 };
+/** Onde a câmera descansa em cada cena. O avião para antes do coração de fumaça; o cisne, ainda no céu, antes da nuvem; a tartaruga, onde nenhuma flor tapa a vista. */
+const EXATAS = { inicio: 0, plane: 0.1, swan: 0.395, terra: 0.545, turtle: 0.905, fim: 1 };
 export const PARADAS = CAPITULOS.map((c) => EXATAS[c.id] ?? c.de + (c.ate - c.de) * 0.55);
 export const ULTIMA = PARADAS.length - 1;
 

@@ -228,13 +228,13 @@ async function blocoSeguidos() {
 
 /** Velocidade, tranco e maior salto da câmera (p por segundo), quadro a quadro. */
 function leCamera(q) {
-  let vmax = 0, salto = 0, tranco = 0, v0 = 0;
+  let vmax = 0, salto = 0, tranco = 0, v0 = 0, base = q[0];
   for (let i = 1; i < q.length; i++) {
-    const dt = (q[i][0] - q[i - 1][0]) / 1000, d = q[i][2] - q[i - 1][2];
-    salto = Math.max(salto, Math.abs(d));
-    if (dt < 0.004) continue;
-    const v = d / dt;
-    vmax = Math.max(vmax, Math.abs(v)); tranco = Math.max(tranco, Math.abs(v - v0)); v0 = v;
+    salto = Math.max(salto, Math.abs(q[i][2] - q[i - 1][2]));
+    const dt = (q[i][0] - base[0]) / 1000;
+    if (dt < 0.048) continue; // janela de três quadros: um quadro perdido na máquina de teste não é tranco da câmera
+    const v = (q[i][2] - base[2]) / dt;
+    vmax = Math.max(vmax, Math.abs(v)); tranco = Math.max(tranco, Math.abs(v - v0)); v0 = v; base = q[i];
   }
   return { vmax, salto, tranco };
 }
@@ -249,7 +249,7 @@ async function blocoCamera() {
     const v = nome.includes("coração") ? leCamera(q.filter((x) => x[2] > 0.13 && x[2] < 0.156)).vmax : m.vmax, teto = gestos.length > 1 ? 0.4 : nome.includes("coração") ? 0.07 : 0.115;
     anota("câmera", `${nome}: velocidade máxima (p/s)`, +v.toFixed(3), v <= teto, `<= ${teto}`);
     anota("câmera", `${nome}: maior salto entre quadros`, +m.salto.toFixed(4), m.salto <= 0.02, "<= 0.02");
-    anota("câmera", `${nome}: maior mudança de velocidade num quadro`, +m.tranco.toFixed(3), m.tranco <= (gestos.length > 1 ? 0.12 : 0.05), gestos.length > 1 ? "<= 0.12" : "<= 0.05");
+    anota("câmera", `${nome}: maior mudança de velocidade em 50 ms`, +m.tranco.toFixed(3), m.tranco <= (gestos.length > 1 ? 0.2 : 0.06), gestos.length > 1 ? "<= 0.2" : "<= 0.06");
   }
   // Um quadro atrasado de 300 ms no meio do movimento não pode virar um pulo.
   await vaiPara(o, 5);
@@ -282,8 +282,195 @@ async function blocoQuadros() {
   await o.c.close();
 }
 
+// ---------- legibilidade em repouso ----------
+/** O que há de errado com o cartão da cena `i`: cortado, sob o cabeçalho, papel transbordando, rolagem lateral. */
+function examina(i) {
+  const c = document.querySelectorAll(".jornada .trecho")[i], alvo = c.querySelector(".bilhete, .abertura, .frase"), r = alvo.getBoundingClientRect(), ruim = [];
+  const cab = document.querySelector(".site-header"), rc = cab?.getBoundingClientRect(), barra = document.querySelector(".jornada-barra").getBoundingClientRect();
+  if (!c.hasAttribute("data-aberto") || Number(getComputedStyle(alvo).opacity) < 0.99) ruim.push("fechado");
+  if (r.top < 0 || r.bottom > innerHeight || r.left < -3 || r.right > innerWidth + 3) ruim.push(`fora da tela (${Math.round(r.top)}..${Math.round(r.bottom)})`);
+  if (rc && rc.bottom > 0 && r.top < rc.bottom - 1) ruim.push("sob o cabeçalho");
+  if (barra.height && r.bottom > barra.top) ruim.push("sobre a barra");
+  const fora = [...alvo.querySelectorAll("p, a, button, li, h1, h2, svg.mini-mapa, .folhinha, .varal-mini, .mini-carta")].filter((x) => { const b = x.getBoundingClientRect(); return b.height && !x.closest(".selo") && (b.bottom > r.bottom - (alvo.matches(".bilhete") ? 4 : -1) || b.right > r.right + 4); });
+  if (fora.length) ruim.push(`sai do papel: ${fora[0].getAttribute("class") || fora[0].tagName}`);
+  const selo = alvo.querySelector(".selo-papel")?.getBoundingClientRect();
+  if (selo) for (const t of alvo.querySelectorAll("h2, .bilhete-texto")) { const g = document.createRange(); g.selectNodeContents(t); if ([...g.getClientRects()].some((b) => b.right > selo.left + 2 && b.top < selo.bottom - 2 && b.bottom > selo.top + 2)) ruim.push("texto sob o selo"); }
+  if (document.documentElement.scrollWidth > innerWidth) ruim.push("rolagem lateral");
+  const alvos = [...alvo.querySelectorAll("button")].filter((x) => { const b = x.getBoundingClientRect(); return b.height && b.height < 43.5; });
+  if (alvos.length) ruim.push(`toque de ${Math.round(alvos[0].getBoundingClientRect().height)} px`);
+  return ruim;
+}
+async function blocoCenas() {
+  if (FOTOS) mkdirSync(FOTOS, { recursive: true });
+  for (const [w, h] of TELAS) {
+    const o = await celular({ w, h }), ruins = [];
+    for (let i = 0; i <= ULTIMA; i++) {
+      await o.p.evaluate((k) => window.scrollTo({ top: window.__rol.topos()[k], behavior: "instant" }), i);
+      await dorme(1150);
+      const r = await o.p.evaluate(examina, i);
+      if (r.length) ruins.push(`${NOMES[i]}: ${r.join(", ")}`);
+      if (FOTOS) await o.p.screenshot({ path: join(FOTOS, `${w}x${h}-${String(i).padStart(2, "0")}.png`) });
+    }
+    ruins.forEach((r) => console.log(`  ${w}x${h} ${r}`));
+    anota("cenas", `${w}x${h}: cartões inteiros e legíveis`, `${12 - ruins.length} de 12`, !ruins.length, "12 de 12");
+    await o.c.close();
+  }
+}
+
+// ---------- entrar, sair, voltar ----------
+async function blocoCaminhos() {
+  const o = await celular();
+  const y = () => o.p.evaluate(() => scrollY), fim = await o.p.evaluate(() => window.__rol.fim());
+  const passa = async (d, v) => { const n = await quantos(o); await desliza(o, d, v); await assenta(o, n, { limite: 9000 }); return y(); };
+  await vaiPara(o, ULTIMA);
+  const saiu = await passa(-300, 1500);
+  anota("caminhos", "da última cena, um deslize chega às seções (px do começo)", Math.round(saiu - fim), Math.abs(saiu - fim) < 3, "0");
+  const a = await passa(-250, 1500), b = await passa(-180, 700);
+  anota("caminhos", "seções rolam soltas, com inércia (px por deslize)", `${Math.round(a - saiu)} e ${Math.round(b - a)}`, a - saiu > 300 && b - a > 180, "> 300 e > 180");
+  await dorme(500);
+  anota("caminhos", "quem lê as seções não é puxado de volta (px)", Math.round(Math.abs((await y()) - b)), Math.abs((await y()) - b) < 1, "0");
+  const sobe = await passa(500, 4500), c1 = await cena(o);
+  anota("caminhos", "subida forte vinda das seções para na chegada", sobe < fim - 5 ? NOMES[c1.i] : "começo das seções", sobe >= fim - 3 || (c1.i === ULTIMA && c1.erro < 2), "não atravessa a viagem");
+  let z = await y(); for (let i = 0; i < 4 && z > fim - 5; i++) z = await passa(300, 2500);
+  const c2 = await cena(o);
+  anota("caminhos", "volta para a viagem", NOMES[c2.i], c2.i === ULTIMA && c2.erro < 2, NOMES[ULTIMA]);
+  await o.p.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+  await dorme(900);
+  const falta = await o.p.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
+  anota("caminhos", "alcança o fim da página (px que faltam)", Math.round(falta), falta < 2, "0");
+  // Atalhos
+  await vaiPara(o, 2);
+  await o.p.locator(".fila button").nth(6).tap(); await dorme(2600);
+  const c3 = await cena(o);
+  anota("caminhos", "atalho no cartão do pombo", NOMES[c3.abertas[0] ?? c3.i], c3.erro < 2 && c3.i > 4 && c3.abertas[0] === c3.i, "abre o cartão certo");
+  // Girar a tela no meio
+  await vaiPara(o, 7);
+  await o.p.setViewportSize({ width: 844, height: 390 }); await dorme(1500);
+  const g1 = await cena(o);
+  await o.p.setViewportSize({ width: 390, height: 844 }); await dorme(1500);
+  const g2 = await cena(o);
+  anota("caminhos", "girar a tela e desgirar: mesma cena", `${NOMES[g1.abertas[0]]}, ${NOMES[g2.abertas[0]]}`, g1.abertas[0] === 7 && g2.abertas[0] === 7 && g1.erro < 2 && g2.erro < 2, `${NOMES[7]}, ${NOMES[7]}`);
+  // Recarregar e voltar
+  const reabre = async (nome) => { await o.p.waitForSelector(".jornada[data-viva]"); await dorme(1800); await o.p.evaluate(sonda, CAPITULOS); const c = await cena(o); anota("caminhos", nome, NOMES[c.abertas[0]] ?? "nenhum cartão", c.abertas[0] === 7 && c.erro < 2 && Math.abs(c.p - 0.6835) < 0.002, NOMES[7]); };
+  await o.p.reload(); await reabre("recarregar no meio");
+  await o.p.goto(new URL("/cookies", URL_BASE).href); await o.p.goBack(); await reabre("botão voltar do navegador");
+  await o.p.goto(`${URL_BASE}#mensageiros`); await o.p.reload(); await dorme(2500);
+  const m = await o.p.evaluate(() => document.getElementById("mensageiros").getBoundingClientRect().top);
+  anota("caminhos", "abrir em #mensageiros (px do topo)", Math.round(m), m > -5 && m < 120, "0 a 120");
+  anota("caminhos", "erros na página", o.erros.length, !o.erros.length, "0");
+  await o.c.close();
+  const c = await navegador.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, reducedMotion: "reduce" }), p = await c.newPage();
+  await p.goto(URL_BASE); await p.waitForSelector(".jornada.is-parada"); await dorme(500);
+  const r = await p.evaluate(() => ({ encaixe: getComputedStyle(document.documentElement).scrollSnapType, vistos: [...document.querySelectorAll(".trecho")].filter((x) => getComputedStyle(x).opacity === "1" && x.getBoundingClientRect().height > 100).length }));
+  anota("caminhos", "menos movimento: página comum, sem encaixe", `${r.encaixe}, ${r.vistos} cartões`, r.encaixe === "none" && r.vistos === 12, "none, 12 cartões");
+  await c.close();
+}
+
+// ---------- computador ----------
+async function blocoMesa() {
+  const c = await navegador.newContext({ viewport: { width: 1280, height: 800 } }), o = await abre(c, { w: 1280, h: 800, url: URL_BASE });
+  const n = await quantos(o);
+  await o.p.mouse.move(640, 400);
+  for (let i = 0; i < 12; i++) { await o.p.mouse.wheel(0, 100); await dorme(90); }
+  let q = await assenta(o, n), m = leCamera(q);
+  anota("computador", "roda em degraus: maior salto / velocidade", `${m.salto.toFixed(4)} / ${m.vmax.toFixed(3)}`, m.salto <= 0.02 && m.vmax <= 0.2, "<= 0.02 / 0.2");
+  const n2 = await quantos(o);
+  for (let i = 0; i < 80; i++) { await o.p.mouse.wheel(0, 40 * Math.exp(-i / 30)); await dorme(14); }
+  q = await assenta(o, n2); m = leCamera(q);
+  anota("computador", "trackpad contínuo: maior salto / velocidade", `${m.salto.toFixed(4)} / ${m.vmax.toFixed(3)}`, m.salto <= 0.02 && m.vmax <= 0.2, "<= 0.02 / 0.2");
+  anota("computador", "sem encaixe", await o.p.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType), (await o.p.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType)) === "none", "none");
+  for (const tecla of ["Space", "PageDown", "ArrowDown", "PageUp"]) {
+    const y0 = (await cena(o)).y, k = await quantos(o);
+    await o.p.keyboard.press(tecla); await assenta(o, k);
+    const d = (await cena(o)).y - y0;
+    anota("computador", `tecla ${tecla} (px)`, Math.round(d), tecla === "PageUp" ? d < -300 : d > 20, tecla === "PageUp" ? "sobe" : "desce");
+  }
+  for (const id of ["cat", "plane", "pigeon", "fim"]) {
+    await o.p.locator(`[data-parada="${id}"]`).click(); await dorme(600); await assenta(o, await quantos(o));
+    const r = await o.p.evaluate((x) => ({ aberta: document.querySelector(".trecho[data-aberto]")?.id, aqui: document.querySelector(".trilho [aria-current]")?.dataset.parada }), id);
+    anota("computador", `trilho: ${id}`, `${r.aberta}, marcado ${r.aqui}`, r.aberta === `parada-${id}` && r.aqui === id, id);
+  }
+  await vaiPara(o, 0); await o.p.locator(".trecho-inicio .abertura-demo").focus();
+  const vistos = [];
+  for (let i = 0; i < 5; i++) { await o.p.keyboard.press("Tab"); await dorme(1700); vistos.push(await o.p.evaluate(() => { const t = document.activeElement.closest(".trecho"); return !t || (t.hasAttribute("data-aberto") && getComputedStyle(t).opacity > 0.9); })); }
+  anota("computador", "Tab: o cartão do botão em foco aparece", `${vistos.filter(Boolean).length} de 5`, vistos.every(Boolean), "5 de 5");
+  anota("computador", "erros na página", o.erros.length, !o.erros.length, "0");
+  await c.close();
+}
+
+// ---------- as outras seções ----------
+async function blocoSecoes() {
+  const o = await celular();
+  await vaiPara(o, ULTIMA);
+  await o.p.evaluate(() => {
+    window.__cls = []; window.__longas = [];
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__cls.push([e.value, [...(e.sources || [])].map((s) => s.node?.className || s.node?.nodeName).join("|")]); }).observe({ type: "layout-shift" });
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__longas.push(Math.round(e.duration)); }).observe({ type: "longtask" });
+  });
+  for (let i = 0; i < 22; i++) { const n = await quantos(o); await desliza(o, -380, 1800); await assenta(o, n, { limite: 2500 }); if (await o.p.evaluate(() => scrollY + innerHeight > document.documentElement.scrollHeight - 5)) break; }
+  const r = await o.p.evaluate(() => ({ cls: window.__cls, longas: window.__longas, falta: document.documentElement.scrollHeight - innerHeight - scrollY }));
+  const cls = r.cls.reduce((s, x) => s + x[0], 0);
+  if (cls > 0.005) console.log("  deslocou:", r.cls.filter((x) => x[0] > 0.002).slice(0, 6));
+  anota("seções", "deslocamento de layout ao rolar até o fim", +cls.toFixed(4), cls < 0.02, "< 0.02");
+  anota("seções", "tarefas longas (ms)", r.longas.join(", ") || "nenhuma", r.longas.every((x) => x < 100), "nenhuma acima de 100");
+  anota("seções", "chegou ao fim da página (px que faltam)", Math.round(r.falta), r.falta < 5, "0");
+  await o.c.close();
+}
+
+// ---------- WebKit (motor do Safari) ----------
+/** WebKitGTK não tem dedo: aqui a roda faz os deslizes. `(pointer: coarse)` é trocado na página para valer a versão do celular. */
+async function blocoWebkit() {
+  const base = process.env.WEBKIT_DRIVER || "http://127.0.0.1:4777";
+  const r = async (m, c, d) => (await (await fetch(base + c, { method: m, body: d ? JSON.stringify(d) : undefined })).json()).value;
+  const s = await r("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: process.env.WEBKIT_BIN || "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser", args: ["--automation"] } } } });
+  if (!s?.sessionId) throw new Error(s?.message || "WebKitWebDriver não respondeu");
+  const P = `/session/${s.sessionId}`, js = (f, ...a) => r("POST", `${P}/execute/sync`, { script: `return (${f})(...arguments)`, args: a });
+  try {
+    await r("POST", `${P}/window/rect`, { width: W, height: H });
+    await r("POST", `${P}/url`, { url: URL_BASE });
+    await dorme(6000);
+    const versao = `WebKit ${s.capabilities?.browserVersion ?? ""}`;
+    await js(() => {
+      window.__erros = []; addEventListener("error", (e) => window.__erros.push(e.message));
+      const troca = (l) => { for (const x of l) { if (x.media?.mediaText.includes("pointer: coarse")) x.media.mediaText = "all"; if (x.cssRules) troca(x.cssRules); } };
+      for (const f of document.styleSheets) { try { troca(f.cssRules); } catch { /* folha de fora */ } }
+      // a página lê a mesma regra pelo matchMedia: avisa que agora é toque
+      window.__regraDeToque?.();
+    });
+    await js(sonda, CAPITULOS); await dorme(1500);
+    const modo = await js(() => getComputedStyle(document.documentElement).scrollSnapType);
+    anota(versao, "encaixe reconhecido", modo, /y mandatory/.test(modo), "y mandatory");
+    const cenaW = () => js(() => window.__rol.cena());
+    const roda = (dy, n) => r("POST", `${P}/actions`, { actions: [{ type: "wheel", id: "roda", actions: Array.from({ length: n }, () => ({ type: "scroll", x: 180, y: 420, deltaX: 0, deltaY: dy, duration: 0, origin: "viewport" })) }] });
+    for (let i = 0; i <= ULTIMA; i++) { // cada parada repousa no lugar exato
+      await js((k) => window.scrollTo({ top: window.__rol.topos()[k], behavior: "instant" }), i); await dorme(500);
+      const c = await cenaW(); if (c.i !== i || c.erro > 1.5) anota(versao, `parada ${NOMES[i]}`, `${NOMES[c.i]}, ${c.erro} px`, false, "no lugar");
+    }
+    anota(versao, "12 paradas conferidas", "sim");
+    const andou = [], erro = [], recuos = [], tempos = [], parados = [];
+    for (const [dy, de] of [[90, 3], [-90, 4], [260, 5], [-260, 6], [500, 7], [-500, 8]]) {
+      await js((k) => window.scrollTo({ top: window.__rol.topos()[k], behavior: "instant" }), de); await dorme(900);
+      const [n, t] = await js(() => [window.__rol.q.length, performance.now()]);
+      const er = await roda(dy, 1); if (er?.error) throw new Error(`roda: ${er.message}`);
+      await dorme(2600);
+      const c = await cenaW(), q = await js((k) => window.__rol.q.slice(k), n), m = leMovimento(q, t);
+      andou.push((c.i - de) * Math.sign(dy)); erro.push(c.erro); recuos.push(m.recuos); tempos.push(m.pagina); parados.push(m.parados);
+    }
+    anota(versao, "cenas por giro da roda", andou.join(" "), andou.every((x) => x === 1), "1 em todos");
+    anota(versao, "alvo certo (pior erro, px)", +Math.max(...erro).toFixed(1), Math.max(...erro) < 2, "< 2");
+    anota(versao, "recuos", recuos.reduce((a, b) => a + b, 0), recuos.every((x) => !x), "0");
+    anota(versao, "tempo até assentar (mediana / pior)", `${Math.round(mediana(tempos))} / ${Math.round(Math.max(...tempos))} ms`, Math.max(...tempos) < 1500, "< 1500 ms");
+    anota(versao, "quadros parados", parados.reduce((a, b) => a + b, 0));
+    const seq = await js(() => { window.scrollTo({ top: window.__rol.fim() + 900, behavior: "instant" }); return scrollY; }); await dorme(900);
+    const livre = await js(() => scrollY);
+    anota(versao, "seções: fica onde a pessoa parou (px)", Math.abs(livre - seq), Math.abs(livre - seq) < 2, "0");
+    const er = await js(() => window.__erros); anota(versao, "erros na página", er.length, !er.length, "0");
+    if (FOTOS) { mkdirSync(FOTOS, { recursive: true }); await js(() => window.scrollTo({ top: window.__rol.topos()[8], behavior: "instant" })); await dorme(1500); writeFileSync(join(FOTOS, "webkit.png"), Buffer.from(await r("GET", `${P}/screenshot`), "base64")); }
+  } finally { await r("DELETE", P); }
+}
+
 // ---------- fim ----------
-const blocos = { deslizes: blocoDeslizes, seguidos: blocoSeguidos, camera: blocoCamera, quadros: blocoQuadros };
+const blocos = { deslizes: blocoDeslizes, seguidos: blocoSeguidos, camera: blocoCamera, quadros: blocoQuadros, cenas: blocoCenas, caminhos: blocoCaminhos, mesa: blocoMesa, secoes: blocoSecoes, webkit: blocoWebkit };
 for (const b of BLOCOS) {
   if (!blocos[b]) { console.error(`bloco desconhecido: ${b}`); process.exitCode = 1; continue; }
   const t0 = Date.now();

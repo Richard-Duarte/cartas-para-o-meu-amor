@@ -17,6 +17,8 @@
 .trecho-inicio { opacity: 1; }
 .jornada-frente { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .trecho[data-aberto] :is(a, button) { pointer-events: auto; }
+/* o cartão já está na tela: focar um botão dele não deve empurrar a página para fugir do cabeçalho ou da barra */
+.trecho :is(a, button) { scroll-margin-block: -7rem; }
 .trecho-dir { justify-content: flex-end; padding-right: clamp(9.5rem, 13vw, 15rem); }
 .trecho-centro { justify-content: flex-end; align-items: flex-end; padding: 0 13vw 13svh 0; }
 
@@ -162,19 +164,34 @@
   .trecho-fim .bilhete h2 { max-width: none; font-size: 1.85rem; }
   .jornada-botao { width: 100%; }
 }
+/* em pé e baixa (iPhone SE, celulares antigos): o papel cresce um pouco e o miolo encolhe, nada fica cortado */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .bilhete { max-height: none; padding: 1.05rem 1.05rem 0.95rem; }
+  .bilhete h2 { font-size: 1.35rem; }
+  .bilhete-texto { margin-top: 0.4rem; font-size: 0.92rem; line-height: 1.36; }
+  .bilhete-extra { margin-top: 0.6rem; }
+  .selo-papel { width: 5.4rem; } .selo-papel img { height: 3.2rem; } .selo-nome { font-size: 0.72rem; } .selo-dados { font-size: 0.68rem; }
+  .bilhete:has(.selo) :is(h2, .bilhete-texto) { margin-right: 5.5rem; }
+  .fila img { width: 2.1rem; height: 2.1rem; } .fila button { padding: 0.1rem 0; }
+  .esperas { gap: 0.02rem 1rem; font-size: 0.82rem; }
+  .mini-carta { padding: 0.45rem 0.9rem 0.5rem; } .mini-carta p { font-size: 1.25rem; }
+  .mini-mapa { height: 5.2rem; margin-bottom: 0.1rem; }
+}
 /* celular deitado: pouco espaço, só o essencial */
 @media (orientation: landscape) and (min-width: 500px) and (max-height: 520px) {
   .trecho { padding: 3.6rem calc(1.4rem + env(safe-area-inset-right)) 0.8rem calc(1.4rem + env(safe-area-inset-left)); }
   .abertura { max-width: 25rem; } .abertura h1 { max-width: none; font-size: 2.6rem; } .abertura p { margin-top: 0.6rem; font-size: 0.98rem; } .abertura-acoes { margin-top: 0.8rem; }
   .jornada-pular { left: auto; right: 1.4rem; bottom: 0.4rem; }
+  .trecho-centro { padding-bottom: 1.8rem; }
   .bilhete { width: min(23rem, 48vw); padding: 1.1rem 1.2rem; } .bilhete h2 { font-size: 1.3rem; } .bilhete:has(.selo) h2 { min-height: 0; margin-right: 0; } .bilhete-texto { margin-top: 0.45rem; font-size: 0.92rem; line-height: 1.38; }
   .bilhete-extra { margin-top: 0.6rem; } .bilhete .selo, .mini-carta, .mini-mapa, .folhinha, .varal-mini { display: none; }
-  .fila { grid-template-columns: repeat(9, 1fr); } .fila span { display: none; } .fila img { width: 2rem; height: 2rem; }
+  .fila { grid-template-columns: repeat(9, 1fr); } .fila span { display: none; } .fila button { min-height: 2.75rem; justify-content: center; } .fila img { width: 2rem; height: 2rem; }
   .esperas { grid-template-columns: 1fr 1fr; gap: 0.1rem 1rem; font-size: 0.8rem; } .esperas li { grid-template-columns: 1fr auto; } .esperas-fio { display: none; }
 }
 /* tela larga e baixa: o selo e o papel encolhem juntos */
 @media (min-aspect-ratio: 1/1) and (min-height: 521px) and (max-height: 700px) { .bilhete { padding: 1.5rem 1.7rem 1.35rem; } .bilhete-extra { margin-top: 0.8rem; } .esperas { gap: 0.12rem; } .fila img { width: 2.4rem; height: 2.4rem; } }
 
+.depois-da-viagem { display: flow-root; }
 /* —— celular e tablet: um deslize, uma cena ——
    Cada cartão é uma página de verdade: segue o dedo pela rolagem do próprio navegador, sem depender de script,
    e o encaixe deixa passar uma por vez. O cenário fica preso atrás; o script só diz qual cartão está aberto. */

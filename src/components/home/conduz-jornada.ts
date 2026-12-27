@@ -407,6 +407,8 @@ export function conduzJornada(raiz: HTMLElement) {
   regua.observe(raiz);
   regra.addEventListener("change", aoTrocar);
   document.addEventListener("visibilitychange", aoVoltar);
+  // O aviso de janela chega antes do quadro; o ResizeObserver, depois dele, quando a cena já teria sido lida com a medida velha.
+  window.addEventListener("resize", mede);
   const passivo = { passive: true } as const;
   window.addEventListener("scroll", aoRolar, passivo);
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.addEventListener(t, aoTocar, passivo);
@@ -422,6 +424,7 @@ export function conduzJornada(raiz: HTMLElement) {
     regua.disconnect();
     regra.removeEventListener("change", aoTrocar);
     document.removeEventListener("visibilitychange", aoVoltar);
+    window.removeEventListener("resize", mede);
     window.removeEventListener("scroll", aoRolar);
     for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.removeEventListener(t, aoTocar);
     for (const t of ["wheel", "keydown", "pointerdown"] as const) window.removeEventListener(t, aoMexer);

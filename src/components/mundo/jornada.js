@@ -122,7 +122,7 @@ export async function criarJornada(canvas, { nivel = 'media', dpr = 1, aoCarrega
   // ===== animais =====
   // O primeiro desenho de cada item manda malha, texturas e sombra para a placa e custa um tranco. Por isso ele estreia antes,
   // com a câmera parada, num cantinho de 8 pontos que o quadro normal cobre em seguida (ver `ensaia`). Aqui, em que p cada um aparece.
-  const ESTREIA = { plane: [0.1], terra: [0.5, 0.545, 0.9, 0.97], pigeon: [0.225], stork: [0.325], swan: [0.395, 0.5], horse: [0.609], donkey: [0.6835], dog: [0.756], cat: [0.8285], turtle: [0.896] };
+  const ESTREIA = { plane: [0.1], terra: [0.5, 0.545, 0.9, 0.97], pigeon: [0.225], stork: [0.325], swan: [0.395, 0.5], horse: [0.609], donkey: [0.6835], dog: [0.756], cat: [0.8285], turtle: [0.905] };
   const prontos = new Set(), fila = [], estreia = (id) => ESTREIA[id].forEach((p, i, l) => fila.push([p, i === l.length - 1 ? id : null])); let ensaio = false;
   const bichos = {}, est = {}; let falhou = null;
   async function trazer(id) { const b = await criarBicho(id, { baixo, camadas: leve ? 7 : baixo ? 12 : 0 }); if (baixo) b.raiz.traverse((o) => { if (o.name === 'Pelagem') o.layers.set(SO_TELA); }); b.grupo.visible = false; cena.add(b.grupo); bichos[id] = b; est[id] = { w: 0, parado: 0, dist: 0 }; if (id === 'swan') b.grupo.scale.setScalar(1.1); await R.compileAsync(b.grupo, cam, cena).catch(() => {}); estreia(id); aoCarregar?.(Object.keys(bichos).length / ORDEM.length, id); return b; }
