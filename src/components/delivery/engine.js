@@ -447,7 +447,7 @@ const MB = AID === 'stork' && !!perch.bundleMesh; /* r7s: the carried bundle is 
 const boneBy = (re) => { let b = null; perch.root.traverse((o) => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
 const rootBone = boneBy(/^(tripo)?:*Root$|Root/), headBone = boneBy(/Head_1$/) || boneBy(/Head_0$/);
 const cblob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex('soft'), color: 0x2a2010, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-cblob.material.map.colorSpace = THREE.NoColorSpace; cblob.rotation.x = -Math.PI / 2; cblob.renderOrder = 2;
+cblob.rotation.x = -Math.PI / 2; cblob.renderOrder = 2;
 if (SET.groundY !== null && AID !== 'pigeon' && AID !== 'stork') ss.add(cblob);
 // ----- pálpebras (animals3d/palpebras.js) -----
 const setLids = criarPalpebras(perch.root, AID, await dadosDosOlhos(AID), headBone);
@@ -533,7 +533,7 @@ function ripple(x, z, y = 0.004, s0 = 0.1, life = 2.2) {
   m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.userData = { age: 0, life, s0 }; ss.add(m); ripples.push(m);
 }
 function updRipples(dt) {
-  for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i], u = r.userData; u.age += dt; const k = u.age / u.life; if (k >= 1) { ss.remove(r); ripples.splice(i, 1); continue; } r.scale.setScalar(u.s0 + k * 0.9); r.material.opacity = 0.45 * (1 - k); }
+  for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i], u = r.userData; u.age += dt; const k = u.age / u.life; if (k >= 1) { ss.remove(r); r.geometry.dispose(); r.material.dispose(); ripples.splice(i, 1); continue; } r.scale.setScalar(u.s0 + k * 0.9); r.material.opacity = 0.45 * (1 - k); }
 }
 
 // ----- the travelling envelope used in every delivery -----
@@ -811,6 +811,7 @@ function stageTick(dt, t) {
   for (let i = fol.length - 1; i >= 0; i--) if (fol[i](dt) === false) fol.splice(i, 1);
   updParts(dt); updRipples(dt);
   if (rootBone && SET.groundY !== null) { const p = rootBone.getWorldPosition(_v); cblob.position.set(p.x, SET.groundY + 0.006, p.z); const s = HGT * (AID === 'turtle' ? 1.8 : 1.1); cblob.scale.set(s, s * 0.8, 1); cblob.material.opacity = 0.32 * THREE.MathUtils.clamp(1 - (p.y - SET.groundY) / (HGT * 2.5), 0, 1); }
+  if (SET.ave && rootBone) { const p = rootBone.getWorldPosition(_v); SET.ave.set(p.x, p.z, THREE.MathUtils.clamp(1 - (p.y - 0.15) / 0.5, 0, 1)); } // reflexo na água
   if (SET.ripples && stageState !== 'arriving') { idleFx += dt; if (idleFx > 1.6) { idleFx = 0; const p = rootBone.getWorldPosition(new THREE.Vector3()); if (AID === 'swan') ripple(p.x, p.z, 0.004, 0.18, 2.6); else ripple(1.15 + (Math.random() - 0.5), -0.55 + (Math.random() - 0.5), -0.015, 0.05, 2.2); } }
   if (orbit.enabled) orbit.update();
   keepCamClear();
@@ -1049,7 +1050,7 @@ window.__demo = { vivo: () => vivo, vista, chega: () => { arrived = true; progre
     return res; },
   bigMeshes: () => { const out = []; ss.traverseVisible((o) => { if (o.isMesh && !o.isSkinnedMesh) { const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3; if (t > 5000) { g.computeBoundingBox(); out.push([Math.round(t), g.boundingBox.min.toArray().map((x) => +x.toFixed(1)), g.boundingBox.max.toArray().map((x) => +x.toFixed(1)), g.attributes.position.count]); } } }); return out; },
   sceneStats: () => { const out = []; ss.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isSprite) { const g = o.geometry; const t = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); out.push([o.type, o.name || o.parent?.name || '', Math.round(t * (o.isInstancedMesh ? o.count : 1)), o.material?.type, o.material?.transparent ? 'T' : '', o.castShadow ? 'cs' : '', o.material?.color?.getHexString(), o.material?.uuid?.slice(0,4), o.parent === SET.root ? 'root' : (o.parent?.type + ':' + (o.parent?.parent === SET.root ? 'root' : 'deep')), !!o.material?.map]); } }); return out.sort((a, b) => b[2] - a[2]); },
-  lid: (k) => { forceLid = k; setLids(k); }, lidU: () => lids.map((l) => { const u = l.material && l.material.userData && l.material.userData.uClose; return u && typeof u === 'object' ? u.value : u; }), fidget: (i) => playFidget(i), lids: () => [lids.length, EYES ? EYES.eyes.map((e) => e.refined || 0) : []], lidInfo: () => lids.map((l) => { const b = new THREE.Box3().setFromObject(l); return [l.type, l.visible, l.parent && l.parent.name, b.getCenter(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3)), b.getSize(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3))]; }),
+  lid: (k) => { forceLid = k; setLids(k); }, lidU: () => lids.map((l) => { const u = l.material && l.material.userData && l.material.userData.uClose; return u && typeof u === 'object' ? u.value : u; }), fidget: (i) => playFidget(i), lidInfo: () => lids.map((l) => { const b = new THREE.Box3().setFromObject(l); return [l.type, l.visible, l.parent && l.parent.name, b.getCenter(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3)), b.getSize(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3))]; }),
   cena: () => ({ THREE, ss, scam, perch, orbit, sr, SET }),
   info: () => ({ calls: sr.info.render.calls, tris: sr.info.render.triangles, geo: sr.info.memory.geometries, tex: sr.info.memory.textures }),
 };
