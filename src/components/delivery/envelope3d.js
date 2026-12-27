@@ -4,6 +4,7 @@
 // no bico/boca/costas do animal e na abertura — só muda o detalhe (cheio | mini).
 // Ids e preços ficam em lib/envelopes.ts.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const EW = 1.6, EH = 1.05, ED = 0.07;
 const TAU = Math.PI * 2;
@@ -179,6 +180,11 @@ function laco(mini) {
     const ponta = fita([[0, 0, 0.035], [0.075 * d, -0.055, 0.05], [0.16 * d, -0.1, 0.03], [0.235 * d, -0.155, 0.045]], (t) => 0.04 + 0.045 * t, sg >> 1, (t) => d * 0.5 * Math.sin(t * 4)); g.add(new THREE.Mesh(ponta, mat)); }
   const no = new THREE.Mesh(new THREE.SphereGeometry(0.042, mini ? 10 : 24, mini ? 8 : 16), mat); no.scale.set(0.85, 1.05, 0.8); no.position.z = 0.06; g.add(no); return { g, mats: [mat] };
 }
+/** Junta as peças de um grupo numa malha por material: o selo de flor tinha 45 peças, cada uma desenhada duas vezes. */
+function juntaPecas(g) {
+  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), por = new Map(); g.traverse((o) => { if (o.isMesh) por.set(o.material, [...(por.get(o.material) || []), o]); });
+  g.clear(); for (const [m, os] of por) { const gs = os.map((o) => { const q = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); return q.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); }); g.add(new THREE.Mesh(mergeGeometries(gs), m)); new Set(os.map((o) => o.geometry)).forEach((q) => q.dispose()); }
+}
 function florSeca(mini) {
   const g = new THREE.Group(); const m = (c, r = 0.85, ex = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, side: THREE.DoubleSide, transparent: true, ...ex });
   const cau = m(0x7c8a52), pet = m(0xfaf3e2, 0.7), mio = m(0xdba13a), fio = m(0xb98a55, 0.95), lav = m(0x9a86bd);
@@ -189,7 +195,7 @@ function florSeca(mini) {
   const bg = new THREE.SphereGeometry(0.0135, mini ? 6 : 10, mini ? 5 : 8); const q = rng(8); for (const [x, y, sx] of [[0.12, 0.16, 1], [-0.16, 0.12, -1]]) for (let i = 0; i < 12; i++) { const b = new THREE.Mesh(bg, lav); const t = i / 12; b.position.set(x * (0.55 + 0.55 * t) + (q() - 0.5) * 0.026, y * (0.35 + 0.8 * t) + (q() - 0.5) * 0.02, 0.036 + q() * 0.014); b.scale.set(1, 1.35, 1); g.add(b); }
   for (const d of [-1, 1]) { const f = new THREE.Shape(); f.moveTo(0, 0); f.quadraticCurveTo(0.03, 0.04, 0, 0.1); f.quadraticCurveTo(-0.03, 0.04, 0, 0); const l = new THREE.Mesh(new THREE.ShapeGeometry(f, 6), cau); l.position.set(0.01 * d, -0.12, 0.034); l.rotation.set(0.2, 0, -d * 1.15); g.add(l); }
   for (let i = 0; i < 3; i++) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0052, mini ? 5 : 8, mini ? 12 : 28), fio); t.rotation.set(Math.PI / 2 + 0.15, 0.1 * i, 0); t.position.set(0, -0.098 - i * 0.0105, 0.032); g.add(t); }
-  return { g, mats: [cau, pet, mio, fio, lav] };
+  juntaPecas(g); return { g, mats: [cau, pet, mio, fio, lav] };
 }
 /** Selo inteiro, apoiado em z = 0. `mats` são os materiais que somem quando ele salta. */
 export function criarSelo(id, { letra = 'A', mini = false } = {}) {

@@ -127,7 +127,7 @@ function tree(h = 3, o = {}) {
     const rr = i === 0 ? cr * 1.0 : cr * R(0.55, 0.78);
     parts.push(moved(blobGeo(rr, { detail: (i === 0 ? 5 : 4) - (o.longe ? 2 : 0), amp: 0.14, freq: 1.4, sy: 0.88 }), top.x + Math.cos(a) * d, top.y + y, top.z + Math.sin(a) * d));
   }
-  const cg = varia(paint(folhas(parts, o.longe ? 60 : TIER.name === 'low' ? 300 : 460, cr * (o.longe ? 0.105 : 0.08)), leafC, { dark: 0.9, jitter: 0.18, noise: 1.1 / cr }));
+  const cg = varia(paint(folhas(parts, o.longe ? 60 : TIER.name === 'low' ? 360 : 520, cr * (o.longe ? 0.105 : 0.058)), leafC, { dark: 0.9, jitter: 0.18, noise: 1.1 / cr }));
   const cm = new THREE.Mesh(cg, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5, side: THREE.DoubleSide })); g.add(cm);
   shade(g); g.userData.collider = { r: Math.max(r0 * 2.2, 0.18), h }; g.userData.planta = 0.05; return g;
 }
@@ -271,7 +271,7 @@ function skyDome(top, mid, bottom, radius = 80) {
       float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+1.),f.x),f.y); }
       void main(){ float y=vp.y; vec3 c= y>0. ? mix(mid,top,pow(smoothstep(0.,.55,y),0.75)) : mix(mid,bot,smoothstep(0.,-0.3,y));
         // sol baixo atrás da colina e nuvens finas de fim de tarde
-        float s=max(0.,dot(normalize(vp),normalize(vec3(-.55,.2,-.8)))); c+=vec3(1.,.72,.42)*(pow(s,7.)*.2+pow(s,90.)*.4)*step(-.05,y);
+        float s=max(0.,dot(normalize(vp),normalize(vec3(-.55,.2,-.8)))); c+=vec3(1.,.72,.42)*(pow(s,7.)*.2+pow(s,90.)*.4)*smoothstep(-.45,.12,y);
         if(y>.015){ vec2 q=vp.xz/(y+.12)*vec2(.85,1.5); float n=n2(q)*.5+n2(q*2.1+3.)*.27+n2(q*4.3+7.)*.15+n2(q*8.7)*.08; float k=smoothstep(.5,.78,n)*smoothstep(.015,.12,y); c=mix(c,mix(vec3(1.,.93,.88),vec3(1.),smoothstep(.55,.85,n)),k*.8); }
         gl_FragColor=vec4(min(c,1.),1.);
 #include <colorspace_fragment>
@@ -282,7 +282,7 @@ function skyDome(top, mid, bottom, radius = 80) {
 // nuvem pintada: sombra azulada embaixo, corpo claro e luz quente em cima, com a borda desmanchando
 const nuvemTex = (k) => memoTex('nuvem' + k, () => canvasTex(384, 224, (g, w, h) => {
   const bolas = []; for (let i = 0; i < 26; i++) { const u = (i + 0.5) / 26, m = Math.sin(Math.PI * u) ** 0.6 * (0.75 + 0.35 * Math.sin(u * 9 + k * 2)); bolas.push([w * (0.14 + 0.72 * u) + R(-8, 8), h * 0.68 - m * h * R(0.04, 0.4), h * (0.1 + 0.13 * m * R(0.7, 1.15))]); }
-  const camada = (dx, dy, e, cor, a) => { for (const [x, y, r] of bolas) { const d = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r * e); d.addColorStop(0, `rgba(${cor},${a})`); d.addColorStop(0.5, `rgba(${cor},${a * 0.72})`); d.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = d; g.fillRect(x + dx - r * e, y + dy - r * e, r * e * 2, r * e * 2); } };
+  const camada = (dx, dy, e, cor, a) => { for (const [x, y, r] of bolas) { const d = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r * e); d.addColorStop(0, `rgba(${cor},${a})`); d.addColorStop(0.72, `rgba(${cor},${a * 0.86})`); d.addColorStop(1, `rgba(${cor},0)`); g.fillStyle = d; g.fillRect(x + dx - r * e, y + dy - r * e, r * e * 2, r * e * 2); } };
   camada(0, 12, 1.25, '168,186,220', 0.5); camada(0, 3, 1.1, '224,232,247', 0.75); camada(-5, -8, 0.85, '255,253,249', 0.9); camada(-9, -15, 0.5, '255,244,226', 0.75);
 }));
 function nuvem(w, k) { const s = new THREE.Sprite(memoTex('mNuvem' + k, () => new THREE.SpriteMaterial({ map: nuvemTex(k), depthWrite: false }))); s.scale.set(w, w * 0.583, 1); return s; }
@@ -303,7 +303,7 @@ function water(radius, y, { ceu, fundo = 0x3f7f8c, raso = 0x9cbfae, beira = fals
       { vec2 g=ondas(vAgua.xz)*.045; vec3 V=normalize(cameraPosition-vAgua), N=normalize(vec3(g.x,1.,g.y)), r=reflect(-V,N); float h=max(r.y,0.), f=.08+.92*pow(1.-max(dot(N,V),0.),2.6);
         vec3 c=mix(uHor,uTopo,pow(smoothstep(.05,.62,h),.8)); c=mix(vec3(.33,.40,.22),c,smoothstep(.02,.19,h+g.y*.9)); c+=vec3(1.,.72,.42)*pow(max(0.,dot(r,normalize(vec3(-.55,.2,-.8)))),42.)*.55;
         vec2 q=vAgua.xz-uAve.xy, dc=normalize(cameraPosition.xz-uAve.xy+1e-4); float D=length(cameraPosition.xz-uAve.xy), a=dot(q,dc), l=dot(q,vec2(-dc.y,dc.x)), hr=a*max(.2,cameraPosition.y-vAgua.y)/max(.05,D-a); l+=g.x*(.25+a)-.1*dc.x*smoothstep(.24,.36,hr);
-        float lg=mix(.19,.085,smoothstep(.2,.32,hr)), av=smoothstep(lg,lg*.3,abs(l))*smoothstep(-.02,.05,a)*smoothstep(.68,.45,hr)*uAve.z; c=mix(c,vec3(.95,.89,.80),av*.8); f=mix(f,max(f,.5),av);
+        float lg=mix(.19,.085,smoothstep(.2,.32,hr)), av=smoothstep(lg,lg*.3,abs(l))*smoothstep(-.02,.05,a)*smoothstep(.68,.45,hr)*uAve.z; c=mix(c,vec3(.95,.89,.80),av*.6); f=mix(f,max(f,.5),av);
         diffuseColor.rgb*=1.-f*.8; totalEmissiveRadiance+=c*f*.85; }`); };
   const w = new THREE.Mesh(new THREE.CircleGeometry(radius, 96), m); w.rotation.x = -Math.PI / 2; w.position.y = y; w.receiveShadow = true; w.userData.tick = (t) => (uT.value = t); w.userData.semSombra = true; w.userData.ave = uAve.value; return w;
 }
@@ -483,7 +483,7 @@ export function buildScene(id, _kit, hgt) {
     S.groundY = null; S.sky = ['#5f9ddb', '#cfe4f6', '#fdeadb']; S.fog = [0xe6edf5, 8, 46];
     const clouds = new THREE.Group(); root.add(clouds); S.clouds = clouds;
     // longe, um mar de nuvens embaixo e algumas soltas na altura dele
-    for (let i = 0; i < 26; i++) { const layer = i % 3, c = nuvem([R(8, 12), R(5, 8), R(1.8, 2.8)][layer], i % 4), z = [R(-30, -17), R(-14, -2), R(-11, -5)][layer]; c.position.set(R(-26, 26), [R(-3.5, 4), R(-4.6, -2.6), R(-1.2, 2.4)][layer], z); c.userData.v = [0.25, 0.5, 0.8][layer] * R(0.7, 1.3); clouds.add(c); }
+    for (let i = 0; i < 34; i++) { const layer = i % 3, c = nuvem([R(8, 12), R(5, 8), R(1.9, 3.2)][layer], i % 4), z = [R(-30, -17), R(-14, -3), R(-11, -5)][layer]; c.position.set(((i / 34) * 7 % 1) * 44 - 24, [R(-3, 5), R(-4.2, -2.2), R(-1.4, 2.6)][layer], z); c.userData.v = [0.25, 0.5, 0.8][layer] * R(0.7, 1.3); clouds.add(c); }
     ticks.push((t, dt) => { clouds.children.forEach((s) => { s.position.x -= s.userData.v * dt * (S.cloudBoost || 1); if (s.position.x < -30) s.position.x = 30; }); });
     S.cam = [1.5, 0.35, 1.6]; S.target = [0, 0.18, 0];
   } else if (id === 'horse') {
@@ -578,7 +578,7 @@ export function buildScene(id, _kit, hgt) {
     S.sink = -0.02;
     S.sky = ['#79b7de', '#f3f0d8', '#d8dfc6']; S.fog = [0xe9ecd6, 7, 34]; const P = enquadra([1.04, 0.56, 1.8], [0, 0.15, 0]), focos = [P(-0.62, -0.5), P(-0.85, 0.3), P(-0.5, 0.95)];
     add(groundMesh(-0.035, 40, grassTex(), 3.5)); add(water(1.13, -0.02, { ceu: S.sky, beira: true }), 1.15, 0, -0.55); S.praias = [[1.15, -0.55, 1.1]];
-    const stone = rock(0.4, '#c3b9a8'); stone.scale.y = 0.42; stone.position.y = -0.1; add(stone); S.stone = stone; S.stoneTop = 0.0;
+    const lg = lathe([[0.001, 0], [0.36, 0], [0.4, -0.006], [0.425, -0.022], [0.43, -0.05]].reverse(), 56), lp = lg.attributes.position; for (let i = 0; i < lp.count; i++) { const k = 1 + 0.09 * vnoise(lp.getX(i) * 5, 3, lp.getZ(i) * 5); lp.setX(i, lp.getX(i) * k); lp.setZ(i, lp.getZ(i) * k); } lg.computeVertexNormals(); const stone = shade(new THREE.Mesh(paint(lg, '#cfc4b0', { dark: 0.8, jitter: 0.08, noise: 9 }), clay(0xffffff, { vc: true, rough: 0.9, side: THREE.DoubleSide }))); add(stone); S.stone = stone; S.stoneTop = 0.0;
     for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.3; add(rock(R(0.07, 0.13)), 1.15 + Math.cos(a) * 1.12, -0.04, -0.55 + Math.sin(a) * 1.12); }
     add(lily(0.09), 1.3, -0.012, -0.4); add(lily(0.12), 0.9, -0.012, -0.9); add(lotus(), 0.9, -0.012, -0.9);
     add(reeds(18, 4.6, 5.6, 1.0, 1.2, -0.03), 1.15, 0, -0.55);
