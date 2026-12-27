@@ -1,0 +1,25 @@
+.bloco-vivo {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+}
+.bloco-parado {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+/* Imagem baixada e impressão: vale o desenho parado. */
+.is-foto .bloco-vivo {
+  display: none;
+}
+.is-foto .bloco-parado {
+  display: block;
+}
+@media print {
+  .bloco-vivo {
+    display: none;
+  }
+  .bloco-parado {
+    display: block;
+  }
+}

@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { EnvelopeLetter, type EnvelopeApi } from "@/components/delivery/EnvelopeLetter";
 import { formatBrl } from "@/lib/cart";
 import { formatDateBr } from "@/lib/dates";
-import { EFFECTS, ENVELOPES, SEALS, extraPrice, getExtra, type Extra, type ExtraKind } from "@/lib/envelopes";
+import { EFFECTS, ENVELOPES, SEALS, extraPrice, getExtra, type Extra, type StudioKind } from "@/lib/envelopes";
 import { pagesPlainText, type LetterPage } from "@/lib/pages";
 import { cn } from "@/lib/utils";
 import "./envelope-studio.css";
@@ -22,7 +22,7 @@ type Props = {
   toName: string;
 };
 
-const TABS: { kind: ExtraKind; label: string; list: Extra[]; folder: string }[] = [
+const TABS: { kind: StudioKind; label: string; list: Extra[]; folder: string }[] = [
   { kind: "envelope", label: "Envelope", list: ENVELOPES, folder: "envelopes" },
   { kind: "selo", label: "Selo", list: SEALS, folder: "selos" },
   { kind: "efeito", label: "Abertura", list: EFFECTS, folder: "efeitos" },
@@ -31,7 +31,7 @@ const TABS: { kind: ExtraKind; label: string; list: Extra[]; folder: string }[] 
 /** Passo "Envelope": o que se vê girando aqui é o que o mensageiro carrega e entrega. */
 export function EnvelopeStudio(props: Props) {
   const { envelopeId, sealId, effectId, onEnvelope, onSeal, onEffect, designId, pages, fromName, toName } = props;
-  const [kind, setKind] = useState<ExtraKind>("envelope");
+  const [kind, setKind] = useState<StudioKind>("envelope");
   const api = useRef<EnvelopeApi | null>(null);
   const tab = TABS.find((t) => t.kind === kind) ?? TABS[0];
   const value = { envelope: envelopeId, selo: sealId, efeito: effectId }[kind];

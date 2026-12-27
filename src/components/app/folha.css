@@ -1,0 +1,167 @@
+/* Folha de app: sobe do rodapé e segue o dedo. */
+.folha {
+  --curva: cubic-bezier(0.32, 0.72, 0, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: none;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-ink);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+.folha[open] {
+  display: grid;
+  align-items: end;
+}
+.folha::backdrop {
+  background: none;
+}
+.folha::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgb(26 20 16 / 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s var(--curva);
+}
+.folha[data-estado="aberta"]::before {
+  opacity: 1;
+}
+.folha-caixa {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: 100%;
+  max-height: calc(100dvh - max(2.5rem, env(safe-area-inset-top)));
+  border-radius: 28px 28px 0 0;
+  background: #fffdfa;
+  box-shadow: 0 -12px 40px rgb(26 20 16 / 0.18);
+  transform: translate3d(0, 102%, 0);
+  transition: transform 0.42s var(--curva);
+  will-change: transform;
+}
+.folha[data-estado="aberta"] .folha-caixa {
+  transform: translate3d(0, var(--puxa, 0px), 0);
+}
+.folha[data-estado="saindo"] .folha-caixa {
+  transition-duration: 0.3s;
+}
+.folha[data-puxando] .folha-caixa {
+  transition: none;
+}
+.folha.is-tela .folha-caixa {
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+}
+.folha-topo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3.75rem;
+  padding: 0.9rem 0.75rem 0.4rem 1.25rem;
+  touch-action: none;
+}
+.folha.is-tela .folha-topo {
+  padding-top: calc(env(safe-area-inset-top) + 0.9rem);
+}
+.folha-puxador {
+  position: absolute;
+  top: 0.45rem;
+  left: 50%;
+  width: 2.25rem;
+  height: 0.3rem;
+  border-radius: 9px;
+  background: rgb(26 20 16 / 0.18);
+  translate: -50% 0;
+}
+.folha.is-tela .folha-puxador {
+  display: none;
+}
+.folha-titulo {
+  flex: 1;
+  min-width: 0;
+}
+.folha-titulo small {
+  display: block;
+  color: var(--color-rose);
+  font-size: 0.75rem;
+}
+.folha-titulo h2 {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+.folha-fechar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: rgb(26 20 16 / 0.06);
+}
+.folha-corpo {
+  padding: 0.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.folha-rodape {
+  padding: 0.75rem 1.25rem calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-line);
+}
+.folha-caixa:has(> .folha-rodape) .folha-corpo {
+  padding-bottom: 1.25rem;
+}
+@media (min-width: 720px) {
+  .folha[open] {
+    place-items: center;
+  }
+  .folha-caixa,
+  .folha.is-tela .folha-caixa {
+    width: min(34rem, calc(100vw - 3rem));
+    height: auto;
+    max-height: min(46rem, calc(100dvh - 3rem));
+    border-radius: 28px;
+    opacity: 0;
+    transform: translate3d(0, 1.5rem, 0) scale(0.98);
+    transition: transform 0.32s var(--curva), opacity 0.22s;
+  }
+  .folha.is-tela .folha-caixa {
+    width: min(64rem, calc(100vw - 3rem));
+    height: min(52rem, calc(100dvh - 3rem));
+    max-height: none;
+  }
+  .folha[data-estado="aberta"] .folha-caixa {
+    opacity: 1;
+  }
+  .folha-topo,
+  .folha.is-tela .folha-topo {
+    padding-top: 0.9rem;
+  }
+  .folha-puxador {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .folha-caixa {
+    opacity: 0;
+    transform: none;
+    transition: opacity 0.12s;
+  }
+  .folha[data-estado="aberta"] .folha-caixa {
+    opacity: 1;
+    transform: none;
+  }
+}

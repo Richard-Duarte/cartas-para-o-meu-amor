@@ -31,7 +31,7 @@ export function tourWants(step: number, isNew: boolean) {
 export function tourSeen(step: number) {
   const s = read() ?? { visto: [] };
   if (!s.visto.includes(step)) s.visto.push(step);
-  write({ ...s, fim: s.fim || s.visto.length >= 5 });
+  write({ ...s, fim: s.fim || s.visto.length >= 6 });
 }
 export function tourSkip() {
   write({ visto: read()?.visto ?? [], fim: true });
