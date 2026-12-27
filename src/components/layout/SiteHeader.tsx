@@ -1,9 +1,10 @@
 "use client";
 
-import { Link, useRouterState } from "@tanstack/react-router";
-import { Menu, X } from "lucide-react";
+import { Link, useRouter, useRouterState } from "@tanstack/react-router";
+import { ChevronDown, ChevronLeft, Menu, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { ABAS, voltarTela } from "@/components/app/navegacao";
 import { LogoMark } from "@/components/layout/LogoMark";
 import { NoticeBell } from "@/components/layout/NoticeBell";
 import { signOut } from "@/lib/auth/client";
@@ -15,9 +16,18 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   className?: string;
+  /** Celular: nome da tela na barra. Aparece quando o título grande passa por baixo dela. */
+  titulo?: string;
+  /** Celular, escrever e pagar: "Passo 3 de 7" sobre o título; tocar abre a lista de passos. */
+  passo?: { n: number; de: number; aoTocar: () => void };
+  /** Celular: o que o "voltar" da barra faz. Sem isto, volta a tela anterior. */
+  aoVoltar?: () => void;
+  /** Celular: tela que subiu por cima (entrar, carta enviada) fecha em vez de voltar. */
+  fecha?: boolean;
 };
 
-export function SiteHeader({ className }: Props) {
+export function SiteHeader({ className, titulo, passo, aoVoltar, fecha }: Props) {
+  const router = useRouter();
   const { user, isPending } = useCurrentUserState();
   const [open, setOpen] = useState(false);
   const [noticesOpen, setNoticesOpen] = useState(false);
@@ -28,6 +38,9 @@ export function SiteHeader({ className }: Props) {
   const ghost = className?.includes("is-ghost");
   const path = useRouterState({ select: (s) => s.location.pathname });
   const writing = path.startsWith("/escrever");
+  // No celular: tela de aba não tem voltar nem menu (a barra de baixo já leva a tudo); o resto volta.
+  const aba = ABAS.includes(path);
+  const volta = !aba && !ghost && path !== "/";
   const isAdmin = useGoogleAdmin(user?.id);
   const accountTo = isAdmin ? "/admin" : "/conta";
   const accountLabel = isAdmin ? "Painel Admin" : "Minha conta";
@@ -46,7 +59,7 @@ export function SiteHeader({ className }: Props) {
   useEffect(() => {
     if (open) document.body.classList.add("nav-open");
     else {
-      const timer = window.setTimeout(() => document.body.classList.remove("nav-open"), 680);
+      const timer = window.setTimeout(() => document.body.classList.remove("nav-open"), 320);
       return () => window.clearTimeout(timer);
     }
     return undefined;
@@ -149,6 +162,29 @@ export function SiteHeader({ className }: Props) {
     };
   }, [ghost, open, noticesOpen]);
 
+  // Celular: a barra ganha fundo e fio quando a página corre por baixo, e o nome da tela
+  // aparece nela quando o título grande some, como nos apps do iPhone.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || ghost) return;
+    const h1 = titulo && !passo ? document.querySelector("main h1") : null;
+    let frame = 0;
+    const ver = () => {
+      frame = 0;
+      el.toggleAttribute("data-rolou", window.scrollY > 6);
+      if (h1) el.toggleAttribute("data-titulo", h1.getBoundingClientRect().bottom < el.offsetHeight + 4);
+    };
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(ver);
+    };
+    ver();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.cancelAnimationFrame(frame);
+    };
+  }, [ghost, titulo, passo, path]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -160,8 +196,32 @@ export function SiteHeader({ className }: Props) {
 
   return (
     <>
-      <header ref={headerRef} className={cn("site-header", className, scrolled && "is-scrolled")}>
+      <header
+        ref={headerRef}
+        className={cn("site-header", className, scrolled && "is-scrolled", aba && "is-aba", volta && "is-tela", passo && "is-passo")}
+      >
         <div className="site-header-inner">
+          {volta ? (
+            <button type="button" className="site-header-back" onClick={aoVoltar ?? (() => voltarTela(router, path.startsWith("/acompanhar/") ? "/acompanhar" : "/"))}>
+              {fecha ? <X size={21} aria-hidden="true" /> : <ChevronLeft size={24} aria-hidden="true" />}
+              <span>{fecha ? "Fechar" : "Voltar"}</span>
+            </button>
+          ) : null}
+          {passo ? (
+            <button type="button" className="site-header-passo write-steps" aria-haspopup="dialog" onClick={passo.aoTocar}>
+              <span>
+                Passo {passo.n} de {passo.de}
+              </span>
+              <strong>
+                {titulo}
+                <ChevronDown size={15} aria-hidden="true" />
+              </strong>
+            </button>
+          ) : titulo ? (
+            <p className="site-header-titulo" aria-hidden="true">
+              {titulo}
+            </p>
+          ) : null}
           <Link to="/" className="site-header-brand" onClick={() => setOpen(false)}>
             <LogoMark className="h-9 w-10 shrink-0" />
             <span>Carta para o meu amor</span>
@@ -241,6 +301,7 @@ export function SiteHeader({ className }: Props) {
             </button>
           </nav>
         </div>
+        {passo ? <i className="site-header-progresso" style={{ "--feito": passo.n / passo.de } as CSSProperties} aria-hidden="true" /> : null}
       </header>
       {mounted
         ? createPortal(
