@@ -27,7 +27,7 @@ const SHELL = `
 <section class="card map-card"><div id="map"></div><canvas id="mapfx"></canvas>
   <div class="map-ui"><div class="eta"><span id="eta">Em voo…</span><div class="bar"><i id="prog"></i></div><span id="viagem" class="viagem" hidden></span></div><div id="vistas" class="vistas" role="group" aria-label="Como ver o mapa" hidden><button type="button" data-vista="vivo" aria-pressed="true">Ao vivo</button><button type="button" data-vista="rota" aria-pressed="false">Rota inteira</button></div><button id="skip" class="btn" type="button">Simular chegada</button></div></section>
 <section id="arrival" class="arrival hidden">
-  <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage"></canvas></div><p id="hint" class="hint">A carta está chegando…</p><button id="receber" class="btn receber" type="button" hidden>Receber a carta</button></div>
+  <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage" role="img"></canvas></div><p id="hint" class="hint" role="status">A carta está chegando…</p><button id="receber" class="btn receber" type="button" hidden>Receber a carta</button></div>
   <div class="card env-card"><p class="eyebrow">sua carta</p><h2 id="envTitle">Aguardando…</h2><div class="stage"><canvas id="envc"></canvas></div><p id="envHint" class="hint dim">Receba a carta</p></div>
 </section>
 <div id="flyer" class="flyer"></div>
@@ -707,9 +707,10 @@ function mostraEstado() {
   if (estadoVisto === stageState) return; const antes = estadoVisto; estadoVisto = stageState; const b = $('receber'), pronto = stageState === 'waiting' && stageReady;
   if (pronto) $('hint').textContent = 'Toque no animal para receber a carta · arraste para girar';
   if (antes === 'waiting' && document.activeElement === b) { $('envc').focus({ preventScroll: true }); }
-  b.hidden = !pronto;
+  const entregue = stageState === 'delivered' && stageReady; b.hidden = !pronto && !entregue; b.classList.toggle('so-teclado', entregue); b.textContent = entregue ? 'Fazer carinho' : 'Receber a carta';
 }
-$('receber').onclick = (e) => { if (stageState === 'waiting') stageTap(e); };
+$('stage').setAttribute('aria-label', `${AN.n} chegou com a sua carta`);
+$('receber').onclick = (e) => { if (stageState === 'waiting' || stageState === 'delivered') stageTap(e.clientX || e.clientY ? e : (({ left, width, top, height }) => ({ clientX: left + width / 2, clientY: top + height / 2 }))($('stage').getBoundingClientRect())); };
 function stageTap(ev) {
   stopFidget(0.3);
   if (stageState === 'delivered') {
@@ -894,6 +895,7 @@ function tickVivo(dt, t) {
   if (arrived) { yawG.visible = false; } else { updateFlightMode(dt); flyer.mixer.update(dt); flyer.ac.tick(t, 0); }
   if (mapBundle) { yawG.updateMatrixWorld(true); beakTip(mapBundle.position, flyer); mapBundle.position.y -= 0.17 * (HGT / 0.62) * FLY_SCALE * r.cresce; mapBundle.scale.setScalar((HGT / 0.62) * FLY_SCALE * r.cresce); mapBundle.rotation.set(0, yawS, 0); mapBundle.visible = yawG.visible; }
 }
+let mapaParou = false;
 let semDesenho = false; // só nas conferências (window.__demo): anda o tempo sem pintar
 function advance(dt) {
   simClock += dt; simMs = simClock * 1000; simT = simClock; const t = simClock;
@@ -946,7 +948,7 @@ function advance(dt) {
       tellDelivered();
     }
   }
-  if (vivo && onScreen(mapEl) && (!arrived || mapFrames > 0)) tickVivo(dt, t);
+  if (vivo && !mapaParou && onScreen(mapEl) && (!arrived || mapFrames > 0)) try { tickVivo(dt, t); } catch (err) { mapaParou = true; console.error('[delivery-map]', err); } // um erro no mapa não pode parar a chegada
   if (!semDesenho && map3dOk && ms && mc && onScreen(mapEl) && (!arrived || mapFrames-- > 0)) mr.render(ms, mc);
   if (!$('arrival').classList.contains('hidden')) {
     if (stageReady) stageTick(dt, t);

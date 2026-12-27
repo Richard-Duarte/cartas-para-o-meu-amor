@@ -574,8 +574,8 @@ export function buildScene(id, _kit, hgt) {
     ring(16, 7, 12.5, 0, (i) => (i % 3 ? tree(R(1.9, 2.9), { longe: true }) : bush(R(0.5, 0.9)))); add(hills(24, -0.5, '#a5b48a'));
     S.sky = ['#6eb0e2', '#f7e6d0', '#dfdcc6']; S.dust = true;
   } else { // turtle
-    // R7m: soleGap ~2cm float — sink the perch so feet meet the stone/ground
-    S.sink = -0.02;
+    // só um dedinho para dentro da pedra: a sola encosta sem afundar
+    S.sink = -0.006;
     S.sky = ['#79b7de', '#f3f0d8', '#d8dfc6']; S.fog = [0xe9ecd6, 7, 34]; const P = enquadra([1.04, 0.56, 1.8], [0, 0.15, 0]), focos = [P(-0.62, -0.5), P(-0.85, 0.3), P(-0.5, 0.95)];
     add(groundMesh(-0.035, 40, grassTex(), 3.5)); add(water(1.13, -0.02, { ceu: S.sky, beira: true }), 1.15, 0, -0.55); S.praias = [[1.15, -0.55, 1.1]];
     const lg = lathe([[0.001, 0], [0.36, 0], [0.4, -0.006], [0.425, -0.022], [0.43, -0.05]].reverse(), 56), lp = lg.attributes.position; for (let i = 0; i < lp.count; i++) { const k = 1 + 0.09 * vnoise(lp.getX(i) * 5, 3, lp.getZ(i) * 5); lp.setX(i, lp.getX(i) * k); lp.setZ(i, lp.getZ(i) * k); } lg.computeVertexNormals(); const stone = shade(new THREE.Mesh(paint(lg, '#cfc4b0', { dark: 0.8, jitter: 0.08, noise: 9 }), clay(0xffffff, { vc: true, rough: 0.9, side: THREE.DoubleSide }))); add(stone); S.stone = stone; S.stoneTop = 0.0;
@@ -586,7 +586,8 @@ export function buildScene(id, _kit, hgt) {
     add(mushroom(1.1), -0.7, -0.035, -0.4); add(mushroom(0.8, '#d6a067'), -0.82, -0.035, -0.3); add(mushroom(0.7), -0.9, -0.035, 0.3);
     add(flowerField(260, 0.7, 5, -0.035, (x, z) => (x - 1.15) ** 2 + (z + 0.55) ** 2 < 1.5 || (z > -0.4 && Math.abs(x) < 0.45 && z < 1.6), undefined, focos));
     add(bush(0.4), -1.3, -0.035, -1.1); add(bush(0.3), 0.4, -0.035, -1.8);
-    ring(16, 3.5, 9, -0.035, (i) => (i % 2 ? bush(R(0.4, 0.8)) : tree(R(2.2, 3.2), { longe: true })));
+    ring(12, 4.5, 9, -0.035, () => bush(R(0.4, 0.8)));
+    for (const [h, a, d] of [[2.5, -1.75, 3.2], [2.9, 1.5, 4.4], [2.7, 3.4, 2.6], [2.8, -4, 1.2]]) poe(tree(h, { longe: true }), P(a, d), a);
     add(hills(22, -0.5));
     S.ripples = true;
   }
