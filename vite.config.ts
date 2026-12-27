@@ -228,6 +228,7 @@ export default defineConfig(({ command, isPreview }) => ({
   },
   resolve: { tsconfigPaths: true },
   define: { __APP_BUILD__: JSON.stringify(VERSAO) },
+  optimizeDeps: { include: ["mediabunny", "@mediabunny/aac-encoder"] },
   plugins: [
     pgliteBootstrapPlugin(),
     semPglitePlugin(),
