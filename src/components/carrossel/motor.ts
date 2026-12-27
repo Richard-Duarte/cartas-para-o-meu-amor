@@ -22,7 +22,8 @@ type Opcoes = {
   /** `mao` = foi a pessoa que passou. */
   aoMudar?: (i: number, mao: boolean) => void;
   aoFalhar?: (id: string) => void;
-  aoSegurar?: () => void;
+  /** Segurou a foto (sim) e soltou (não). */
+  aoSegurar?: (sim: boolean) => void;
 };
 
 const QUADROS = 24;
@@ -233,6 +234,7 @@ export class Motor {
     const de = this.p;
     if (Math.abs(para - de) < 1e-4) return this.pinta((this.p = para));
     const i = resto(Math.round(para), this.o.fotos.length);
+    this.o.primeira = undefined;
     this.corpo.dataset.foto = String(i + 1);
     this.o.aoMudar?.(i, mao);
     if (this.calmo.matches) {
@@ -338,7 +340,7 @@ export class Motor {
     this.corpo.dataset.foto = String(this.p + 1);
     this.comecou = true;
     if (this.cena.aproxima && !this.calmo.matches && this.pode()) this.aproxima(resto(this.p, this.pecas.length), 0);
-    this.recomeca(this.o.primeira);
+    this.recomeca();
   }
 
   /* ---------- tempo ---------- */
@@ -346,12 +348,12 @@ export class Motor {
     return !this.morto && this.comecou && this.naTela && !this.pausado && !this.dedo && !document.hidden && this.o.fotos.length > 1;
   }
   /** Conta o tempo inteiro a partir de agora. */
-  private recomeca(ms = this.o.intervalo) {
+  private recomeca() {
     window.clearTimeout(this.relogio);
     if (this.pode()) this.zoom?.play();
     else this.zoom?.pause();
     if (!this.pode()) return;
-    this.prox = performance.now() + ms;
+    this.prox = performance.now() + (this.o.primeira ?? this.o.intervalo);
     this.arma();
   }
   private arma() {
@@ -433,7 +435,7 @@ export class Motor {
       this.pinta(this.p);
       const espera = window.setTimeout(() => {
         this.gesto = true;
-        this.o.aoSegurar?.();
+        this.o.aoSegurar?.(true);
       }, 280);
       this.dedo = { id: e.pointerId, x: e.clientX, y: e.clientY, p0: this.p, p: this.p, vx: 0, t: e.timeStamp, ultimo: e.clientX, moveu: false, quadro: 0, espera };
       this.recomeca();
@@ -465,6 +467,7 @@ export class Motor {
       window.clearTimeout(d.espera);
       cancelAnimationFrame(d.quadro);
       this.dedo = null;
+      this.o.aoSegurar?.(false);
       if (d.moveu && !this.calmo.matches) this.p = d.p;
       // Peteleco passa a foto mesmo curto; arrasto lento precisa andar um quarto do caminho.
       const parou = agora - d.t > 90;

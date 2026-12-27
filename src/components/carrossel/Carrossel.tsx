@@ -32,7 +32,7 @@ export default function Carrossel({ carrossel, editando = false, mini = false, f
   const [i, setI] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [foco, setFoco] = useState(false);
-  const [mostra, setMostra] = useState(false);
+  const [mostra, setMostra] = useState<"" | "segura" | "soltou">("");
   const [fala, setFala] = useState("");
   const [ruins, setRuins] = useState<string[]>([]);
   const [aberta, setAberta] = useState<{ i: number; de: DOMRect | null } | null>(null);
@@ -62,7 +62,7 @@ export default function Carrossel({ carrossel, editando = false, mini = false, f
         if (mao) setFala(`Foto ${qual + 1} de ${fotos.length}`);
       },
       aoFalhar: (id) => setRuins((r) => (r.includes(id) ? r : [...r, id])),
-      aoSegurar: () => setMostra(true),
+      aoSegurar: (sim) => setMostra((x) => (sim ? "segura" : x && "soltou")),
     });
     motor.current = m;
     setI(Math.min(ultima.current, fotos.length - 1));
@@ -80,8 +80,8 @@ export default function Carrossel({ carrossel, editando = false, mini = false, f
   }, [foto]);
   // Depois de segurar, o botão de pausar fica à mão por um instante.
   useEffect(() => {
-    if (!mostra) return;
-    const t = window.setTimeout(() => setMostra(false), 3500);
+    if (mostra !== "soltou") return;
+    const t = window.setTimeout(() => setMostra(""), 4000);
     return () => window.clearTimeout(t);
   }, [mostra]);
 

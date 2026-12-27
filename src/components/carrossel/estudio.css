@@ -136,7 +136,7 @@
 }
 .estudio-segundos > button {
   position: relative;
-  min-height: 2.75rem;
+  min-height: max(2.75rem, 44px);
   border-radius: 99px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -180,7 +180,7 @@
     align-items: start;
   }
   .estudio-previa {
-    height: calc(100dvh - 9.5rem);
+    height: calc(100dvh - 12.5rem);
     margin: 0;
     border-radius: 14px;
   }
