@@ -103,6 +103,31 @@ export function ligarNavegacao(router: AnyRouter) {
     anotar(posicao(location), location.href);
   });
 
+  // Tocou no meio da animação: ela termina ali mesmo e o toque vale para o que está embaixo do dedo.
+  // (Durante a troca o navegador entrega o toque ao <html>, não ao botão.)
+  let cortou = 0;
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      if (!html.dataset.troca || !atual) return;
+      atual.skipTransition();
+      cortou = performance.now();
+    },
+    true,
+  );
+  window.addEventListener(
+    "click",
+    (e) => {
+      if (e.target !== html || performance.now() - cortou > 700) return;
+      cortou = 0;
+      e.stopPropagation();
+      const alvo = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("a, button, input, textarea, select, label, [role=button]");
+      alvo?.focus({ preventScroll: true });
+      alvo?.click();
+    },
+    true,
+  );
+
   router.startViewTransition = async (trocar) => {
     const de = router.stores.resolvedLocation.get() as Tela | undefined;
     const sentido = de && !(historico && gesto) ? qualSentido(de, router.latestLocation, historico) : null;

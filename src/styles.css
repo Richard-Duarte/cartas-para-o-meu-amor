@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "./components/app/app.css";
 @import "./components/admin/admin-moderacao.css";
 @import "./components/home/jornada.css";
 

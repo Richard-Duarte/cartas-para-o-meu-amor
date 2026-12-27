@@ -63,8 +63,12 @@ export function KeyboardLift() {
     document.addEventListener("pointerdown", rotulo, true);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("keydown", onKey);
+    // O Safari do iPhone só acende o :active dos botões se a página escuta o toque.
+    const nada = () => undefined;
+    document.addEventListener("touchstart", nada, { passive: true });
     lift();
     return () => {
+      document.removeEventListener("touchstart", nada);
       window.clearTimeout(espera);
       vv?.removeEventListener("resize", aoMudar);
       vv?.removeEventListener("scroll", lift);

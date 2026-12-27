@@ -144,7 +144,7 @@ function Login() {
         ) : (
           <p className="text-muted">Entrar ainda não está ligado neste preview.</p>
         )}
-        <Link to="/" className="hidden text-sm text-muted underline-offset-4 hover:underline md:block">
+        <Link to="/" className="hidden min-h-11 items-center text-sm text-muted underline-offset-4 hover:underline md:inline-flex">
           Voltar ao início
         </Link>
       </main>

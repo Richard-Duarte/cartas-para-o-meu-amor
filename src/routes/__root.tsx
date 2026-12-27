@@ -7,6 +7,7 @@ import { AuthProvider } from "@/lib/auth/provider";
 import { KeyboardLift } from "@/components/layout/KeyboardLift";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import { BarraAbas } from "@/components/app/BarraAbas";
+import { ligarPressao } from "@/components/app/pressionar";
 import { carregarCatalogo } from "@/components/app/catalogo";
 import { shareMeta } from "@/lib/share-meta";
 import { bootPwa } from "@/lib/pwa";
@@ -14,6 +15,7 @@ import { installChunkReload } from "@/lib/chunk-reload";
 import { pingVisit } from "@/lib/server/shop";
 import { bootTracking, trackPageView, TRACKING_ENABLED } from "@/lib/tracking";
 import { hideNetlifyBadge } from "@/lib/hide-netlify-badge";
+import celularCss from "../components/app/app.css?url";
 import appCss from "../styles.css?url";
 
 // Telas de abertura do app no iPhone/iPad (apple-touch-startup-image), só retrato.
@@ -43,6 +45,7 @@ function Boot() {
   }, []);
   // Aba aberta antes de um deploy: arquivos antigos somem e o import dinâmico falha.
   useEffect(() => installChunkReload(), []);
+  useEffect(() => ligarPressao(), []);
   // App instalável (Android/iOS): service worker + convite de instalação.
   useEffect(() => bootPwa(), []);
   // Selo "Powered by Netlify" (mobile e web) — só esconde, sem mover o app.
@@ -90,6 +93,8 @@ export const Route = createRootRoute({
       { rel: "icon", type: "image/png", sizes: "32x32", href: "/icons/favicon-32-v2.png" },
       { rel: "icon", type: "image/png", sizes: "16x16", href: "/icons/favicon-16-v2.png" },
       { rel: "stylesheet", href: appCss },
+      // Depois do geral: são ajustes por cima dele.
+      { rel: "stylesheet", href: celularCss },
       { rel: "manifest", href: "/manifest.webmanifest?v=2" },
       { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon-v2.png" },
       ...IOS_SPLASH.map(([w, h, d, href]) => ({
