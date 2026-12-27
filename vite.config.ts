@@ -11,7 +11,50 @@ import { grokPwaPlugin } from "./scripts/grok-pwa-plugin.mjs";
 // @ts-expect-error JS plugin alongside the TS vite config
 import { appEnvPlugin } from "./scripts/app-env-plugin.mjs";
 import { isMigrationFile } from "./scripts/migration-plan.mjs";
-import { PADRAO_VERCEL, PASTAS_ARTE } from "./src/lib/robos.mjs";
+import { PADRAO_CDN, PASTAS_ARTE } from "./src/lib/robos.mjs";
+
+const NA_NETLIFY = process.env.NITRO_PRESET === "netlify" || Boolean(process.env.NETLIFY);
+
+/** Versão do build para o service worker (/sw.js?v=…): cada deploy troca os caches. */
+const VERSAO =
+  (process.env.VERCEL_GIT_COMMIT_SHA || process.env.COMMIT_REF || "").slice(0, 10) ||
+  process.env.VERCEL_DEPLOYMENT_ID ||
+  `local-${Date.now().toString(36)}`;
+
+/** Arte sem versão no nome: um dia no aparelho; depois disso usa a guardada e busca a nova por trás. */
+const GUARDA_UM_DIA = "public, max-age=86400, stale-while-revalidate=604800";
+
+/**
+ * Cabeçalhos dos arquivos da CDN e das respostas da função (o nitro escreve os dois). Sem X-Frame-Options nem CSP:
+ * a prévia do Grok abre o site dentro de um quadro, e pagamento, mapas e vídeo vêm de outros endereços.
+ */
+const CABECALHOS = {
+  "/**": {
+    headers: {
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "strict-origin-when-cross-origin",
+      "strict-transport-security": "max-age=31536000",
+      // Microfone para o recado de voz; câmera nunca. O que não está na lista (som do YouTube, tela cheia) segue o padrão.
+      "permissions-policy": "camera=(), microphone=(self), geolocation=(self)",
+      // Mostra qual versão está no ar (scripts/confere-publicado.mjs).
+      "x-versao": VERSAO,
+    },
+  },
+  ...Object.fromEntries(["draco", "icons", "logos", "og", "pwa", "splash"].map((pasta) => [`/${pasta}/**`, { headers: { "cache-control": GUARDA_UM_DIA } }])),
+  ...Object.fromEntries(
+    PASTAS_ARTE.map((pasta) => [
+      `/${pasta}/**`,
+      {
+        headers: {
+          // /assets tem o conteúdo no nome do arquivo: o nitro já manda guardar para sempre.
+          ...(pasta === "assets" ? {} : { "cache-control": GUARDA_UM_DIA }),
+          "cross-origin-resource-policy": "same-site",
+          "x-robots-tag": "noai, noimageai",
+        },
+      },
+    ]),
+  ),
+};
 
 /** The files `src/lib/db.ts` globs — same directory, same non-recursive scope. */
 function hasGlobbedMigrations(root: string): boolean {
@@ -55,6 +98,25 @@ function pgliteBootstrapPlugin(): Plugin {
       };
       if (server.httpServer?.listening) boot();
       else server.httpServer?.once("listening", boot);
+    },
+  };
+}
+
+/**
+ * O PGlite (17 MB) é o banco da prévia local. No navegador nunca roda, mas os arquivos dele iam para a pasta pública;
+ * na função da Netlify também não: sem DATABASE_URL, o erro diz o que falta.
+ */
+function semPglitePlugin(): Plugin {
+  const VAZIO = "\0sem-pglite";
+  return {
+    name: "cartas:sem-pglite",
+    apply: "build",
+    enforce: "pre",
+    resolveId(id) {
+      if (id === "@electric-sql/pglite" && (NA_NETLIFY || this.environment.name === "client")) return VAZIO;
+    },
+    load(id) {
+      if (id === VAZIO) return `export class PGlite { constructor() { throw new Error("Falta DATABASE_URL: o site publicado precisa do Postgres."); } }`;
     },
   };
 }
@@ -165,16 +227,11 @@ export default defineConfig(({ command, isPreview }) => ({
     strictPort: true,
   },
   resolve: { tsconfigPaths: true },
-  // Versão do build para o service worker (/sw.js?v=…): cada deploy troca os caches.
-  define: {
-    __APP_BUILD__: JSON.stringify(
-      (process.env.VERCEL_GIT_COMMIT_SHA || process.env.COMMIT_REF || "").slice(0, 10) ||
-        process.env.VERCEL_DEPLOYMENT_ID ||
-        `local-${Date.now().toString(36)}`,
-    ),
-  },
+  define: { __APP_BUILD__: JSON.stringify(VERSAO) },
+  optimizeDeps: { include: ["mediabunny", "@mediabunny/aac-encoder"] },
   plugins: [
     pgliteBootstrapPlugin(),
+    semPglitePlugin(),
     // Before tanstackStart so /auth/popup never falls through to the SPA.
     authPopupPlugin(),
     // Dev-only /__app-env, read by scripts/check-auth-invariant.mjs.
@@ -189,26 +246,20 @@ export default defineConfig(({ command, isPreview }) => ({
             // Netlify sets NETLIFY (and we also set NITRO_PRESET=netlify in
             // netlify.toml). Anywhere else, including Vercel, keeps the
             // existing vercel preset so that build stays unchanged.
-            preset:
-              process.env.NITRO_PRESET === "netlify" || process.env.NETLIFY
-                ? "netlify"
-                : "vercel",
+            preset: NA_NETLIFY ? "netlify" : "vercel",
             // Auto-registers server/middleware/* (the PWA install page +
             // manifest + head-tag middleware). Nitro v3 defaults serverDir to
             // false, so removing this silently unwires /?install=1 on deploys.
             serverDir: "./server",
-            // Arte, sons e modelos saem direto da CDN, sem passar pelo servidor: a tranca deles fica no roteador.
+            routeRules: CABECALHOS,
+            // Arte, sons e modelos saem direto da CDN, sem passar pelo servidor: a tranca deles fica no roteador
+            // (na Netlify, em netlify/edge-functions).
             vercel: {
               config: {
                 version: 3,
                 routes: [
-                  { src: "/(?!api/|robots\\.txt$)(.*)", has: [{ type: "header", key: "user-agent", value: PADRAO_VERCEL }], status: 403 },
-                  { src: PASTAS_ARTE, has: [{ type: "header", key: "sec-fetch-site", value: "cross-site" }], status: 403 },
-                  {
-                    src: PASTAS_ARTE,
-                    headers: { "cross-origin-resource-policy": "same-site", "x-robots-tag": "noai, noimageai" },
-                    continue: true,
-                  },
+                  { src: "/(?!api/|robots\\.txt$)(.*)", has: [{ type: "header", key: "user-agent", value: PADRAO_CDN }], status: 403 },
+                  { src: `/(${PASTAS_ARTE.join("|")})/(.*)`, has: [{ type: "header", key: "sec-fetch-site", value: "cross-site" }], status: 403 },
                 ],
               },
             },

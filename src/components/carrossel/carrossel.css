@@ -1,0 +1,203 @@
+/* Carrossel na folha. Tamanhos e lugares vêm de cena.ts; aqui só a estrutura. */
+.carrossel {
+  position: absolute;
+  inset: 0;
+  line-height: 1;
+  white-space: normal;
+}
+.carr-corpo,
+.carr-palco,
+.carr-peca,
+.carr-foto,
+.carr-img,
+.carr-borrao,
+.carr-enfeite,
+.carr-veu {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+.carr-corpo {
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.carr-corpo[data-pronto] {
+  opacity: 1;
+}
+.carr-peca {
+  will-change: transform, opacity;
+}
+.carr-foto {
+  overflow: hidden;
+  background: rgb(203 184 168 / 0.45);
+}
+[data-pronta] > .carr-foto {
+  background: none;
+}
+/* A carta aberta tem regra geral para <img>: aqui ela não vale. */
+.carrossel .carr-corpo .carr-palco .carr-foto > img {
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+  object-fit: cover;
+}
+.carrossel .carr-corpo .carr-palco .carr-foto > .carr-borrao {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.carrossel .carr-corpo .carr-palco .carr-foto > [hidden] {
+  display: none;
+}
+.carr-veu {
+  inset: 0;
+  background: rgb(26 15 9);
+  opacity: 0;
+}
+.carr-dedo {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  cursor: zoom-in;
+  /* Para cima e para baixo a página rola; para os lados é das fotos. */
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Pausar: aparece com o mouse, pelo teclado, ao segurar a foto e enquanto está pausado. */
+.carr-pausa {
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: min(44px, 60%);
+  height: min(44px, 60%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.carr-pausa > span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgb(26 20 16 / 0.72);
+  color: #fff;
+}
+.is-mostra > .carr-pausa,
+.carrossel:has(:focus-visible) > .carr-pausa {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: hover) {
+  .carrossel:hover > .carr-pausa {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.carr-vazio {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  border: 1px dashed currentColor;
+  border-radius: 10px;
+  font: 400 0.85rem/1.3 var(--font-sans);
+  text-align: center;
+  opacity: 0.6;
+}
+
+/* ---------- foto em tela cheia ---------- */
+.carr-tela {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: none;
+  color: #fff;
+  font-family: var(--font-sans);
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.carr-tela::backdrop {
+  background: none;
+}
+.tela-fundo {
+  position: absolute;
+  inset: 0;
+  background: rgb(18 12 9 / 0.97);
+}
+.tela-trilho {
+  position: absolute;
+  inset: 0;
+}
+.tela-foto {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: calc(env(safe-area-inset-top) + 3.75rem) max(0.75rem, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 1.25rem) max(0.75rem, env(safe-area-inset-left));
+}
+.tela-foto > img {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.tela-topo {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 3.75rem;
+  padding: 0 0.6rem 0 1.25rem;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+.carr-tela button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.16);
+  color: #fff;
+}
+.carr-tela button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.carr-tela .tela-lado {
+  position: absolute;
+  top: calc(50% - 1.375rem);
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .carr-tela .tela-lado {
+    display: grid;
+  }
+}

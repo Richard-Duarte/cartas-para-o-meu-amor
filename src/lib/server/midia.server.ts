@@ -1,7 +1,11 @@
-/** Fotos e áudios das cartas (só servidor). Quem abre o quê está em `podeVer`. */
+/**
+ * Fotos e áudios das cartas (só servidor). Quem abre o quê está em `podeVer`.
+ * O conteúdo fica em `letter_media.bytes`; com `bytes` nulo, está no Netlify Blobs com o mesmo id (arquivo.server.ts).
+ */
 import { getSql } from "@/lib/db";
 import { extrasDaCarta, idMidiaValido, LIMITES, limparMontagem, limparSom, midiasDaCarta, type MidiaUsada } from "@/lib/midia";
 import type { LetterPage } from "@/lib/pages";
+import { apagarArquivos, guardarArquivo, lerArquivo } from "@/lib/server/arquivo.server";
 import { letterSealed } from "@/lib/sigilo";
 
 type Sql = Awaited<ReturnType<typeof getSql>>;
@@ -47,19 +51,27 @@ export async function guardarMidia(sql: Sql, userId: string, id: string, bytes: 
   await ensureMediaTable(sql);
   const mesmo = await sql<{ user_id: string }>`select user_id from letter_media where id = ${id} limit 1`;
   if (mesmo[0]) return mesmo[0].user_id === userId ? { ok: true } : { ok: false, status: 409, erro: "Envie o arquivo de novo." };
-  await sql`delete from letter_media where letter_ids = '{}' and created_at < now() - ${`${DIAS_SOLTO} days`}::interval`;
+  const saiu = await sql<{ id: string; fora: boolean }>`
+    delete from letter_media where letter_ids = '{}' and created_at < now() - ${`${DIAS_SOLTO} days`}::interval
+    returning id, bytes is null as fora
+  `;
   const soltos = await sql<{ n: number }>`select count(*)::int as n from letter_media where user_id = ${userId} and letter_ids = '{}'`;
   if ((soltos[0]?.n ?? 0) >= MAX_SOLTOS) {
     // Quem trocou muito de foto: sai o mais antigo do próprio rascunho.
-    await sql`
-      delete from letter_media where id in (
-        select id from letter_media where user_id = ${userId} and letter_ids = '{}' order by created_at limit 30
-      )
-    `;
+    saiu.push(
+      ...(await sql<{ id: string; fora: boolean }>`
+        delete from letter_media where id in (
+          select id from letter_media where user_id = ${userId} and letter_ids = '{}' order by created_at limit 30
+        ) returning id, bytes is null as fora
+      `),
+    );
   }
+  await apagarArquivos(saiu.filter((x) => x.fora).map((x) => x.id));
+  // Primeiro o arquivo, depois a ficha: ficha sem `bytes` é promessa de que ele está no Blobs.
+  const fora = await guardarArquivo(id, bytes);
   await sql`
     insert into letter_media (id, user_id, kind, mime, size, bytes)
-    values (${id}, ${userId}, ${t.tipo}, ${t.mime}, ${bytes.length}, ${bytes})
+    values (${id}, ${userId}, ${t.tipo}, ${t.mime}, ${bytes.length}, ${fora ? null : bytes})
     on conflict (id) do nothing
   `;
   return { ok: true };
@@ -123,7 +135,8 @@ export async function lerMidia(sql: Sql, id: string, quem: { userId: string | nu
   if (!m) return null;
   if (m.user_id !== quem.userId && !(await podeVer(sql, m)) && !(await quem.admin())) return null;
   const r = await sql<{ bytes: Uint8Array | null }>`select bytes from letter_media where id = ${id} limit 1`;
-  return r[0]?.bytes ? { mime: m.mime, bytes: r[0].bytes } : null;
+  const bytes = r[0]?.bytes ?? (await lerArquivo(id));
+  return bytes ? { mime: m.mime, bytes } : null;
 }
 
 async function podeVer(sql: Sql, m: { user_id: string; letter_ids: string[] }) {
