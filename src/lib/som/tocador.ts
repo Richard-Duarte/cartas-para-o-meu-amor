@@ -26,6 +26,8 @@ export type Tocador = {
 export type TocadorDeMusica = Tocador & {
   /** Troca o trecho sem carregar a música de novo. `fim` 0 = até o final. */
   trecho(inicio: number, fim: number): void;
+  /** Segundos da música inteira (0 = ainda não se sabe). */
+  total(): number;
   /** Com `estado()` em "erro": por quê. */
   motivo(): RecusaYouTube | null;
 };
@@ -251,6 +253,7 @@ export function tocadorDeArquivo(som: Pick<Som, "inicio" | "fim" | "duracao" | "
       fimPedido = f;
       if (proxima) vai(proxima, i);
     },
+    total: () => (Number.isFinite(atual.el.duration) && atual.el.duration > 0 ? atual.el.duration : som.duracao),
     motivo: () => (av.le() === "erro" ? "rede" : null),
     estado: av.le,
     aoMudar: av.aoMudar,

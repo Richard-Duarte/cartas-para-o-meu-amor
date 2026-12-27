@@ -247,6 +247,7 @@ export async function tocadorYouTube(som: Som, { lugar, suave = 0 }: OpcoesTocad
       inicio = i;
       fimPedido = f;
     },
+    total: () => p?.getDuration?.() || som.duracao,
     motivo: () => motivo,
     estado: av.le,
     aoMudar: av.aoMudar,
