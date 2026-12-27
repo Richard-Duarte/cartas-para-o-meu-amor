@@ -1,5 +1,7 @@
 import { Link, createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { EsqueletoLista } from "@/components/app/Esqueleto";
+import { Segmentado } from "@/components/app/Segmentado";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -68,6 +70,7 @@ function TrackInbox() {
   const { user, isPending } = useCurrentUserState();
   const [sent, setSent] = useState<Letter[] | null>(null);
   const [received, setReceived] = useState<Letter[]>([]);
+  const [caixa, setCaixa] = useState<"sent" | "received">("sent");
 
   useEffect(() => {
     if (!user) return;
@@ -86,8 +89,10 @@ function TrackInbox() {
   if (isPending || (user && sent === null)) {
     return (
       <div className="min-h-dvh">
-        <SiteHeader />
-        <main className="mx-auto max-w-lg px-5 py-16 text-muted">Procurando cartas a caminho…</main>
+        <SiteHeader titulo="Cartas" />
+        <main className="tela-aba">
+          <EsqueletoLista texto="Procurando cartas a caminho" />
+        </main>
       </div>
     );
   }
@@ -95,8 +100,8 @@ function TrackInbox() {
   if (!user) {
     return (
       <div className="min-h-dvh">
-        <SiteHeader />
-        <main className="mx-auto max-w-2xl px-5 py-12">
+        <SiteHeader titulo="Cartas" />
+        <main className="tela-aba">
           <p className="text-xs uppercase tracking-widest text-rose">Acompanhar</p>
           <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">Onde está a carta?</h1>
           <p className="mt-3 max-w-lg text-muted">
@@ -118,11 +123,12 @@ function TrackInbox() {
   }
 
   const box = sent ?? [];
+  const lista = caixa === "sent" ? box : received;
 
   return (
     <div className="min-h-dvh">
-      <SiteHeader />
-      <main className="mx-auto max-w-2xl px-5 py-12">
+      <SiteHeader titulo="Cartas" />
+      <main className="tela-aba">
         <p className="text-xs uppercase tracking-widest text-rose">Acompanhar</p>
         <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">Cartas no ar.</h1>
         <p className="mt-3 max-w-lg text-muted">
@@ -138,31 +144,25 @@ function TrackInbox() {
           Escrever uma carta
         </Link>
 
-        <section className="mt-10">
-          <h2 className="font-display text-2xl">Enviadas</h2>
-          {box.length === 0 ? (
-            <p className="mt-3 text-muted">Nenhuma carta enviada ainda.</p>
-          ) : (
-            <ul className="mailbox-list mt-4">
-              {box.map((l) => (
-                <LetterCard key={l.id} letter={l} tone="sent" />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="mt-10">
-          <h2 className="font-display text-2xl">Recebidas</h2>
-          {received.length === 0 ? (
-            <p className="mt-3 text-muted">Nenhuma carta recebida ainda.</p>
-          ) : (
-            <ul className="mailbox-list mt-4">
-              {received.map((l) => (
-                <LetterCard key={l.id} letter={l} tone="received" />
-              ))}
-            </ul>
-          )}
-        </section>
+        <Segmentado
+          className="mt-8"
+          rotulo="Qual caixa mostrar"
+          valor={caixa}
+          onMudar={setCaixa}
+          opcoes={[
+            { id: "sent", nome: `Enviadas (${box.length})` },
+            { id: "received", nome: `Recebidas (${received.length})` },
+          ]}
+        />
+        {lista.length === 0 ? (
+          <p className="mt-5 text-muted">{caixa === "sent" ? "Nenhuma carta enviada ainda." : "Nenhuma carta recebida ainda."}</p>
+        ) : (
+          <ul className="mailbox-list mt-5">
+            {lista.map((l) => (
+              <LetterCard key={l.id} letter={l} tone={caixa} />
+            ))}
+          </ul>
+        )}
       </main>
     </div>
   );
