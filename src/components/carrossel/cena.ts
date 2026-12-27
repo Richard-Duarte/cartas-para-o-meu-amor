@@ -178,7 +178,7 @@ const CENAS: Record<string, Monta> = {
       palco: { x: 0, y: -(H - h) / 2, w, h, raio: 4.2 * u, recorta: true, sombra: [sombra(0.5 * u, 1.2 * u, 0.2), sombra(1.8 * u, 5.5 * u, 0.2)] },
       perspectiva: 0,
       peca: (i) => {
-        const q = quadro(fotos[i], w, h, 0.18);
+        const q = quadro(fotos[i], w, h, 0.21);
         return { w, h, raio: 0, foto: noMeio(q, w, h), raioFoto: 0, borrado: q.w < w - 1 || q.h < h - 1 };
       },
       pose: (k, p) => {
@@ -216,7 +216,7 @@ const CENAS: Record<string, Monta> = {
         const x = acaso(i, 2) * 4.6 * u;
         const y = acaso(i, 3) * 3 * u;
         if (d > 0) return { x: x + 58 * u * d, y: y - 15 * u * d * (2 - d), z: 20, ry: 0, rz: torta + 17 * d, s: 1 + 0.1 * d, o: rampa(1 - d, 0, 0.32), veu: 0 };
-        return { x, y, z: 10 + Math.max(d, -9), ry: 0, rz: torta, s: 1, o: 1 - rampa(-d, FUNDO - 0.7, FUNDO), veu: 0.1 * Math.min(1, -d) };
+        return { x, y, z: 10 + Math.max(d, -9), ry: 0, rz: torta, s: 1, o: 1 - rampa(-d, FUNDO - 0.7, FUNDO), veu: 0.06 * Math.min(1, -d) };
       },
       aderecos: [],
       passo: 78 * u,
@@ -353,7 +353,7 @@ const CENAS: Record<string, Monta> = {
         const t = Math.min(a, 1);
         const r = Math.max(0, a - 1);
         const alt = quadro(fotos[k % fotos.length], lado, lado).h + 2 * m;
-        return { x: Math.sign(d) * (t * 34 + r * 13) * u, y: (lado + 2 * m - alt) / 2, z: -(t * 26 + r * 14) * u, ry: -Math.sign(d) * 50 * rampa(a, 0, 1), rz: 0, s: 1, o: 1 - rampa(a, 1.9, 2.45), veu: 0.2 * t + 0.16 * Math.min(1, r) };
+        return { x: Math.sign(d) * (t * 31 + r * 9.5) * u, y: (lado + 2 * m - alt) / 2, z: -(t * 26 + r * 14) * u, ry: -Math.sign(d) * 50 * rampa(a, 0, 1), rz: 0, s: 1, o: 1 - rampa(a, 1.9, 2.45), veu: 0.2 * t + 0.16 * Math.min(1, r) };
       },
       aderecos: [],
       passo: 40 * u,
@@ -464,7 +464,7 @@ const CENAS: Record<string, Monta> = {
 
   /** Medalhão de corrente: gira no próprio eixo e mostra outra foto. */
   medalhao(W, H, fotos, M) {
-    const u = Math.min(W / 78, H / 102);
+    const u = Math.min(W / 78, H / 109);
     const D = 72 * u;
     const y = 14 * u;
     const a = D * 0.084;

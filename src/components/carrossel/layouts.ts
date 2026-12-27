@@ -4,7 +4,7 @@
  */
 export type LayoutCarrossel = { id: string; nome: string; dica: string; proporcao: number };
 export const LAYOUTS: LayoutCarrossel[] = [
-  { id: "classico", nome: "Clássico", dica: "Uma foto por vez, deslizando.", proporcao: 0.94 },
+  { id: "classico", nome: "Clássico", dica: "Uma foto por vez, deslizando.", proporcao: 0.83 },
   { id: "polaroides", nome: "Polaroides", dica: "Uma cai em cima da outra, numa pilha torta.", proporcao: 1 },
   { id: "varal", nome: "Varal", dica: "Penduradas no barbante, balançam ao passar.", proporcao: 1.55 },
   { id: "coracao", nome: "Coração", dica: "Ele bate e a foto já é outra.", proporcao: 1.05 },
