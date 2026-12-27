@@ -149,7 +149,7 @@ export function measureSheet(article: HTMLElement): Sheet {
             range.setStart(node, at);
             range.setEnd(node, at + c.length);
             at += c.length;
-            const cr = range.getBoundingClientRect();
+            const cr = [...range.getClientRects()].pop() ?? range.getBoundingClientRect(); // Safari: letra que abre a linha traz também um pedaço vazio da linha de cima
             if (part && Math.abs(cr.top - (part as { top: number }).top) > cr.height * 0.5) flush();
             if (!part) part = { s: "", x0: cr.left, x1: cr.right, top: cr.top, h: cr.height, chars: [] };
             part.s += c;

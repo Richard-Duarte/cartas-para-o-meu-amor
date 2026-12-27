@@ -1,60 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FocusEvent, type MouseEvent } from "react";
 import { MagneticButton } from "@/components/ui/MagneticButton";
 import { bilhete, Selo, type IdCapitulo } from "@/components/home/Bilhetes";
+import { CAPS, conduzJornada } from "@/components/home/conduz-jornada";
 import { getMessenger } from "@/lib/messengers";
-import { criarRitmo, definicao, qualidade, rebaixa, semPlaca } from "@/lib/qualidade.js";
-import { CAPITULOS } from "@/components/mundo/capitulos.js";
 
-type Capitulo = { id: IdCapitulo; de: number; ate: number; texto: "esq" | "dir" | "centro" };
-const CAPS = CAPITULOS as Capitulo[];
-const PARADAS = CAPS.filter((c) => c.id !== "terra");
-/** Alturas de tela que a viagem inteira ocupa. */
-const TELAS = 12;
-
-const preso = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const rampa = (x: number, a: number, b: number) => {
-  const k = preso((x - a) / (b - a));
-  return k * k * (3 - 2 * k);
-};
-const quadro = (id: string, em: "d" | "m") => `/jornada/${id}-${em}.webp`;
+const foto = (id: string, em: "d" | "m") => `/jornada/${id}-${em}.webp`;
 const nomeParada = (id: IdCapitulo) => (id === "inicio" ? "Começo" : id === "fim" ? "Chegada" : getMessenger(id).name);
-
-type Cena = {
-  R: { domElement: HTMLCanvasElement };
-  quadro: (p: number, t: number, dt: number) => void;
-  tamanho: (w: number, h: number, dpr: number) => void;
-  detalhe: (k: number) => void;
-  carregar: Promise<void>;
-  ceuPronto: Promise<unknown>;
-  bichos: Record<string, unknown>;
-  T: { pronta: boolean };
-  dispose: () => void;
-};
-
-/** O aparelho dá conta do 3D? Sem placa de vídeo ou com economia de dados, ficam os quadros parados. */
-function podeTresD() {
-  if (new URLSearchParams(window.location.search).get("cena") === "3d") return true;
-  const rede = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (rede?.saveData || /(^|-)2g$/.test(rede?.effectiveType || "")) return false;
-  return !semPlaca();
-}
 
 /**
  * "Do céu à terra": a viagem da carta conduzida pela rolagem.
  * Três camadas: quadros parados (sempre), a cena 3D por cima quando fica pronta, e os textos, que são HTML de verdade.
+ * Quem lê a rolagem e move tudo isso é conduz-jornada.ts; aqui fica só o que é página.
  */
 export function JornadaCeuTerra() {
   const raiz = useRef<HTMLElement>(null);
-  const palco = useRef<HTMLDivElement>(null);
-  const tela = useRef<HTMLDivElement>(null);
-  const veu = useRef<HTMLDivElement>(null);
-  const cartoes = useRef(new Map<string, HTMLElement>());
-  const fotos = useRef(new Map<string, HTMLElement>());
-  const salto = useRef<((p: number) => void) | null>(null);
+  const viagem = useRef<ReturnType<typeof conduzJornada> | null>(null);
   const [parada, setParada] = useState(false);
-  const [aqui, setAqui] = useState<IdCapitulo>("inicio");
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -64,228 +27,22 @@ export function JornadaCeuTerra() {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  const irPara = useCallback(
-    (id: IdCapitulo) => {
-      const c = CAPS.find((x) => x.id === id);
-      if (!c) return;
-      if (parada) {
-        document.getElementById(`parada-${id}`)?.scrollIntoView({ block: "start" });
-        return;
-      }
-      salto.current?.(id === "inicio" ? 0 : id === "fim" ? 1 : c.de + (c.ate - c.de) * 0.55);
-    },
-    [parada],
-  );
-
   useEffect(() => {
-    const el = raiz.current;
-    const caixa = palco.current;
-    const folha = tela.current;
-    if (parada || !el || !caixa || !folha) return;
-    let vivo = true;
-    let cena: Cena | null = null;
-    let canvas: HTMLCanvasElement | null = null;
-    let raf = 0;
-    let naTela = true;
-    let visivel = false;
-    let p = 0;
-    let antes = 0;
-    let relogio = 0;
-    let atual: IdCapitulo = "inicio";
-    let quieto = 0;
-    let tudoPronto = false;
-    let pulando = false;
-    let primeira = true;
-
-    const medir = () => {
-      const r = el.getBoundingClientRect();
-      return preso(-r.top / Math.max(1, r.height - caixa.offsetHeight));
-    };
-    const irA = (alvo: number) => {
-      const r = el.getBoundingClientRect();
-      window.scrollTo({ top: window.scrollY + r.top + alvo * (r.height - caixa.offsetHeight), behavior: "instant" });
-    };
-    // Atalho longe demais para rolar: uma nuvem cobre a tela, a câmera muda de lugar, a nuvem abre.
-    salto.current = (alvo) => {
-      const nuvem = veu.current;
-      if (pulando || !nuvem) return;
-      if (Math.abs(alvo - p) < 0.02) return irA(alvo);
-      pulando = true;
-      nuvem.classList.add("cobre");
-      window.setTimeout(() => {
-        irA(alvo);
-        p = alvo;
-        window.setTimeout(() => {
-          nuvem.classList.remove("cobre");
-          pulando = false;
-        }, 120);
-      }, 340);
-    };
-
-    const pronto = (c: Capitulo) => {
-      if (!cena) return false;
-      if (c.de >= 0.43 && !cena.T.pronta) return false;
-      const bicho = c.id === "inicio" || c.id === "terra" || c.id === "fim" ? null : c.id;
-      return !bicho || Boolean(cena.bichos[bicho]);
-    };
-
-    const textos = () => {
-      let novo = atual;
-      for (const c of CAPS) {
-        const cartao = cartoes.current.get(c.id);
-        const foto = fotos.current.get(c.id);
-        const dentro = p >= c.de && (p < c.ate || c.id === "fim");
-        if (dentro) novo = c.id;
-        if (foto) foto.style.opacity = dentro ? "1" : "0";
-        if (!cartao) continue;
-        const entra = c.id === "inicio" ? 1 : rampa(p, c.de + (c.id === "fim" ? 0.012 : 0.002), c.de + (c.id === "fim" ? 0.035 : 0.02));
-        const saiu = c.id === "fim" ? 0 : c.id === "inicio" ? rampa(p, 0.03, 0.058) : rampa(p, c.ate - 0.015, c.ate - 0.001);
-        const o = entra * (1 - saiu);
-        cartao.style.opacity = o.toFixed(3);
-        cartao.style.setProperty("--entra", (1 - entra).toFixed(3));
-        cartao.style.setProperty("--sai", saiu.toFixed(3));
-        cartao.toggleAttribute("data-aberto", o > 0.5);
-      }
-      caixa.style.setProperty("--p", p.toFixed(4));
-      if (novo !== atual) {
-        atual = novo;
-        setAqui(novo);
-      }
-    };
-
-    const desistir = () => {
-      cena?.dispose();
-      cena = null;
-      canvas?.remove();
-      canvas = null;
-    };
-
-    // Mede o ritmo dos quadros: se a máquina aperta, tira definição, depois fios de pelo e relva, e só então desiste.
-    const fixo = new URLSearchParams(window.location.search).get("cena") === "3d";
-    const ritmo = criarRitmo({
-      min: 0.58,
-      aoMudar: (k: number) => {
-        tamanho();
-        cena?.detalhe(k > 0.75 ? 1 : k > 0.62 ? 0.7 : 0.5);
-      },
-      aoDesistir: () => {
-        rebaixa();
-        desistir();
-      },
-    });
-    // Mudar o tamanho apaga a tela, então isso só acontece colado ao próximo quadro.
-    let refazer = false;
-    const tamanho = () => {
-      refazer = true;
-    };
-    const dimensiona = () => {
-      if (!cena) return;
-      const w = folha.clientWidth;
-      const h = folha.clientHeight;
-      if (w < 2 || h < 2) return;
-      cena.tamanho(w, h, definicao(w, h, ritmo.escala));
-      refazer = false;
-    };
-
-    const laco = (agora: number) => {
-      raf = 0;
-      if (!vivo || !naTela || document.hidden) {
-        antes = 0;
-        ritmo.pausa();
-        return;
-      }
-      raf = window.requestAnimationFrame(laco);
-      const alvo = medir();
-      const parado = Math.abs(alvo - p) < 0.00004;
-      quieto = parado ? quieto || agora : 0;
-      const calmo = parado && agora - quieto > 350;
-      if (!cena || !tudoPronto || fixo || calmo) ritmo.pausa();
-      else ritmo.mede(agora);
-      if (!ritmo.vez(agora, calmo)) return;
-      const cru = antes ? (agora - antes) / 1000 : 0;
-      antes = agora;
-      const dt = Math.min(cru, 0.05);
-      relogio += dt;
-      p = primeira ? alvo : p + (alvo - p) * (1 - Math.exp(-Math.min(cru, 0.5) * 8));
-      if (Math.abs(alvo - p) < 0.00004) p = alvo;
-      if (primeira || !calmo) textos();
-      primeira = false;
-      if (cena && canvas) {
-        if (refazer) dimensiona();
-        cena.quadro(p, relogio, dt);
-        const mostra = pronto(CAPS.find((c) => p >= c.de && p < c.ate) ?? CAPS[CAPS.length - 1]);
-        if (mostra !== visivel) {
-          visivel = mostra;
-          canvas.style.opacity = mostra ? "1" : "0";
-        }
-      }
-    };
-    const acorda = () => {
-      if (!raf && vivo) raf = window.requestAnimationFrame(laco);
-    };
-
-    const io = new IntersectionObserver(([e]) => {
-      naTela = e.isIntersecting;
-      acorda();
-    });
-    io.observe(el);
-    const ro = new ResizeObserver(tamanho);
-    ro.observe(folha);
-    document.addEventListener("visibilitychange", acorda);
-    acorda();
-
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
-    const abrir = async () => {
-      if (!vivo || !podeTresD()) return;
-      try {
-        const { criarJornada } = await import("@/components/mundo/jornada.js");
-        if (!vivo) return;
-        canvas = document.createElement("canvas");
-        canvas.className = "jornada-canvas";
-        canvas.setAttribute("aria-hidden", "true");
-        canvas.addEventListener("webglcontextlost", (e) => {
-          e.preventDefault();
-          desistir();
-        });
-        folha.appendChild(canvas);
-        const nova = (await criarJornada(canvas, {
-          nivel: qualidade(),
-          // Monta a cena aos pedaços, só quando o navegador está livre: a rolagem não engasga enquanto carrega.
-          folego: () =>
-            new Promise((ok) => (w.requestIdleCallback ? w.requestIdleCallback(() => ok(0), { timeout: 400 }) : window.setTimeout(() => ok(0), 24))),
-        })) as unknown as Cena;
-        await nova.ceuPronto;
-        if (!vivo || !canvas) return nova.dispose();
-        cena = nova;
-        tamanho();
-        nova.carregar.then(
-          () => {
-            if (!vivo || !cena) return;
-            tamanho();
-            window.setTimeout(() => (tudoPronto = true), 1200);
-          },
-          () => {},
-        );
-      } catch (e) {
-        console.warn("[jornada] sem 3D:", e);
-        desistir();
-      }
-    };
-    const espera = window.setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(() => void abrir(), { timeout: 900 }) : void abrir()), 120);
-
+    if (parada || !raiz.current) return;
+    const v = conduzJornada(raiz.current);
+    viagem.current = v;
     return () => {
-      vivo = false;
-      window.clearTimeout(espera);
-      if (raf) window.cancelAnimationFrame(raf);
-      io.disconnect();
-      ro.disconnect();
-      document.removeEventListener("visibilitychange", acorda);
-      salto.current = null;
-      desistir();
+      viagem.current = null;
+      v.desliga();
     };
   }, [parada]);
 
-  function pular(e: React.MouseEvent) {
+  const irPara = useCallback((id: IdCapitulo) => {
+    if (viagem.current) viagem.current.irPara(id);
+    else document.getElementById(`parada-${id}`)?.scrollIntoView({ block: "start" });
+  }, []);
+
+  function pular(e: MouseEvent) {
     e.preventDefault();
     const alvo = document.getElementById("mensageiros");
     if (!alvo) return;
@@ -295,48 +52,32 @@ export function JornadaCeuTerra() {
   }
 
   return (
-    <section
-      ref={raiz}
-      className={parada ? "jornada is-parada" : "jornada"}
-      style={{ "--telas": TELAS } as CSSProperties}
-      aria-label="A viagem da carta, do céu à terra"
-    >
-      <div className="jornada-palco" ref={palco}>
-        <div className="jornada-tela" ref={tela} aria-hidden="true">
+    <section ref={raiz} key={parada ? "parada" : "viva"} className={parada ? "jornada is-parada" : "jornada"} aria-label="A viagem da carta, do céu à terra">
+      <div className="jornada-palco">
+        <div className="jornada-tela" aria-hidden="true">
           {CAPS.map((c, i) => (
-            <picture
-              key={c.id}
-              className="jornada-foto"
-              style={{ opacity: i ? 0 : 1 }}
-              ref={(n) => {
-                if (n) fotos.current.set(c.id, n);
-                else fotos.current.delete(c.id);
-              }}
-            >
-              <source media="(max-aspect-ratio: 1/1)" srcSet={quadro(c.id, "m")} />
-              <img src={quadro(c.id, "d")} alt="" loading={i ? "lazy" : "eager"} fetchPriority={i ? "low" : "high"} decoding="async" />
+            <picture key={c.id} className="jornada-foto" data-lado={i ? "depois" : "aqui"}>
+              <source media="(max-aspect-ratio: 1/1)" srcSet={foto(c.id, "m")} />
+              <img src={foto(c.id, "d")} alt="" loading={i ? "lazy" : "eager"} fetchPriority={i ? "low" : "high"} decoding="async" />
             </picture>
           ))}
         </div>
 
-        {CAPS.map((c) => {
-          const reg = (n: HTMLElement | null) => {
-            if (n) cartoes.current.set(c.id, n);
-            else cartoes.current.delete(c.id);
-          };
+        {CAPS.map((c, i) => {
           // Quem navega pelo teclado leva a viagem junto: focar um botão escondido rola até o trecho dele.
-          const foco = (e: React.FocusEvent<HTMLElement>) => {
+          const foco = (e: FocusEvent<HTMLElement>) => {
             if (!parada && !e.currentTarget.hasAttribute("data-aberto")) irPara(c.id);
           };
+          const lugar = { "--k": i } as CSSProperties;
           const fig = parada ? (
             <picture className="parada-foto">
-              <source media="(max-width: 767px)" srcSet={quadro(c.id, "d")} />
-              <img src={quadro(c.id, "d")} alt="" loading={c.id === "inicio" ? "eager" : "lazy"} />
+              <source media="(max-width: 767px)" srcSet={foto(c.id, "d")} />
+              <img src={foto(c.id, "d")} alt="" loading={c.id === "inicio" ? "eager" : "lazy"} />
             </picture>
           ) : null;
           if (c.id === "inicio")
             return (
-              <div key={c.id} id="parada-inicio" className="trecho trecho-inicio" ref={reg} data-aberto="" onFocus={foco}>
+              <div key={c.id} id="parada-inicio" className="trecho trecho-inicio" style={lugar} data-aberto="" onFocus={foco}>
                 {fig}
                 <div className="abertura">
                   <h1>Carta para o meu amor</h1>
@@ -353,14 +94,14 @@ export function JornadaCeuTerra() {
             );
           if (c.id === "terra")
             return (
-              <div key={c.id} className="trecho trecho-centro" ref={reg}>
+              <div key={c.id} className="trecho trecho-centro" style={lugar}>
                 {fig}
                 <p className="frase">Nem toda carta tem pressa.</p>
               </div>
             );
           const b = bilhete(c.id, irPara);
           return (
-            <article key={c.id} id={`parada-${c.id}`} className={`trecho trecho-${c.texto} trecho-${c.id}`} ref={reg} onFocus={foco}>
+            <article key={c.id} id={`parada-${c.id}`} className={`trecho trecho-${c.texto} trecho-${c.id}`} style={lugar} onFocus={foco}>
               {fig}
               <div className="bilhete">
                 {b.selo ? <Selo id={b.selo} /> : null}
@@ -373,22 +114,26 @@ export function JornadaCeuTerra() {
         })}
 
         {parada ? null : (
-          <>
+          <div className="jornada-frente">
             <nav className="trilho" aria-label="Paradas da viagem">
               <ol>
-                {PARADAS.map((c) => (
-                  <li key={c.id} style={{ top: `${(c.id === "fim" ? 1 : c.id === "inicio" ? 0 : (c.de + c.ate) / 2) * 100}%` }}>
-                    <button type="button" onClick={() => irPara(c.id)} aria-current={aqui === c.id ? "step" : undefined}>
-                      <span>{nomeParada(c.id)}</span>
-                    </button>
-                  </li>
-                ))}
+                {CAPS.map((c, i) =>
+                  c.id === "terra" ? null : (
+                    <li key={c.id} style={{ "--k": i, "--p": c.id === "fim" ? 1 : c.id === "inicio" ? 0 : (c.de + c.ate) / 2 } as CSSProperties}>
+                      <button type="button" data-parada={c.id} onClick={() => irPara(c.id)} aria-current={i ? undefined : "step"}>
+                        <span>{nomeParada(c.id)}</span>
+                      </button>
+                    </li>
+                  ),
+                )}
               </ol>
               <i className="trilho-fio" aria-hidden="true" />
             </nav>
-            <div className="jornada-barra" aria-hidden="true" />
-            <div className="jornada-veu" ref={veu} aria-hidden="true" />
-          </>
+            <div className="jornada-barra" aria-hidden="true">
+              <i />
+            </div>
+            <div className="jornada-veu" aria-hidden="true" />
+          </div>
         )}
       </div>
     </section>
