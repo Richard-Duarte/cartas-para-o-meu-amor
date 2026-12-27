@@ -66,6 +66,7 @@ export function pecasDoSelo({ x, y, r } = SELO): Peca[] {
 export const SINAL = {
   cor: CREME,
   tocar: "M38 35.2Q38 30.6 42 32.8L64 45.6Q67.6 48.5 64 51.4L42 64.2Q38 66.4 38 61.8Z",
+  deNovo: "M60.6 40.4A15 15 0 1 0 63 50.5M61.5 32.5V41.5H52.5",
   pausar: "M37 34.5a3.6 3.6 0 0 1 7.2 0v28a3.6 3.6 0 0 1-7.2 0ZM51.8 34.5a3.6 3.6 0 0 1 7.2 0v28a3.6 3.6 0 0 1-7.2 0Z",
 };
 

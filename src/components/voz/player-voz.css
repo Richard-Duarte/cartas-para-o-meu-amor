@@ -1,0 +1,198 @@
+/* Recado de voz na folha. As medidas em cqh seguem components/voz/desenho.ts (altura = 100). */
+.voz {
+  position: absolute;
+  inset: 0;
+  width: min(100cqw, 100cqh * var(--razao));
+  aspect-ratio: var(--razao);
+  margin: auto;
+  container-type: size;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.voz.is-editando {
+  pointer-events: none;
+}
+.voz svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.voz-selo {
+  transform-origin: 48px 48.5px;
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.voz:has(.voz-toca:active) .voz-selo {
+  transform: scale(0.93);
+}
+.voz-sinal {
+  transform-origin: 48px 48.5px;
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.16s;
+}
+.voz-sinal:not(.is-tocar),
+.voz:is([data-estado="tocando"], [data-estado="carregando"], [data-estado="erro"]) .is-tocar {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.voz:is([data-estado="tocando"], [data-estado="carregando"]) .is-pausar,
+.voz[data-estado="erro"] .is-denovo {
+  opacity: 1;
+  transform: none;
+}
+.voz-halo {
+  position: absolute;
+  top: 3.5cqh;
+  left: 3cqh;
+  width: 90cqh;
+  height: 90cqh;
+  border-radius: 50%;
+  background: #b62f51;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.voz[data-estado="tocando"] .voz-halo {
+  opacity: 0.24;
+}
+/* O desenho pode ser pequeno; a área do dedo nunca tem menos de 44 px. */
+.voz-toca {
+  position: absolute;
+  top: 48.5cqh;
+  left: 48cqh;
+  width: max(44px, 100cqh);
+  height: max(44px, 100cqh);
+  border-radius: 50%;
+  translate: -50% -50%;
+  touch-action: manipulation;
+}
+.voz-toca:focus-visible {
+  outline: 2px solid #1a1410;
+  outline-offset: 1px;
+  box-shadow: 0 0 0 5px #fff;
+}
+.voz-gira {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 72cqh;
+  height: 72cqh;
+  margin: -36cqh;
+  border: max(1.5px, 5cqh) solid transparent;
+  border-top-color: #fff5ec;
+  border-radius: 50%;
+  opacity: 0;
+}
+.voz[data-estado="carregando"] .voz-gira {
+  opacity: 1;
+  /* Som que abre na hora não pisca a rodinha. */
+  transition: opacity 0.15s 0.2s;
+  animation: voz-gira 0.9s linear infinite;
+}
+@keyframes voz-gira {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.voz-trilho {
+  position: absolute;
+  top: 50%;
+  left: 96cqh;
+  right: 0;
+  height: max(44px, 100cqh);
+  translate: 0 -50%;
+  cursor: pointer;
+  /* Na horizontal o dedo anda na onda; na vertical a página continua rolando. */
+  touch-action: pan-y;
+}
+/* As pontas da onda, para achar o ponto do dedo com a tira girada. */
+.voz-trilho i {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--onda-de) - 96cqh);
+  width: 0;
+  height: 0;
+}
+.voz-trilho i + i {
+  left: calc(var(--onda-de) - 96cqh + var(--onda-larga));
+}
+/* Para teclado e leitor de tela; o dedo usa a onda. */
+.voz-faixa {
+  position: absolute;
+  top: 20cqh;
+  left: var(--onda-de);
+  width: var(--onda-larga);
+  height: 59cqh;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.voz:has(.voz-faixa:focus-visible) .voz-trilho::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 32cqh) 6cqh calc(50% - 32cqh) 6cqh;
+  border-radius: 6px;
+  outline: 2px solid #b62f51;
+}
+.voz-passo {
+  position: absolute;
+  top: calc(86cqh + 3px);
+  right: 14cqh;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0;
+  opacity: 0;
+  visibility: hidden;
+  scale: 0.8;
+  transition: opacity 0.2s, scale 0.26s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s 0.2s;
+  touch-action: manipulation;
+}
+.voz-passo.is-acima {
+  top: calc(13cqh - 3px);
+}
+.voz-passo span {
+  min-width: 2.5em;
+  padding: 0.16em 0.4em;
+  border-radius: 99px;
+  background: #b62f51;
+  box-shadow: 0 1px 4px rgb(60 30 20 / 0.3);
+  color: #fff;
+  font: 600 max(11px, 23cqh) / 1.25 var(--font-sans);
+  text-align: center;
+}
+.voz:is([data-estado="tocando"], [data-estado="pausado"], [data-estado="carregando"]) .voz-passo {
+  opacity: 1;
+  visibility: visible;
+  scale: 1;
+  transition-delay: 0s;
+}
+.voz-tracos,
+.voz-tempo {
+  transition: opacity 0.2s;
+}
+.voz[data-estado="erro"] :is(.voz-tracos, .voz-tempo) {
+  opacity: 0.12;
+}
+.voz-erro {
+  position: absolute;
+  inset: 13cqh 8cqh 14cqh 100cqh;
+  color: #7a1c36;
+  font: 600 max(10px, 25cqh) / 1.1 var(--font-sans);
+  text-align: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .voz-selo,
+  .voz-sinal,
+  .voz-passo {
+    transition-duration: 0.01s;
+  }
+  .voz[data-estado="carregando"] .voz-gira {
+    border-color: rgb(255 245 236 / 0.7);
+    animation: none;
+  }
+}

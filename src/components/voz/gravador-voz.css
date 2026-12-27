@@ -1,0 +1,271 @@
+/* Gravador do recado de voz: palco de altura fixa, para a folha não pular de um passo ao outro. */
+.gv-fala {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.gv-palco,
+.gv-pronto {
+  display: grid;
+  align-content: space-between;
+  justify-items: center;
+  gap: 0.75rem;
+  min-height: 21.5rem;
+  text-align: center;
+}
+.gv-escuta {
+  width: 100%;
+}
+.gv-relogio {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+.gv-falta {
+  min-height: 1.5rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.gv-falta.is-pouco {
+  color: #b62f51;
+  font-weight: 600;
+}
+.gv-onda {
+  display: block;
+  width: 100%;
+  height: 4.75rem;
+  margin-top: 0.4rem;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%);
+  mask-image: linear-gradient(90deg, transparent, #000 14%);
+}
+.gv-botoes {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  width: min(100%, 21rem);
+}
+.gv-botoes button {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gv-lado {
+  color: #5a463e;
+}
+.gv-lado i {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: rgb(26 20 16 / 0.06);
+  transition: background 0.2s, scale 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.gv-lado.is-certeza {
+  color: #b62f51;
+  font-weight: 600;
+}
+.gv-lado.is-certeza i {
+  background: rgb(182 47 81 / 0.14);
+}
+.gv-grava {
+  grid-column: 2;
+  font-weight: 600;
+}
+.gv-grava i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  color: #fff5ec;
+  transition: scale 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.gv-botoes button:active i {
+  scale: 0.94;
+}
+.gv-grava > i > * {
+  position: absolute;
+}
+.gv-grava svg:first-of-type {
+  width: 100%;
+  height: 100%;
+}
+.gv-halo {
+  inset: 0.25rem;
+  border-radius: 50%;
+  background: #b62f51;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.gv-grava[data-fase="gravando"] .gv-halo {
+  opacity: 0.18;
+}
+.gv-mic,
+.gv-pare {
+  transition: opacity 0.18s, scale 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.gv-pare {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.45rem;
+  background: currentColor;
+  opacity: 0;
+  scale: 0.5;
+}
+.gv-grava:is([data-fase="gravando"], [data-fase="pausado"]) .gv-mic {
+  opacity: 0;
+  scale: 0.5;
+}
+.gv-grava:is([data-fase="gravando"], [data-fase="pausado"]) .gv-pare {
+  opacity: 1;
+  scale: 1;
+}
+.gv-grava:disabled i {
+  opacity: 0.6;
+}
+.gv-dica {
+  min-height: 2.6em;
+  max-width: 21rem;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+.gv-volta {
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  color: #b62f51;
+  font-weight: 600;
+}
+.gv-ajuda {
+  width: 100%;
+  padding: 1rem 1.1rem;
+  border-radius: 18px;
+  background: rgb(182 47 81 / 0.07);
+  text-align: left;
+  line-height: 1.4;
+}
+.gv-ajuda h3 {
+  font-size: 1.15rem;
+}
+.gv-ajuda :is(p, ol) {
+  margin-top: 0.4rem;
+}
+.gv-ajuda ol {
+  padding-left: 1.2rem;
+  list-style: decimal;
+}
+.gv-ajuda li + li {
+  margin-top: 0.25rem;
+}
+.gv-nota {
+  color: var(--color-muted);
+  font-size: 0.88rem;
+}
+/* A prévia: um pedaço de carta com o recado já no lugar. */
+.gv-pronto {
+  align-content: center;
+  gap: 1.1rem;
+}
+.gv-papel {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 11rem;
+  border-radius: 18px;
+  background: repeating-linear-gradient(#fbf6f0 0 calc(1.75rem - 1px), rgb(182 47 81 / 0.1) calc(1.75rem - 1px) 1.75rem);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+}
+.gv-tira {
+  position: relative;
+  width: min(86%, 20rem);
+  aspect-ratio: 4.909;
+  container-type: size;
+}
+.gv-fim {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.6rem;
+}
+.gv-fim button,
+.gv-arquivo {
+  min-height: 3rem;
+  border-radius: 99px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.gv-refaz {
+  padding-inline: 0.75rem;
+  color: #b62f51;
+}
+.gv-coloca {
+  background: #b62f51;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  transition: scale 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.gv-coloca:active {
+  scale: 0.98;
+}
+.gv-arquivo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  border: 1px solid rgb(26 20 16 / 0.16);
+  transition: opacity 0.2s;
+}
+.gv-arquivo:disabled {
+  opacity: 0.35;
+}
+/* Celular deitado: escuta de um lado, botões do outro. */
+@media (max-height: 540px) and (min-width: 560px) {
+  .gv-palco {
+    grid-template-columns: 1fr 1fr;
+    align-content: center;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    min-height: 11rem;
+  }
+  .gv-palco > :is(.gv-dica, .gv-volta) {
+    grid-column: 1 / -1;
+    min-height: 0;
+  }
+  .gv-pronto {
+    gap: 0.5rem;
+    min-height: 11rem;
+  }
+  .gv-papel {
+    height: 7rem;
+  }
+  .gv-onda {
+    height: 3.25rem;
+  }
+  .gv-grava i {
+    width: 4.75rem;
+    height: 4.75rem;
+  }
+}
+@media (max-height: 620px) and (max-width: 559px) {
+  .gv-palco,
+  .gv-pronto {
+    gap: 0.4rem;
+    min-height: 18.5rem;
+  }
+  .gv-onda {
+    height: 3.5rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gv *,
+  .gv {
+    transition-duration: 0.01s;
+  }
+}
