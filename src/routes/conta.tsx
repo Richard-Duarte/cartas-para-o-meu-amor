@@ -2,6 +2,7 @@ import { publicOrigin } from "@/lib/site-url";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { googleAdminStatus } from "@/lib/server/admin-auth";
 import { EsqueletoLista, Esperando, Osso } from "@/components/app/Esqueleto";
+import { useMontou } from "@/components/app/montou";
 import { Segmentado } from "@/components/app/Segmentado";
 import { openConsent } from "@/lib/consent";
 import { CONTACT_EMAIL } from "@/lib/empresa";
@@ -39,6 +40,7 @@ export const Route = createFileRoute("/conta")({
 });
 
 function AccountPage() {
+  const montou = useMontou();
   const { user, isPending } = useCurrentUserState();
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof myProfile>> | null>(null);
   const [copied, setCopied] = useState(false);
@@ -66,7 +68,7 @@ function AccountPage() {
     void myPayouts().then(setPayouts).catch(() => setPayouts([]));
   }, [user]);
 
-  if (isPending) {
+  if (isPending || !montou) {
     return (
       <div className="min-h-dvh">
         <SiteHeader titulo="Conta" />

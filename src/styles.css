@@ -31,11 +31,15 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    scroll-behavior: smooth;
     --header-h: 4.15rem;
     --kb: 0px;
     scroll-padding-top: calc(var(--header-h) + 0.75rem);
     scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom) + var(--kb));
+  }
+
+  /* Só depois de a página acordar: ao recarregar ou voltar, a posição guardada tem de voltar na hora. */
+  html[data-vivo] {
+    scroll-behavior: smooth;
   }
 
   input,

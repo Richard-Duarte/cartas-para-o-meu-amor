@@ -242,7 +242,7 @@ export function SiteHeader({ className, titulo, passo, aoVoltar, fecha }: Props)
                 Tutorial
               </Link>
             )}
-            {isPending ? (
+            {isPending || !mounted ? (
               <span className="inline-block h-8 w-8 animate-pulse rounded-full bg-ink/10" />
             ) : (
               <>

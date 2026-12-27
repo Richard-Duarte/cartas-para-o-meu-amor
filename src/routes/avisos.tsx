@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { marcarLido, useAvisos } from "@/components/app/avisos";
 import { EsqueletoLista } from "@/components/app/Esqueleto";
 import { ListaAvisos } from "@/components/app/ListaAvisos";
+import { useMontou } from "@/components/app/montou";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
@@ -13,8 +14,9 @@ export const Route = createFileRoute("/avisos")({
 
 function AvisosPage() {
   const { user, isPending } = useCurrentUserState();
+  const montou = useMontou();
   const { itens, pronto, novos } = useAvisos(user?.id);
-  if (!isPending && !user) return <RedirectToSignIn next="/avisos" />;
+  if (montou && !isPending && !user) return <RedirectToSignIn next="/avisos" />;
   return (
     <div className="min-h-dvh">
       <SiteHeader titulo="Avisos" />

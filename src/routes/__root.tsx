@@ -46,6 +46,11 @@ function Boot() {
   // Aba aberta antes de um deploy: arquivos antigos somem e o import dinâmico falha.
   useEffect(() => installChunkReload(), []);
   useEffect(() => ligarPressao(), []);
+  // Libera a rolagem suave (styles.css) quando a posição guardada já foi devolvida.
+  useEffect(() => {
+    const t = window.setTimeout(() => (document.documentElement.dataset.vivo = ""), 800);
+    return () => window.clearTimeout(t);
+  }, []);
   // App instalável (Android/iOS): service worker + convite de instalação.
   useEffect(() => bootPwa(), []);
   // Selo "Powered by Netlify" (mobile e web) — só esconde, sem mover o app.
