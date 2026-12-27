@@ -24,6 +24,8 @@ const NECESSARIOS: Row[] = [
   ["grok-auth.session_token e grok-auth.*", "Manter você conectado e proteger o login.", "Enquanto a sessão durar"],
   ["cartas-consentimento", "Lembrar a sua escolha de cookies.", "12 meses"],
   ["Rascunho, endereços favoritos e lista de cartas", "Não perder a carta que você está escrevendo.", "Até você apagar"],
+  ["Fotos e áudios do rascunho (cartas-midia)", "Guardar neste navegador as fotos, as vozes e a música até a carta sair.", "O que não está mais em uso sai depois de 30 dias"],
+  ["Música silenciada (cartas-musica-muda)", "Lembrar que você silenciou a música da carta.", "Até fechar a aba"],
   ["Som, visual do mapa, tutorial e papel já vistos", "Lembrar suas preferências de tela.", "Até você apagar"],
   ["Mercado Pago", "Processar o pagamento e evitar fraude, só na página de pagamento.", "Definido pelo Mercado Pago"],
 ];
@@ -60,7 +62,7 @@ function Tabela({ rows, label }: { rows: Row[]; label: string }) {
 
 function CookiesPage() {
   return (
-    <LegalPage title="Política de Cookies" updated="24 de dezembro de 2026">
+    <LegalPage title="Política de Cookies" updated="27 de dezembro de 2026">
       <p>
         Cookies são pequenos arquivos que o site guarda no seu navegador. Também usamos o armazenamento local do
         navegador, que funciona de um jeito parecido. Aqui tratamos os dois igual.
@@ -74,6 +76,13 @@ function CookiesPage() {
       <h2>Necessários</h2>
       <p>Fazem o site funcionar e por isso não dependem de consentimento.</p>
       <Tabela rows={NECESSARIOS} label="Cookies necessários" />
+
+      <h2>Player do YouTube</h2>
+      <p>
+        Só aparece quando alguém escolhe uma música do YouTube ou abre uma carta que tem uma. Ele vem do YouTube no modo de
+        privacidade (youtube-nocookie.com) e pode guardar dados próprios no navegador. O uso segue a{" "}
+        <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">Política de Privacidade do Google</a>.
+      </p>
 
       <h2>Anúncios e medição</h2>
       <p>
