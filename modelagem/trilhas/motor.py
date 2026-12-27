@@ -18,7 +18,7 @@ hz = lambda p: 440.0 * 2 ** ((np.asarray(p) - 69) / 12)
 
 
 # ---------- amostras ----------
-@lru_cache(maxsize=4000)
+@lru_cache(maxsize=150)
 def amostra(caminho, cents=0.0, dur=12.0):
     """Lê do banco, já em 44,1 kHz e deslocada em altura. Devolve sempre estéreo."""
     x, sr = sf.read(os.path.join(BANCOS, caminho), always_2d=True, dtype="float32")

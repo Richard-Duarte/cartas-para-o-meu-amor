@@ -27,6 +27,8 @@ def medidas(x):
 def instante(b, notas, tempo):
     """Quando o compasso soa de verdade: a média dos ataques daquele tempo (melodia adianta, acorde abre)."""
     q = [n for n in notas if abs(n.b - b) < 1e-3]
+    if q and max(n.t for n in q) - min(n.t for n in q) > 0.06:  # acorde aberto como harpa: vale o começo
+        return min(n.t for n in q)
     return float(np.average([n.t for n in q], weights=[n.v for n in q])) if q else float(tempo(b))
 
 

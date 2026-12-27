@@ -87,7 +87,7 @@ def recorta(notas, ini, fim, para=0.0):
 # ---------- curvas ----------
 def curva(pontos):
     """Curva suave (sem passar do ponto) por uma lista [(batida, valor), ...]."""
-    b, y = map(np.array, zip(*sorted(pontos)))
+    b, y = map(np.array, zip(*sorted(dict(pontos).items())))
     if len(b) == 1:
         return lambda q: np.full_like(np.asarray(q, float), y[0])
     f = PchipInterpolator(b, y)

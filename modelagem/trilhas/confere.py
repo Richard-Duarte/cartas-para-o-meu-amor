@@ -39,11 +39,11 @@ def alturas(m, notas):
         S[i] = A[b].max(0)
     E = np.zeros_like(S)
     for a, d, p, v, *_ in notas:
-        q = (t > a - 0.12) & (t < a + max(d, 0.5) + 1.2)
+        q = (t > a - 0.12) & (t < a + max(d, 0.5) + 3.0)
         for k, w in ((1, 1), (2, 0.6), (3, 0.4), (4, 0.3), (5, 0.25), (6, 0.2), (7, 0.15), (8, 0.15), (9, 0.1), (10, 0.1)):
             j = int(round(p + 12 * np.log2(k))) - 33
             if 0 <= j < len(ps):
-                E[j, q] = np.maximum(E[j, q], w * v)
+                E[j, q] = np.maximum(E[j, q], w * max(v, 60))
     cm = np.array([[S[ps % 12 == c, j].sum() for c in range(12)] for j in range(len(t))])
     ce = np.array([[E[ps % 12 == c, j].sum() for c in range(12)] for j in range(len(t))])
     cor = np.array([np.corrcoef(x, y)[0, 1] if y.max() > 0 and x.max() > 0 else np.nan for x, y in zip(cm, ce)])

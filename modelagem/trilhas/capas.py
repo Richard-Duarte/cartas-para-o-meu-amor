@@ -111,7 +111,75 @@ def noturno():
                  f'<radialGradient id="v" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#83304a"/><stop offset="1" stop-color="#571a2c"/></radialGradient>')
 
 
-TODAS = dict(gymnopedie=gymnopedie, luar=luar, noturno=noturno)
+def canone():
+    ramo = lambda x, y, s: f'<g transform="translate({x},{y}) scale({s},1)"><path d="M0,0 C-40,-60 -46,-130 -14,-200" fill="none" stroke="{FOLHA}" stroke-width="4"/>' + "".join(
+        folha(-22 - 12 * math.sin(i / 5 * 3), -22 - 30 * i, 46, a, FOLHA if i % 2 else FOLHA2) for i in range(6) for a in (-150, -28)) + flor(-14, -204, 17, PAPEL, OURO) + flor(-40, -86, 15, BLUSH, OURO) + "</g>"
+    anel = lambda x, extra="": f'<circle cx="{x}" cy="196" r="62" fill="none" stroke="{OURO}" stroke-width="15" {extra}/><circle cx="{x}" cy="196" r="65" fill="none" stroke="{OUROCLARO}" stroke-width="4" {extra}/>'
+    return monta(f'<rect width="400" height="400" fill="{BLUSH}"/><circle cx="200" cy="200" r="158" fill="{CREME}"/>', [
+        (ramo(196, 372, 2.1) + ramo(204, 372, -2.1), 3), (anel(162), 3), (anel(238), 3),
+        ('<path d="M200,147 A62,62 0 0 1 222.8,182" fill="none" stroke="%s" stroke-width="15"/><path d="M201.7,144.6 A65,65 0 0 1 225.6,181.5" fill="none" stroke="%s" stroke-width="4"/>' % (OURO, OUROCLARO), 0), (coracao(200, 344, 20), 3)])
+
+
+def manha_de_amor():
+    raios = "".join(f'<path d="M200,262 L{200 + 420 * math.cos(a - .075):.0f},{262 + 420 * math.sin(a - .075):.0f} L{200 + 420 * math.cos(a + .075):.0f},{262 + 420 * math.sin(a + .075):.0f} Z" fill="{OUROCLARO}" opacity=".55"/>' for a in [math.pi * (1 + i / 11) for i in range(12)])
+    def passaro(x, y, s, cor, peito):
+        return (f'<g transform="translate({x},{y}) scale({s},{abs(s)})"><path d="M-46,20 L-14,-2 C-10,-26 10,-34 24,-26 L38,-20 L26,-14 C28,8 10,24 -10,20 Z" fill="{cor}"/><path d="M22,-12 C24,6 10,20 -4,19 C4,8 8,-6 22,-12 Z" fill="{peito}"/>'
+                f'<path d="M-24,8 C-12,-8 4,-6 8,2 C-2,14 -14,14 -24,8 Z" fill="{NOITE3}"/><circle cx="20" cy="-20" r="2.4" fill="{PAPEL}"/></g>')
+    galho = f'<path d="M-10,330 C90,300 250,322 410,286" fill="none" stroke="{VINHO}" stroke-width="8" stroke-linecap="round"/>' + "".join(folha(x, y, 40, a, c) for x, y, a, c in [(60, 312, -60, FOLHA), (92, 308, 50, FOLHA2), (300, 306, -52, FOLHA), (336, 300, 48, FOLHA2), (372, 293, -70, FOLHA)]) + flor(34, 312, 17, PAPEL) + flor(352, 288, 17, BLUSH)
+    return monta(f'<rect width="400" height="400" fill="#f7dccb"/>{raios}', [(f'<circle cx="200" cy="262" r="84" fill="{OURO}"/>', 3), (f'<path d="{onda(262, 16, 460, .4)}" fill="{ROSA}"/>', 3), (f'<path d="{onda(312, 12, 330, 2.6)}" fill="{QUEIMADO}"/>', 3),
+                 (galho, 3), (passaro(154, 288, 1.25, NOITE, ROSA) + passaro(252, 288, -1.25, NOITE2, OUROCLARO), 3), (coracao(203, 214, 13), 2)])
+
+
+def entardecer():
+    ceu = '<linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d4560"/><stop offset=".45" stop-color="#dd8f98"/><stop offset=".72" stop-color="#f0c79a"/></linearGradient>'
+    palma = "".join(f'<g transform="translate(330,70) rotate({a})"><path d="M0,0 Q{t * .5},-26 {t},6 Q{t * .5},-6 0,0 Z" fill="{NOITE}"/></g>' for a, t in [(200, 130), (168, 118), (232, 112), (136, 112), (100, 96), (-20, 96), (28, 100), (62, 90)])
+    brilho = "".join(f'<path d="M{190 - w},{y} h{2 * w}" stroke="{OUROCLARO}" stroke-width="5" stroke-linecap="round" opacity="{o}"/>' for y, w, o in [(292, 56, .9), (310, 40, .75), (328, 26, .6), (346, 14, .5)])
+    return monta('<rect width="400" height="400" fill="url(#e)"/><circle cx="190" cy="222" r="112" fill="#f6e3b5" opacity=".22"/>', [(f'<circle cx="190" cy="222" r="78" fill="{OUROCLARO}"/>', 2),
+                 (f'<path d="M-10,276 C20,250 40,150 72,148 C96,150 100,190 116,204 C136,186 160,222 214,276 Z" fill="{VINHO}"/>', 3), (f'<rect x="-5" y="272" width="410" height="140" fill="{NOITE3}"/>{brilho}', 2),
+                 (f'<path d="M322,410 C330,290 338,170 326,68 L338,68 C352,180 350,300 350,410 Z" fill="{NOITE}"/>{palma}', 4), (f'<path d="{onda(372, 7, 420, 1.0)}" fill="{NOITE}"/>', 3)], ceu)
+
+
+def bossa():
+    faixas = []
+    for i in range(4):
+        y = 236 + i * 46
+        cima = " ".join(f"L{x},{y + 17 * math.sin(2 * math.pi * x / 134):.1f}" for x in range(-8, 417, 6))
+        baixo = " ".join(f"L{x},{y + 25 + 17 * math.sin(2 * math.pi * x / 134 + .55):.1f}" for x in range(416, -9, -6))
+        faixas.append(f'<path d="M-8,{y} {cima} {baixo} Z" fill="{NOITE}"/>')
+    sol = "".join(f'<path d="M206,112 L{206 + 84 * math.cos(a):.1f},{112 + 84 * math.sin(a):.1f} A84,84 0 0 1 {206 + 84 * math.cos(a + math.pi / 5):.1f},{112 + 84 * math.sin(a + math.pi / 5):.1f} Z" fill="{QUEIMADO if i % 2 else PAPEL}"/>' for i in range(10) for a in [i * math.pi / 5 + .2])
+    return monta(f'<rect width="400" height="400" fill="#f0c9a4"/><circle cx="60" cy="60" r="24" fill="{OUROCLARO}"/>', [(f'<path d="{onda(216, 17, 134)}" fill="{PAPEL}"/>', 3), ("".join(faixas), 0), (sol + f'<circle cx="206" cy="112" r="7" fill="{OURO}"/>', 5)])
+
+
+def caixinha():
+    fundo = f'<rect width="400" height="400" fill="{BLUSH}"/><circle cx="200" cy="160" r="142" fill="{CREME}" opacity=".7"/>'
+    renda = "".join(f'<circle cx="{98 + 17 * i}" cy="272" r="9" fill="{PAPEL}"/>' for i in range(13))
+    est = "".join(estrela(x, y, r, OURO) for x, y, r in [(70, 92, 12), (330, 80, 13), (104, 40, 7), (300, 34, 7), (44, 176, 7), (358, 170, 8)])
+    manivela = f'<path d="M318,312 h26 v-34 h16" fill="none" stroke="{OURO}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="364" cy="278" r="10" fill="{VINHO}"/>'
+    return monta(fundo + est, [(f'<path d="M96,262 L112,96 Q200,62 288,96 L304,262 Z" fill="{VINHO}"/>', 4), (f'<path d="M118,250 L130,114 Q200,88 270,114 L282,250 Z" fill="{NOITE2}"/>' + "".join(estrela(x, y, 5) for x, y in [(152, 134), (246, 128), (142, 196), (260, 190)]), 0),
+                 (f'<path d="M200,262 V196" stroke="{OURO}" stroke-width="6"/><circle cx="200" cy="254" r="15" fill="{OURO}"/>', 2), (coracao(200, 172, 34, ROSA), 4), (manivela, 2),
+                 (f'<rect x="80" y="262" width="240" height="96" rx="10" fill="{QUEIMADO}"/>', 4), (renda + f'<rect x="80" y="258" width="240" height="13" rx="6" fill="{OURO}"/>', 2), (flor(200, 318, 25, PAPEL) + folha(222, 320, 52, -8, FOLHA2) + folha(178, 320, 52, 188, FOLHA2), 2)])
+
+
+def pedido():
+    raios = "".join(f'<path d="M{200 + 58 * math.cos(a):.0f},{118 + 58 * math.sin(a):.0f} L{200 + r * math.cos(a):.0f},{118 + r * math.sin(a):.0f}" stroke="{OUROCLARO}" stroke-width="5" stroke-linecap="round"/>' for i in range(9) for a in [math.pi * (1.02 + i * .12)] for r in [84 if i % 2 else 98])
+    gema = f'<path d="M172,106 L186,90 H214 L228,106 L200,138 Z" fill="#dfe8f5"/><path d="M186,90 L193,106 L200,138 L172,106 Z" fill="#b9c8e4"/><path d="M193,106 H207 L200,138 Z" fill="#ffffff"/>'
+    pet = "".join(folha(x, y, 26, a, c, .5) for x, y, a, c in [(48, 70, 30, ROSA), (340, 60, 110, QUEIMADO), (62, 196, 80, QUEIMADO), (346, 178, 20, ROSA), (92, 356, -20, ROSA), (318, 366, 200, QUEIMADO)])
+    return monta('<rect width="400" height="400" fill="url(#p)"/>' + raios, [(pet, 2), (f'<rect x="102" y="150" width="196" height="120" rx="30" fill="{NOITE}"/><rect x="118" y="166" width="164" height="100" rx="20" fill="{CREME}"/>', 4),
+                 (f'<circle cx="200" cy="196" r="56" fill="none" stroke="{OURO}" stroke-width="13"/><circle cx="200" cy="196" r="58" fill="none" stroke="{OUROCLARO}" stroke-width="4"/>', 3), (gema, 2),
+                 (f'<path d="M92,246 H308 L298,340 Q296,350 284,350 H116 Q104,350 102,340 Z" fill="{NOITE2}"/><rect x="86" y="238" width="228" height="18" rx="9" fill="{OURO}"/>', 4), (coracao(200, 302, 17, ROSA), 2)],
+                 '<radialGradient id="p" cx=".5" cy=".3" r=".85"><stop offset="0" stop-color="#8b3a50"/><stop offset="1" stop-color="#571a2c"/></radialGradient>')
+
+
+def passeio():
+    roda = lambda x: f'<circle cx="{x}" cy="282" r="56" fill="none" stroke="{NOITE}" stroke-width="8"/>' + "".join(f'<path d="M{x},282 L{x + 52 * math.cos(a):.0f},{282 + 52 * math.sin(a):.0f}" stroke="{OURO}" stroke-width="2"/>' for a in [i * math.pi / 5 for i in range(10)]) + f'<circle cx="{x}" cy="282" r="7" fill="{OURO}"/>'
+    quadro = f'<g fill="none" stroke="{QUEIMADO}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M112,282 L156,204 L250,204 L190,282 Z M156,204 L190,282 M250,204 L282,282"/></g><path d="M150,190 L156,204 M250,204 L242,168 H270" fill="none" stroke="{NOITE}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><path d="M128,186 Q152,176 176,188 Q152,200 128,186 Z" fill="{VINHO}"/>'
+    cesta = flor(286, 160, 19, BLUSH, OURO) + flor(314, 154, 21, PAPEL, OURO) + flor(338, 164, 17, ROSA, OUROCLARO) + folha(300, 168, 34, -110, FOLHA) + f'<path d="M270,172 H354 L342,220 H282 Z" fill="{OURO}"/><path d="M274,188 H350 M278,204 H346" stroke="{OUROCLARO}" stroke-width="3"/>'
+    bal = f'<path d="M112,182 C104,140 96,120 88,102 M116,182 C122,140 128,110 138,84" fill="none" stroke="{TINTA}" stroke-width="1.8" opacity=".6"/>' + coracao(84, 74, 32, QUEIMADO, -8) + coracao(142, 52, 28, ROSA, 8)
+    return monta(f'<rect width="400" height="400" fill="#dbe3ea"/><circle cx="312" cy="78" r="38" fill="{OUROCLARO}"/>', [(f'<path d="{onda(250, 14, 420, 2)}" fill="{FOLHA2}"/>', 3), (f'<path d="{onda(330, 5, 420, .5)}" fill="{CREME}"/>', 3), (bal, 3), (roda(112) + roda(282), 2), (quadro, 2), (cesta, 3)])
+
+
+TINTA = "#1a1410"
+TODAS = {"gymnopedie": gymnopedie, "luar": luar, "noturno": noturno, "canone": canone, "manha-de-amor": manha_de_amor, "entardecer": entardecer, "bossa": bossa, "caixinha": caixinha, "pedido": pedido, "passeio": passeio}
 
 
 if __name__ == "__main__":
