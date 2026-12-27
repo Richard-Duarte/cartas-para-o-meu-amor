@@ -1,0 +1,9 @@
+numpy
+scipy
+numba
+soxr
+soundfile
+mido
+pillow
+cairosvg
+matplotlib

@@ -52,7 +52,7 @@ export async function enviarMidias(ids: string[], conta: string, aoAndar?: (feit
   if (erro) throw erro;
 }
 
-/** Na tela de pagar: começa a subir assim que ela abre; `garantir` espera terminar (ou tenta de novo). */
+/** Começa a subir assim que há carta e conta; `garantir` espera terminar (ou tenta de novo). */
 export function useEnvioDeMidias(carta: Parameters<typeof midiasDaCarta>[0] | null | undefined, conta: string | undefined) {
   const ids = carta ? midiasDaCarta(carta).map((m) => m.id) : [];
   const chave = conta && ids.length ? `${conta}|${ids.join()}` : "";
@@ -64,13 +64,17 @@ export function useEnvioDeMidias(carta: Parameters<typeof midiasDaCarta>[0] | nu
     if (corrida.current?.chave === chave) return corrida.current.p;
     const [dono, lista] = chave.split("|");
     const total = lista.split(",").length;
+    // Trocaram as fotos no meio: o envio anterior não mexe mais no aviso da tela.
+    const vale = () => corrida.current?.chave === chave;
     setEstado({ fase: "enviando", feitas: 0, total });
-    const p = enviarMidias(lista.split(","), dono, (feitas) => setEstado({ fase: "enviando", feitas, total })).then(
-      () => setEstado({ fase: "pronto", feitas: total, total }),
+    const p = enviarMidias(lista.split(","), dono, (feitas) => vale() && setEstado({ fase: "enviando", feitas, total })).then(
+      () => void (vale() && setEstado({ fase: "pronto", feitas: total, total })),
       (e: unknown) => {
-        corrida.current = null;
         const erro = e instanceof Error ? e.message : "Não deu para enviar as fotos.";
-        setEstado((s) => ({ ...s, fase: "erro", erro }));
+        if (vale()) {
+          corrida.current = null;
+          setEstado((s) => ({ ...s, fase: "erro", erro }));
+        }
         throw new Error(erro);
       },
     );
