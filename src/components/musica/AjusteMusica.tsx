@@ -44,6 +44,7 @@ export function AjusteMusica({ som, aberto, contexto, duracaoAlvo, nova, onMudar
   const ouvir = useCallback(async () => {
     const t = tocador.current;
     if (!t) return;
+    soltaSom.current();
     soltaSom.current = tomarSom(() => t.pausar());
     const foi = await t.tocar();
     if (tocador.current === t) setPedeToque(!foi && t.estado() !== "erro");

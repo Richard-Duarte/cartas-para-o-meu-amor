@@ -26,6 +26,14 @@ function comecaMuda() {
   }
 }
 
+function lembraMuda(m: boolean) {
+  try {
+    sessionStorage.setItem(MUDA, m ? "1" : "0");
+  } catch {
+    /* navegação privada */
+  }
+}
+
 /**
  * Música da carta: começa quando ela abre, cala quando um recado de voz ou o vídeo toca, volta depois. Os
  * botões ficam numa barra sempre à vista; o player do YouTube fica no topo da carta, sem nada por cima.
@@ -127,9 +135,12 @@ export default function TocadorCarta({ som, aberta }: Props) {
       (t) => {
         if (morto) return t.destruir();
         tocador.current = t;
-        t.mudo(m);
+        // Mexeu no botão enquanto a música carregava: vale o que está escolhido agora.
+        t.mudo(comecaMuda());
         const mudou = (s: EstadoSom) => {
           setEstado(s);
+          // O botão de som do próprio YouTube também vale.
+          if (t.mudo() !== comecaMuda()) lembraMuda(t.mudo());
           setMudo(t.mudo());
           if (s === "erro") return setMotivo(t.motivo());
           if (s === "tocando") {
@@ -277,11 +288,7 @@ export default function TocadorCarta({ som, aberta }: Props) {
           const m = !mudo;
           tocador.current?.mudo(m);
           setMudo(m);
-          try {
-            sessionStorage.setItem(MUDA, m ? "1" : "0");
-          } catch {
-            /* navegação privada */
-          }
+          lembraMuda(m);
         }}
       >
         {mudo ? <VolumeX size={21} /> : <Volume2 size={21} />}
