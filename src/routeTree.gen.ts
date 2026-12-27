@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcompanharRouteImport } from './routes/acompanhar'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AvisosRouteImport } from './routes/avisos'
 import { Route as ContaRouteImport } from './routes/conta'
 import { Route as CookiesRouteImport } from './routes/cookies'
 import { Route as EntrandoRouteImport } from './routes/entrando'
@@ -40,6 +41,11 @@ const AcompanharRoute = AcompanharRouteImport.update({
 const AdminRoute = AdminRouteImport.update({
   id: '/admin',
   path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AvisosRoute = AvisosRouteImport.update({
+  id: '/avisos',
+  path: '/avisos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContaRoute = ContaRouteImport.update({
@@ -117,6 +123,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acompanhar': typeof AcompanharRouteWithChildren
   '/admin': typeof AdminRoute
+  '/avisos': typeof AvisosRoute
   '/conta': typeof ContaRoute
   '/cookies': typeof CookiesRoute
   '/entrando': typeof EntrandoRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/avisos': typeof AvisosRoute
   '/conta': typeof ContaRoute
   '/cookies': typeof CookiesRoute
   '/entrando': typeof EntrandoRoute
@@ -155,6 +163,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/acompanhar': typeof AcompanharRouteWithChildren
   '/admin': typeof AdminRoute
+  '/avisos': typeof AvisosRoute
   '/conta': typeof ContaRoute
   '/cookies': typeof CookiesRoute
   '/entrando': typeof EntrandoRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/'
     | '/acompanhar'
     | '/admin'
+    | '/avisos'
     | '/conta'
     | '/cookies'
     | '/entrando'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/avisos'
     | '/conta'
     | '/cookies'
     | '/entrando'
@@ -213,6 +224,7 @@ export interface FileRouteTypes {
     | '/'
     | '/acompanhar'
     | '/admin'
+    | '/avisos'
     | '/conta'
     | '/cookies'
     | '/entrando'
@@ -233,6 +245,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcompanharRoute: typeof AcompanharRouteWithChildren
   AdminRoute: typeof AdminRoute
+  AvisosRoute: typeof AvisosRoute
   ContaRoute: typeof ContaRoute
   CookiesRoute: typeof CookiesRoute
   EntrandoRoute: typeof EntrandoRoute
@@ -268,6 +281,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/avisos': {
+      id: '/avisos'
+      path: '/avisos'
+      fullPath: '/avisos'
+      preLoaderRoute: typeof AvisosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conta': {
@@ -389,6 +409,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcompanharRoute: AcompanharRouteWithChildren,
   AdminRoute: AdminRoute,
+  AvisosRoute: AvisosRoute,
   ContaRoute: ContaRoute,
   CookiesRoute: CookiesRoute,
   EntrandoRoute: EntrandoRoute,

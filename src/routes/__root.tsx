@@ -6,7 +6,8 @@ import { useEffect } from "react";
 import { AuthProvider } from "@/lib/auth/provider";
 import { KeyboardLift } from "@/components/layout/KeyboardLift";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
-import { bootCatalog } from "@/lib/catalog";
+import { BarraAbas } from "@/components/app/BarraAbas";
+import { carregarCatalogo } from "@/components/app/catalogo";
 import { shareMeta } from "@/lib/share-meta";
 import { bootPwa } from "@/lib/pwa";
 import { installChunkReload } from "@/lib/chunk-reload";
@@ -37,7 +38,7 @@ const APP_NAME = "Carta para o meu amor";
 
 function Boot() {
   useEffect(() => {
-    void bootCatalog();
+    void carregarCatalogo();
     void pingVisit({ data: window.location.pathname }).catch(() => {});
   }, []);
   // Aba aberta antes de um deploy: arquivos antigos somem e o import dinâmico falha.
@@ -128,6 +129,7 @@ export const Route = createRootRoute({
           <KeyboardLift />
           <Outlet />
           <GlobalFooter />
+          <BarraAbas />
           <AccountGuard />
           <CookieConsent />
         </AuthProvider>

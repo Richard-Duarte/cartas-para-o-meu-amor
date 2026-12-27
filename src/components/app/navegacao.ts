@@ -1,4 +1,4 @@
-import type { AnyRouter } from "@tanstack/react-router";
+import type { AnyRouter, RouterHistory } from "@tanstack/react-router";
 
 /**
  * Troca de tela com cara de app: avançar entra da direita com a de baixo recuando, voltar faz o
@@ -97,7 +97,7 @@ export function ligarNavegacao(router: AnyRouter) {
     },
     true,
   );
-  router.history.subscribe(({ location, action }) => {
+  (router.history as RouterHistory).subscribe(({ location, action }) => {
     historico = action.type !== "PUSH" && action.type !== "REPLACE";
     if (action.type === "PUSH") pilha.length = posicao(location);
     anotar(posicao(location), location.href);

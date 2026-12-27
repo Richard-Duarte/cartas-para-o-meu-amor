@@ -388,6 +388,9 @@ export function SiteHeader({ className, titulo, passo, aoVoltar, fecha }: Props)
           </Link>
         </SignedOut>
         <SignedIn>
+          <Link to="/avisos" style={{ "--i": 3 } as CSSProperties} onClick={() => setOpen(false)}>
+            Avisos
+          </Link>
           <Link to={accountTo} style={{ "--i": 3 } as CSSProperties} onClick={() => setOpen(false)}>
             {accountLabel}
           </Link>
