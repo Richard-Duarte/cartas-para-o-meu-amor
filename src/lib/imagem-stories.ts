@@ -192,11 +192,32 @@ async function arquivo(c: HTMLCanvasElement, nome: string) {
 
 export type Versao = "carta" | "envelope";
 
+/**
+ * O Safari mede a primeira letra de uma linha junto com o fim da linha de cima, e ela sai descolada da palavra.
+ * Com cada palavra no seu próprio `span` a medida é a mesma em todo navegador. Só nesta cópia fora da tela.
+ */
+function separaPalavras(folha: HTMLElement) {
+  const textos = document.createTreeWalker(folha, NodeFilter.SHOW_TEXT);
+  const nos: Text[] = [];
+  while (textos.nextNode()) nos.push(textos.currentNode as Text);
+  for (const no of nos) {
+    const partes = no.data.split(/(\s+)/).map((t) => {
+      if (!t.trim()) return t;
+      const span = document.createElement("span");
+      span.textContent = t;
+      return span;
+    });
+    no.replaceWith(...partes);
+  }
+}
+
 /** A primeira página inteira. `folha` é a carta montada fora da tela (ver ShareLetterFolha). */
 export async function imagemDaCarta(folha: HTMLElement, { para, paginas, insiste }: { para: string; paginas: number; /** segunda tentativa: vai mesmo com foto que não abre, como na tela */ insiste?: boolean }) {
   const passo = fatias();
   await Promise.all([sheetReady(folha, 8000), fontesDaMarca()]);
   if (!insiste && folha.querySelector('img[data-midia]:not([src]), canvas[data-parado]:not([data-parado="pronto"])')) throw new Error("foto não carregou");
+  separaPalavras(folha);
+  await passo(true);
   const m = measureSheet(folha);
   if (m.w < 10 || m.h < 10) throw new Error("folha sem medida");
   await passo(true);
