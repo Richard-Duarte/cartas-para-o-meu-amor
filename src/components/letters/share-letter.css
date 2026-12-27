@@ -1,0 +1,261 @@
+/* Compartilhar a carta: botão da barra e folha com a prévia da imagem. */
+.share-bar .compartilhar-botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  /* Ação principal da barra: linha inteira na grade de duas colunas do celular. */
+  grid-column: 1 / -1;
+  border-color: transparent;
+  background: #b8324f;
+  color: #fff;
+  font-weight: 600;
+}
+.compartilhar-corpo {
+  --alto: clamp(9.5rem, calc(100dvh - 25.5rem), 30rem);
+  display: grid;
+  gap: 0.75rem;
+}
+/* Com os passos à vista a prévia encolhe, para o botão caber sem rolar. */
+.compartilhar-corpo.is-passos {
+  --alto: clamp(7rem, calc(100dvh - 33rem), 22rem);
+}
+.compartilhar-previa {
+  position: relative;
+  justify-self: center;
+  width: calc(var(--alto) * 9 / 16);
+  height: var(--alto);
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #f3e6df;
+  box-shadow: 0 10px 28px rgb(26 20 16 / 0.18);
+}
+.compartilhar-previa[aria-busy="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.65) 50%, transparent 70%);
+  animation: compartilhar-brilho 1.3s linear infinite;
+}
+@keyframes compartilhar-brilho {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+.compartilhar-previa img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  -webkit-touch-callout: default;
+  user-select: auto;
+  animation: compartilhar-surge 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+@keyframes compartilhar-surge {
+  from { opacity: 0; transform: scale(0.97); }
+}
+.compartilhar-erro {
+  display: grid;
+  place-content: center;
+  gap: 0.75rem;
+  height: 100%;
+  padding: 0.75rem;
+  text-align: center;
+}
+.compartilhar-erro button,
+.compartilhar-voltar {
+  min-height: 2.75rem;
+  color: #a62845;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.compartilhar-lado {
+  display: grid;
+  align-content: start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+.compartilhar-versao {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.2rem;
+  padding: 0.2rem;
+  border-radius: 1rem;
+  background: rgb(26 20 16 / 0.07);
+}
+.compartilhar-versao button {
+  min-height: 2.75rem;
+  border-radius: 0.85rem;
+  font-weight: 600;
+}
+.compartilhar-versao button[aria-pressed="true"] {
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(26 20 16 / 0.16);
+}
+.compartilhar-nota,
+.compartilhar-dica {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 0.88rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.compartilhar-dica {
+  min-height: 1.35em;
+  color: var(--color-ink);
+}
+.compartilhar-redes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+.compartilhar-rede {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 3.5rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 1rem;
+  color: #fff;
+  font-weight: 600;
+  line-height: 1.15;
+  text-align: left;
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s;
+}
+.compartilhar-rede svg {
+  flex: none;
+}
+.compartilhar-rede small {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.compartilhar-rede.is-instagram {
+  background: linear-gradient(100deg, #7a35b8, #c22a72 55%, #c8421f);
+}
+.compartilhar-rede.is-facebook {
+  background: #1467d8;
+}
+.compartilhar-outros {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 0.5rem;
+}
+.compartilhar-outros button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.25rem;
+  min-height: 3.75rem;
+  border-radius: 1rem;
+  background: rgb(26 20 16 / 0.05);
+  font-size: 0.82rem;
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.2s;
+}
+.compartilhar-rede:active,
+.compartilhar-outros button:active {
+  transform: scale(0.97);
+}
+.compartilhar-rede:disabled,
+.compartilhar-outros button:disabled {
+  opacity: 0.45;
+}
+.compartilhar :is(button, a):focus-visible {
+  outline: 3px solid #a62845;
+  outline-offset: 2px;
+}
+.compartilhar-passos {
+  display: grid;
+  gap: 0.6rem;
+}
+.compartilhar-passos h3 {
+  font-size: 1.15rem;
+  outline: none;
+}
+.compartilhar-passos p {
+  margin: 0;
+}
+.compartilhar-passos ol {
+  display: grid;
+  gap: 0.35rem;
+  padding-left: 1.3rem;
+  list-style: decimal;
+}
+.compartilhar-salva svg {
+  display: inline;
+  margin-right: 0.2rem;
+  vertical-align: -0.15em;
+}
+.compartilhar-abrir {
+  display: grid;
+  place-items: center;
+  min-height: 3rem;
+  border-radius: 1rem;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-weight: 600;
+}
+/* A carta montada só para ser medida: largura de celular em qualquer tela. */
+.compartilhar-molde {
+  position: fixed;
+  top: 0;
+  left: -2000px;
+  width: 400px;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Janela larga ou celular deitado: prévia de um lado, escolhas do outro. */
+@media (min-width: 720px) {
+  .compartilhar-corpo,
+  .compartilhar-corpo.is-passos {
+    --alto: clamp(12rem, calc(100dvh - 10rem), 25rem);
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  .compartilhar-nota,
+  .compartilhar-dica {
+    text-align: left;
+  }
+  .compartilhar-redes {
+    grid-template-columns: 1fr;
+  }
+  .compartilhar-rede {
+    justify-content: flex-start;
+    padding-inline: 1rem;
+  }
+}
+@media (min-width: 720px) and (max-height: 500px) {
+  .compartilhar .folha-caixa {
+    width: min(44rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 1rem);
+  }
+  .compartilhar .folha-corpo {
+    padding-bottom: 1rem;
+  }
+  .compartilhar-corpo,
+  .compartilhar-corpo.is-passos {
+    --alto: clamp(12rem, calc(100dvh - 6.5rem), 25rem);
+  }
+  .compartilhar-lado {
+    gap: 0.5rem;
+  }
+  .compartilhar-redes {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .compartilhar-previa::after,
+  .compartilhar-previa img {
+    animation: none !important;
+  }
+  .compartilhar-rede,
+  .compartilhar-outros button {
+    transition: none;
+  }
+}
+@media print {
+  .compartilhar-molde {
+    display: none;
+  }
+}
