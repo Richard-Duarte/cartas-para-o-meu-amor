@@ -85,7 +85,7 @@ function equilibra(g: Pincel, palavras: string[], n: number, espaco: number): st
 
 /** Texto composto e pintado uma vez, pronto para aparecer com movimento. */
 export function bloco(q: Quadro, chave: string, texto: string, e: Escrita): Bloco {
-  return q.cofre.conta(`bloco:${chave}:${texto}`, () => {
+  const medidas = q.cofre.conta(`bloco:${chave}:${texto}`, () => {
     const g = (regua ??= pincel(novaTela(4, 4)));
     const base = 100;
     const esp = (e.espaco ?? 0) * base;
@@ -120,29 +120,32 @@ export function bloco(q: Quadro, chave: string, texto: string, e: Escrita): Bloc
     });
     // Cada linha numa faixa só dela: a haste de uma não aparece antes da hora junto com a outra.
     const faixa = corpo * 1.5 + (e.aura ? corpo * e.aura[1] * 2 : 0);
-    const c = q.cofre.tela(`letras:${chave}:${texto}`, w, faixa * linhas.length, (p) => {
-      p.font = `${corpo}px "${familia(e.fonte)}", serif`;
-      p.textBaseline = "middle";
-      p.fillStyle = typeof e.cor === "string" ? e.cor : e.cor(p, w, h);
-      const pinta = () => {
-        linhas.forEach((l, i) => {
-          const y = (i + 0.5) * faixa;
-          if (!e.espaco) p.fillText(l.texto, l.x, y);
-          else [...l.texto].forEach((letra, j) => p.fillText(letra, l.x + l.letras[j].x, y));
-        });
-      };
-      if (e.aura) {
-        p.save();
-        p.shadowColor = e.aura[0];
-        p.shadowBlur = corpo * e.aura[1] * q.k;
-        p.shadowOffsetY = corpo * (e.aura[2] ?? 0) * q.k;
-        pinta();
-        p.restore();
-      }
-      pinta();
-    });
-    return { c, w, h, margem, faixa, corpo, linhas };
+    return { w, h, margem, faixa, corpo, linhas };
   });
+  // A tela é pedida a cada quadro: o cofre pode ter jogado a antiga fora para caber outra.
+  const { w, h, faixa, corpo, linhas } = medidas;
+  const c = q.cofre.tela(`letras:${chave}:${texto}`, w, faixa * linhas.length, (p) => {
+    p.font = `${corpo}px "${familia(e.fonte)}", serif`;
+    p.textBaseline = "middle";
+    p.fillStyle = typeof e.cor === "string" ? e.cor : e.cor(p, w, h);
+    const pinta = () => {
+      linhas.forEach((l, i) => {
+        const y = (i + 0.5) * faixa;
+        if (!e.espaco) p.fillText(l.texto, l.x, y);
+        else [...l.texto].forEach((letra, j) => p.fillText(letra, l.x + l.letras[j].x, y));
+      });
+    };
+    if (e.aura) {
+      p.save();
+      p.shadowColor = e.aura[0];
+      p.shadowBlur = corpo * e.aura[1] * q.k;
+      p.shadowOffsetY = corpo * (e.aura[2] ?? 0) * q.k;
+      pinta();
+      p.restore();
+    }
+    pinta();
+  });
+  return { ...medidas, c };
 }
 
 /**

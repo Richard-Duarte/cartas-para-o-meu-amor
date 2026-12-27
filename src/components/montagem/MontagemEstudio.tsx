@@ -53,8 +53,9 @@ export default function MontagemEstudio({ valor, onChange, nomes, onFechar }: Pr
   const pode = m.fotos.length >= min;
 
   useEffect(() => {
-    guardada = m.fotos.length ? m : null;
-  }, [m]);
+    // Só o que ainda não foi para a carta: o vídeo pronto de uma carta não reaparece na próxima.
+    guardada = !valor && m.fotos.length ? m : null;
+  }, [m, valor]);
 
   const muda = useCallback((p: Partial<Montagem>) => setM((x) => ({ ...x, ...p })), []);
   const mudaFoto = useCallback((id: string, p: Partial<FotoMontagem>) => setM((x) => ({ ...x, fotos: x.fotos.map((f) => (f.id === id ? { ...f, ...p } : f)) })), []);
