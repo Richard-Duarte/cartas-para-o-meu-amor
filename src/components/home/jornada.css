@@ -192,6 +192,8 @@
 @media (min-aspect-ratio: 1/1) and (min-height: 521px) and (max-height: 700px) { .bilhete { padding: 1.5rem 1.7rem 1.35rem; } .bilhete-extra { margin-top: 0.8rem; } .esperas { gap: 0.12rem; } .fila img { width: 2.4rem; height: 2.4rem; } }
 
 .depois-da-viagem { display: flow-root; }
+.clothesline[data-longe] :is(.clothesline-card, .clothesline-arrow) { animation-play-state: paused; }
+
 /* —— celular e tablet: um deslize, uma cena ——
    Cada cartão é uma página de verdade: segue o dedo pela rolagem do próprio navegador, sem depender de script,
    e o encaixe deixa passar uma por vez. O cenário fica preso atrás; o script só diz qual cartão está aberto. */

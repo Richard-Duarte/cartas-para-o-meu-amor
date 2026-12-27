@@ -7,6 +7,7 @@
 // Sai com código 1 se algo falhar. `--json` guarda os números; `--antes` mostra os de outra rodada ao lado.
 // `quadros` mede tempo de quadro: rode sozinho na máquina. `webkit` pede WebKitWebDriver em WEBKIT_DRIVER (ex.: http://127.0.0.1:4777).
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { CAPITULOS } from "../src/components/mundo/capitulos.js";
@@ -387,7 +388,7 @@ async function blocoMesa() {
   }
   for (const id of ["cat", "plane", "pigeon", "fim"]) {
     await o.p.locator(`[data-parada="${id}"]`).click(); await dorme(600); await assenta(o, await quantos(o));
-    const r = await o.p.evaluate((x) => ({ aberta: document.querySelector(".trecho[data-aberto]")?.id, aqui: document.querySelector(".trilho [aria-current]")?.dataset.parada }), id);
+    const r = await o.p.evaluate((x) => ({ aberta: document.querySelector(".trecho[data-aberto]")?.id, aqui: document.querySelector(".trilho [aria-current]")?.dataset.parada }));
     anota("computador", `trilho: ${id}`, `${r.aberta}, marcado ${r.aqui}`, r.aberta === `parada-${id}` && r.aqui === id, id);
   }
   await vaiPara(o, 0); await o.p.locator(".trecho-inicio .abertura-demo").focus();
@@ -418,8 +419,17 @@ async function blocoSecoes() {
 }
 
 // ---------- WebKit (motor do Safari) ----------
-/** WebKitGTK não tem dedo: aqui a roda faz os deslizes. `(pointer: coarse)` é trocado na página para valer a versão do celular. */
+/** WebKitGTK não rola com dedo, e a roda do WebDriver não aciona o encaixe nem numa página mínima. Aqui quem anda é o teclado, que passa
+ *  pelo encaixe do motor: confere paradas, cartões e erros, NÃO a inércia do dedo no iPhone. Um repasse local troca `(pointer: coarse)` para valer a versão do celular. */
 async function blocoWebkit() {
+  const repasse = createServer(async (q, a) => {
+    try {
+      const x = await fetch(new URL(q.url, URL_BASE), { headers: { accept: q.headers.accept ?? "*/*" } }), tipo = x.headers.get("content-type") ?? "";
+      const corpo = Buffer.from(await x.arrayBuffer());
+      a.writeHead(x.status, { "content-type": tipo }).end(/css|javascript|html/.test(tipo) ? corpo.toString().replaceAll(/\(pointer:\s*coarse\)/g, "(min-width: 1px)") : corpo);
+    } catch { a.writeHead(502).end(); }
+  });
+  await new Promise((k) => repasse.listen(0, "127.0.0.1", k));
   const base = process.env.WEBKIT_DRIVER || "http://127.0.0.1:4777";
   const r = async (m, c, d) => (await (await fetch(base + c, { method: m, body: d ? JSON.stringify(d) : undefined })).json()).value;
   const s = await r("POST", "/session", { capabilities: { alwaysMatch: { "webkitgtk:browserOptions": { binary: process.env.WEBKIT_BIN || "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser", args: ["--automation"] } } } });
@@ -427,36 +437,34 @@ async function blocoWebkit() {
   const P = `/session/${s.sessionId}`, js = (f, ...a) => r("POST", `${P}/execute/sync`, { script: `return (${f})(...arguments)`, args: a });
   try {
     await r("POST", `${P}/window/rect`, { width: W, height: H });
-    await r("POST", `${P}/url`, { url: URL_BASE });
-    await dorme(6000);
+    await r("POST", `${P}/url`, { url: `http://127.0.0.1:${repasse.address().port}/` });
+    await dorme(9000);
     const versao = `WebKit ${s.capabilities?.browserVersion ?? ""}`;
-    await js(() => {
-      window.__erros = []; addEventListener("error", (e) => window.__erros.push(e.message));
-      const troca = (l) => { for (const x of l) { if (x.media?.mediaText.includes("pointer: coarse")) x.media.mediaText = "all"; if (x.cssRules) troca(x.cssRules); } };
-      for (const f of document.styleSheets) { try { troca(f.cssRules); } catch { /* folha de fora */ } }
-      // a página lê a mesma regra pelo matchMedia: avisa que agora é toque
-      window.__regraDeToque?.();
-    });
+    await js(() => { window.__erros = []; addEventListener("error", (e) => window.__erros.push(e.message)); });
     await js(sonda, CAPITULOS); await dorme(1500);
     const modo = await js(() => getComputedStyle(document.documentElement).scrollSnapType);
     anota(versao, "encaixe reconhecido", modo, /y mandatory/.test(modo), "y mandatory");
     const cenaW = () => js(() => window.__rol.cena());
-    const roda = (dy, n) => r("POST", `${P}/actions`, { actions: [{ type: "wheel", id: "roda", actions: Array.from({ length: n }, () => ({ type: "scroll", x: 180, y: 420, deltaX: 0, deltaY: dy, duration: 0, origin: "viewport" })) }] });
+    const aperta = (k, n = 1) => r("POST", `${P}/actions`, { actions: [{ type: "key", id: "tecla", actions: Array.from({ length: n }, () => [{ type: "keyDown", value: k }, { type: "keyUp", value: k }, { type: "pause", duration: 700 }]).flat() }] });
     for (let i = 0; i <= ULTIMA; i++) { // cada parada repousa no lugar exato
       await js((k) => window.scrollTo({ top: window.__rol.topos()[k], behavior: "instant" }), i); await dorme(500);
       const c = await cenaW(); if (c.i !== i || c.erro > 1.5) anota(versao, `parada ${NOMES[i]}`, `${NOMES[c.i]}, ${c.erro} px`, false, "no lugar");
     }
     anota(versao, "12 paradas conferidas", "sim");
+    let certos = 0;
     const andou = [], erro = [], recuos = [], tempos = [], parados = [];
-    for (const [dy, de] of [[90, 3], [-90, 4], [260, 5], [-260, 6], [500, 7], [-500, 8]]) {
+    for (const [nome, k, dy, de] of [["seta baixo", "\uE015", 1, 3], ["seta cima", "\uE013", -1, 4], ["PageDown", "\uE00F", 1, 5], ["PageUp", "\uE00E", -1, 6], ["seta baixo", "\uE015", 1, 9], ["seta cima", "\uE013", -1, 1]]) {
       await js((k) => window.scrollTo({ top: window.__rol.topos()[k], behavior: "instant" }), de); await dorme(900);
       const [n, t] = await js(() => [window.__rol.q.length, performance.now()]);
-      const er = await roda(dy, 1); if (er?.error) throw new Error(`roda: ${er.message}`);
+      const er = await aperta(k); if (er?.error) throw new Error(`tecla: ${er.message}`);
       await dorme(2600);
       const c = await cenaW(), q = await js((k) => window.__rol.q.slice(k), n), m = leMovimento(q, t);
+      if (c.abertas[0] !== c.i || c.i - de !== dy) console.log(`  ${nome}: ${NOMES[de]} -> ${NOMES[c.i]}, cartão ${NOMES[c.abertas[0]] ?? "nenhum"}`);
+      certos += c.abertas[0] === c.i;
       andou.push((c.i - de) * Math.sign(dy)); erro.push(c.erro); recuos.push(m.recuos); tempos.push(m.pagina); parados.push(m.parados);
     }
-    anota(versao, "cenas por giro da roda", andou.join(" "), andou.every((x) => x === 1), "1 em todos");
+    anota(versao, "cenas por tecla (setas e PageUp/Down)", andou.join(" "), andou.every((x) => x === 1), "1 em todas");
+    anota(versao, "o cartão da cena abre", `${certos} de 6`, certos === 6, "6 de 6");
     anota(versao, "alvo certo (pior erro, px)", +Math.max(...erro).toFixed(1), Math.max(...erro) < 2, "< 2");
     anota(versao, "recuos", recuos.reduce((a, b) => a + b, 0), recuos.every((x) => !x), "0");
     anota(versao, "tempo até assentar (mediana / pior)", `${Math.round(mediana(tempos))} / ${Math.round(Math.max(...tempos))} ms`, Math.max(...tempos) < 1500, "< 1500 ms");
@@ -466,7 +474,7 @@ async function blocoWebkit() {
     anota(versao, "seções: fica onde a pessoa parou (px)", Math.abs(livre - seq), Math.abs(livre - seq) < 2, "0");
     const er = await js(() => window.__erros); anota(versao, "erros na página", er.length, !er.length, "0");
     if (FOTOS) { mkdirSync(FOTOS, { recursive: true }); await js(() => window.scrollTo({ top: window.__rol.topos()[8], behavior: "instant" })); await dorme(1500); writeFileSync(join(FOTOS, "webkit.png"), Buffer.from(await r("GET", `${P}/screenshot`), "base64")); }
-  } finally { await r("DELETE", P); }
+  } finally { await r("DELETE", P); repasse.close(); }
 }
 
 // ---------- fim ----------

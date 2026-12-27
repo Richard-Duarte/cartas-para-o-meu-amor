@@ -400,6 +400,10 @@ export function conduzJornada(raiz: HTMLElement) {
   });
 
   raiz.dataset.viva = "";
+  // O varal, lá embaixo, balança 28 papéis: longe da tela ele descansa, senão cada quadro da viagem paga por isso.
+  const varal = document.querySelector<HTMLElement>(".clothesline");
+  const olhaVaral = new IntersectionObserver(([e]) => varal?.toggleAttribute("data-longe", !e.isIntersecting), { rootMargin: "200px" });
+  if (varal) olhaVaral.observe(varal);
   mede();
   if (toque) marcaPasso();
   vigia.observe(raiz);
@@ -430,6 +434,8 @@ export function conduzJornada(raiz: HTMLElement) {
     for (const t of ["wheel", "keydown", "pointerdown"] as const) window.removeEventListener(t, aoMexer);
     html.style.scrollSnapType = "";
     delete raiz.dataset.viva;
+    olhaVaral.disconnect();
+    varal?.removeAttribute("data-longe");
     delete w.__viagem;
     desistir();
   };
