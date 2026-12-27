@@ -132,7 +132,8 @@ export function ligarNavegacao(router: AnyRouter) {
     const de = router.stores.resolvedLocation.get() as Tela | undefined;
     const sentido = de && !(historico && gesto) ? qualSentido(de, router.latestLocation, historico) : null;
     historico = gesto = porBotao = false;
-    if (!sentido || document.visibilityState !== "visible") return trocar();
+    // Menos movimento: a tela troca direto, sem segurar o toque enquanto uma animação termina.
+    if (!sentido || document.visibilityState !== "visible" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return trocar();
 
     if (typeof document.startViewTransition !== "function") {
       // Navegador sem essa API: a tela nova só chega (app.css anima o <main>), sem esperar nada.
