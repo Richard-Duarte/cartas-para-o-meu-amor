@@ -44,7 +44,11 @@ async function carrega(src: string) {
 
 /** Matiz que manda na arte e se ela é escura. Arte quase sem cor fica com o rosa da marca. */
 function tomDe(arte: CanvasImageSource): Tom {
-  const [, g] = tela(24, 32);
+  const amostra = document.createElement("canvas");
+  amostra.width = 24;
+  amostra.height = 32;
+  // Fica na memória comum: ler os pontos não espera a placa de vídeo, que pode estar ocupada com o 3D.
+  const g = amostra.getContext("2d", { willReadFrequently: true }) as Pincel;
   g.drawImage(arte, 0, 0, 24, 32);
   const p = g.getImageData(0, 0, 24, 32).data;
   const caixas = Array.from({ length: 24 }, () => ({ peso: 0, h: 0, s: 0 }));
@@ -115,23 +119,16 @@ function pintaFundo(g: Pincel, arte: CanvasImageSource, aw: number, ah: number, 
   g.fillRect(0, 0, LARGURA, ALTURA);
 }
 
-/** Creme ou tinta: o que lê melhor sobre o que já está pintado naquela faixa. */
-function corDoTexto(g: Pincel, y: number) {
-  const [, q] = tela(8, 2);
-  q.drawImage(g.canvas, 140, y - 60, LARGURA - 280, 120, 0, 0, 8, 2);
-  const p = q.getImageData(0, 0, 8, 2).data;
-  let l = 0;
-  for (let i = 0; i < p.length; i += 4) l += (0.2126 * (p[i] / 255) ** 2.2 + 0.7152 * (p[i + 1] / 255) ** 2.2 + 0.0722 * (p[i + 2] / 255) ** 2.2) / (p.length / 4);
-  return l > 0.2 ? "#2a1712" : "#fff8f0";
-}
+/** Creme sobre fundo escuro, tinta sobre fundo claro. */
+const corDoTexto = (tom: Tom) => (tom.escuro ? "#fff8f0" : "#2a1712");
 
 /** Fontes do site usadas no desenho. Sem rede, o canvas usa a reserva e a imagem sai do mesmo jeito. */
 const fontesDaMarca = () =>
   Promise.all(['600 90px "Fraunces"', 'italic 500 46px "Fraunces"', '500 54px "Cormorant Garamond"', "600 29px Figtree"].map((f) => document.fonts?.load(f, SITE_NAME).catch(() => null)));
 
 /** Marca discreta: o envelope do logo, o nome e o endereço do site. */
-function pintaMarca(g: Pincel, y: number) {
-  const cor = corDoTexto(g, y);
+function pintaMarca(g: Pincel, y: number, tom: Tom) {
+  const cor = corDoTexto(tom);
   const k = 0.95;
   g.save();
   g.fillStyle = g.strokeStyle = cor;
@@ -216,9 +213,9 @@ export async function imagemDaCarta(folha: HTMLElement, { para, paginas, insiste
   const [liso, gl] = tela(w, h);
   drawPaper(gl, papel, w, h);
   await passo(true);
-
+  const tom = tomDe(papel);
+  await passo(true);
   const [c, g] = tela(LARGURA, ALTURA);
-  const tom = tomDe(liso);
   pintaFundo(g, liso, w, h, tom);
   await passo(true);
   const centro = TOPO + 20 + max.h / 2;
@@ -267,7 +264,7 @@ export async function imagemDaCarta(folha: HTMLElement, { para, paginas, insiste
     g.restore();
     await passo(true);
   }
-  pintaMarca(g, PE - 74);
+  pintaMarca(g, PE - 74, tom);
   await passo(true);
   return arquivo(c, nomeDoArquivo("carta", para));
 }
@@ -285,7 +282,9 @@ export async function imagemDoEnvelope({ para, envelopeId, sealId, chegou, anima
   // Envelope e selo viram uma objeto só, para a sombra ser uma também.
   const [objeto, p] = tela(envelope.naturalWidth, envelope.naturalHeight);
   p.drawImage(envelope, 0, 0);
-  const tom = tomDe(objeto);
+  await passo(true);
+  const tom = tomDe(envelope);
+  await passo(true);
   if (envelopeId === "azulejo") {
     // A etiqueta deste envelope é onde vão os nomes: aqui ela leva um coração.
     p.fillStyle = "#3565ab";
@@ -308,12 +307,12 @@ export async function imagemDoEnvelope({ para, envelopeId, sealId, chegou, anima
       p.fillText(letra, 603 + d, y + d);
     }
   }
+  await passo(true);
   const [c, g] = tela(LARGURA, ALTURA);
   pintaFundo(g, envelope, envelope.naturalWidth, envelope.naturalHeight, tom);
   await passo(true);
 
-  const cor = corDoTexto(g, 430);
-  g.fillStyle = cor;
+  g.fillStyle = corDoTexto(tom);
   g.textAlign = "center";
   const titulo = chegou ? "Chegou uma carta" : "Tem uma carta a caminho";
   let px = 100;
@@ -332,7 +331,7 @@ export async function imagemDoEnvelope({ para, envelopeId, sealId, chegou, anima
   comSombra(g, tom, () => g.drawImage(objeto, -w / 2, -h / 2, w, h));
   g.restore();
   await passo(true);
-  pintaMarca(g, PE - 74);
+  pintaMarca(g, PE - 74, tom);
   await passo(true);
   return arquivo(c, nomeDoArquivo("envelope", para));
 }

@@ -116,7 +116,7 @@ export default function ShareLetterFolha({ carta, chegou, onFechar }: { carta: L
   return (
     <>
       <Folha aberta onFechar={onFechar} titulo="Compartilhar" className="compartilhar">
-        <div className="compartilhar-corpo">
+        <div className={passos ? "compartilhar-corpo is-passos" : "compartilhar-corpo"}>
           <div className="compartilhar-previa" aria-busy={!arquivo && !imagem.erro}>
             {imagem.url ? (
               <img key={imagem.url} src={imagem.url} alt={versao === "carta" ? "Prévia da imagem com a primeira página da carta" : "Prévia da imagem com o envelope fechado"} />
@@ -142,7 +142,7 @@ export default function ShareLetterFolha({ carta, chegou, onFechar }: { carta: L
             ) : null}
             <p className="compartilhar-nota">
               {versao === "carta"
-                ? "As palavras da carta aparecem na imagem: quem vir consegue ler."
+                ? "As palavras aparecem: quem vir consegue ler."
                 : podeCarta
                   ? "Nenhuma palavra da carta aparece."
                   : "Nenhuma palavra da carta aparece. Ela só pode ser mostrada depois de chegar."}

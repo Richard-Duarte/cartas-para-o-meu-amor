@@ -16,6 +16,10 @@
   display: grid;
   gap: 0.75rem;
 }
+/* Com os passos à vista a prévia encolhe, para o botão caber sem rolar. */
+.compartilhar-corpo.is-passos {
+  --alto: clamp(7rem, calc(100dvh - 33rem), 22rem);
+}
 .compartilhar-previa {
   position: relative;
   justify-self: center;
@@ -203,7 +207,8 @@
 }
 /* Janela larga ou celular deitado: prévia de um lado, escolhas do outro. */
 @media (min-width: 720px) {
-  .compartilhar-corpo {
+  .compartilhar-corpo,
+  .compartilhar-corpo.is-passos {
     --alto: clamp(12rem, calc(100dvh - 10rem), 25rem);
     grid-template-columns: auto minmax(0, 1fr);
     gap: 1.25rem;
@@ -218,6 +223,25 @@
   .compartilhar-rede {
     justify-content: flex-start;
     padding-inline: 1rem;
+  }
+}
+@media (min-width: 720px) and (max-height: 500px) {
+  .compartilhar .folha-caixa {
+    width: min(44rem, calc(100vw - 2rem));
+    max-height: calc(100dvh - 1rem);
+  }
+  .compartilhar .folha-corpo {
+    padding-bottom: 1rem;
+  }
+  .compartilhar-corpo,
+  .compartilhar-corpo.is-passos {
+    --alto: clamp(12rem, calc(100dvh - 6.5rem), 25rem);
+  }
+  .compartilhar-lado {
+    gap: 0.5rem;
+  }
+  .compartilhar-redes {
+    grid-template-columns: 1fr 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {
