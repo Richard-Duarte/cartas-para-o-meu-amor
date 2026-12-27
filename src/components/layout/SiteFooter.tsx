@@ -20,6 +20,7 @@ export function SiteFooter() {
           <Link to="/termos">Termos de Uso</Link>
           <Link to="/privacidade">Privacidade</Link>
           <Link to="/cookies">Cookies</Link>
+          <Link to="/creditos">Créditos</Link>
           <button type="button" onClick={openConsent}>
             Preferências de cookies
           </button>

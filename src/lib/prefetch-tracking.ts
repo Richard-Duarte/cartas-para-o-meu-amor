@@ -66,6 +66,9 @@ export function initialTileUrls(from: Geo, to: Geo, max = 16): string[] {
   return urls;
 }
 
+/** Mensageiros que andam: só eles têm o arquivo da passada em public/models. */
+const TEM_PASSADA = new Set<string>(["horse", "donkey", "dog", "cat", "turtle"]);
+
 export function prefetchTracking(opts: { messengerId: MessengerId; from?: Geo; to?: Geo }) {
   if (typeof window === "undefined") return;
   idle(() => {
@@ -85,13 +88,15 @@ export function prefetchTracking(opts: { messengerId: MessengerId; from?: Geo; t
           l.setResponseType(type);
           l.load(url, () => resolve(), undefined, () => resolve());
         });
-      await load(`/models/${aid}.glb?v=4`, "arraybuffer");
+      await load(`/models/${aid}.glb?v=5`, "arraybuffer");
       await Promise.all([
         load("/draco/draco_wasm_wrapper.js", "text"),
         load("/draco/draco_decoder.wasm", "arraybuffer"),
         // eyes/gait são lidos com fetch(): basta o cache HTTP.
         fetch(`/models/${aid}_eyes.json`, { priority: "low" } as RequestInit).catch(() => undefined),
-        fetch(`/models/${aid}_gait.json`, { priority: "low" } as RequestInit).catch(() => undefined),
+        // quem voa não tem passada: pedir o arquivo dava 404 no console
+        TEM_PASSADA.has(aid) &&
+          fetch(`/models/${aid}_gait.json`, { priority: "low" } as RequestInit).catch(() => undefined),
       ]);
       // O céu fotográfico só entra no nível mais alto.
       const { qualidade } = await import("@/lib/qualidade.js");

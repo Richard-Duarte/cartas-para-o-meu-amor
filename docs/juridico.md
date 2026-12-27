@@ -26,13 +26,16 @@ O [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2013/
 2. **Registros de acesso** (Marco Civil, art. 15): guarda por 6 meses. A hospedagem guarda o suficiente no plano contratado?
 3. **Carta anônima**: o fluxo de denúncia e a entrega de dados sob ordem judicial estão adequados?
 4. **Dados fora do Brasil** (Vercel, Supabase, Meta, TikTok): os contratos dos fornecedores têm as cláusulas da ANPD?
-5. **Nota fiscal e regime tributário** da venda digital.
+5. **Fotos, vozes e músicas de terceiros:** a declaração de direitos e permissão nos Termos (item 6) basta, também com crianças nas fotos?
+6. **Nota fiscal e regime tributário** da venda digital.
 
 ## 4. Licenças para conferir antes de vender
 
 - **Mapa:** as ruas vêm da Esri. Uso comercial costuma pedir conta ArcGIS. O relevo (Terrain Tiles, na AWS) é aberto e pede crédito, que já aparece no mapa.
 - **Endereços:** o Nominatim público do OpenStreetMap tem limite de uso e não serve para volume alto.
 - **Letras:** Google Fonts, com licença aberta.
+- **Trilhas da casa:** créditos obrigatórios em `/creditos`; origem e licenças em `docs/trilhas.md`.
+- **YouTube:** a música usa o player oficial, à vista, com links para os [Termos do YouTube](https://www.youtube.com/t/terms) e a política do Google. **Risco aberto:** as [políticas para desenvolvedores](https://developers.google.com/youtube/terms/developer-policies) proíbem cobrar para assistir a um vídeo no player incorporado. Os R$ 2 da música, quando ela é do YouTube, podem cair aí: decida com o advogado, ou deixe essa opção grátis.
 - **Modelos 3D e sons:** guarde os comprovantes de origem e licença.
 
 ## 5. Consentimento de cookies

@@ -1,0 +1,36 @@
+.cartao-capa {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.surpresa-texto .cartao-titulo {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.cartao-tirar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 1.25rem;
+  border-top: 1px solid var(--color-line);
+  color: #b5304f;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.cartao-pronto {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 999px;
+  background: #b5304f;
+  color: #fff;
+  font-weight: 600;
+}
+.cartao-pronto:disabled {
+  opacity: 0.7;
+}

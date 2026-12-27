@@ -22,7 +22,7 @@
 
 .delivery-preview .eyebrow {
   margin: 0;
-  color: var(--rose);
+  color: #b4365a;
   font-size: 13px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -178,20 +178,20 @@
 
 .delivery-preview .hint {
   margin: 6px 0 0;
-  color: var(--rose);
+  color: #b4365a;
   font-size: 20px;
   font-style: italic;
   animation: delivery-pulse 2s infinite;
 }
 
 .delivery-preview .hint.dim {
-  color: #9b8a7b;
+  color: #75655a;
   animation: none;
 }
 
 @keyframes delivery-pulse {
   50% {
-    opacity: 0.45;
+    opacity: 0.8;
   }
 }
 
@@ -461,12 +461,9 @@
   .delivery-preview .btn {
     flex: 1 1 100%;
   }
-  .delivery-preview .mute {
-    width: 40px;
-    height: 40px;
-  }
   .delivery-preview .hint {
-    font-size: 15px;
+    font-size: 16px;
+    line-height: 1.35;
   }
   .delivery-preview .letter {
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
@@ -712,8 +709,9 @@
 
 .delivery-preview .map-retry {
   display: inline-block;
-  margin-top: 8px;
-  padding: 0;
+  min-height: 44px;
+  margin-top: 0;
+  padding: 0 4px;
   border: 0;
   background: none;
   color: var(--rose);
@@ -911,4 +909,15 @@
 .delivery-preview .stage-card > .mute { top: 12px; right: 12px; bottom: auto; left: auto; }
 .delivery-preview .receber { min-height: 44px; margin: 10px auto 0; padding: 10px 22px; }
 .delivery-preview .receber[hidden] { display: none; }
+/* depois da entrega vira o carinho de quem usa teclado: só aparece com foco */
+.delivery-preview .receber.so-teclado:not(:focus-visible) { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
 .delivery-preview .is-pousando :is(.map-ui, .pino-vivo, .credito-vivo, .mute) { opacity: 0 !important; transition: opacity 0.3s; pointer-events: none; }
+/* telefone deitado: animal, dica e botão cabem juntos abaixo do cabeçalho */
+@media (orientation: landscape) and (min-width: 500px) and (max-height: 500px) {
+  .delivery-preview .stage-card, .delivery-preview .env-card { padding: 8px 12px 10px; }
+  .delivery-preview .stage-card .eyebrow, .delivery-preview .env-card .eyebrow { display: none; }
+  .delivery-preview .stage-card h2, .delivery-preview .env-card h2 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; }
+  .delivery-preview .arrival .stage { height: min(50vh, 280px); }
+  .delivery-preview .arrival .hint { margin-top: 4px; font-size: 16px; line-height: 1.25; }
+  .delivery-preview .receber { margin-top: 4px; padding: 6px 20px; }
+}

@@ -16,7 +16,7 @@ export const Route = createFileRoute("/termos")({
 function TermsPage() {
   const mail = <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>;
   return (
-    <LegalPage title="Termos de Uso" updated="24 de dezembro de 2026">
+    <LegalPage title="Termos de Uso" updated="27 de dezembro de 2026">
       <p>
         Estes Termos de Uso regem o uso do site Carta para o meu amor (cartas-para-o-meu-amor.vercel.app e
         cartaparaomeuamor.com.br). Ao criar uma conta, escrever, enviar, receber ou responder uma carta, você declara
@@ -27,7 +27,7 @@ function TermsPage() {
       <h2>1. O serviço</h2>
       <ul>
         <li>
-          O Carta para o meu amor permite escrever uma carta digital (texto, fotos, adesivos, papel, envelope, selo e efeito de abertura escolhidos) e enviá-la a
+          O Carta para o meu amor permite escrever uma carta digital (texto, fotos, adesivos, carrossel, recado de voz, música, vídeo de fotos, papel, envelope, selo e efeito de abertura escolhidos) e enviá-la a
           outra pessoa por um <strong>mensageiro virtual</strong>, como pombo-correio, cegonha, cisne, cavalo, jegue,
           cachorro, gato, tartaruga ou avião.
         </li>
@@ -123,12 +123,33 @@ function TermsPage() {
         prejuízo de comunicar as autoridades quando a lei exigir. Para denunciar uma carta, escreva para {mail}.
       </p>
 
+      <h3>Fotos, vozes, vídeos e músicas</h3>
+      <ul>
+        <li>
+          Ao colocar uma foto, uma voz ou uma música na carta, você declara que tem o direito de usá-la e a permissão de quem
+          aparece ou fala nela. Com crianças e adolescentes, use só com a autorização dos responsáveis e com todo o cuidado.
+        </li>
+        <li>
+          Conteúdo ofensivo, íntimo sem consentimento ou ilegal pode ser removido, e a carta pode ser bloqueada.
+        </li>
+        <li>
+          O vídeo de fotos que você baixa é para uso pessoal. As trilhas da casa podem ficar gravadas nele; a autoria está nos{" "}
+          <Link to="/creditos">créditos</Link>.
+        </li>
+        <li>
+          <strong>Música do YouTube:</strong> toca no player do próprio YouTube, que fica à vista na carta e pode mostrar
+          anúncios. Ao usar ou ouvir uma música de lá, você concorda com os{" "}
+          <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos de Serviço do YouTube</a>. O vídeo é
+          de quem o publicou: se for retirado ou bloqueado, a música para de tocar na carta, e isso não depende de nós.
+        </li>
+      </ul>
+
       <h3>Moderação e bloqueio de contas</h3>
       <ul>
         <li>
           Para garantir a segurança, prevenir abusos e cumprir a lei, a nossa equipe pode ler e guardar o conteúdo das
-          cartas (texto, imagens e comentários), inclusive das anônimas, quando houver denúncia, suspeita de uso
-          indevido ou ordem legal. Cada leitura feita pela equipe fica registrada.
+          cartas (texto, imagens, vozes, vídeos, músicas e comentários), inclusive das anônimas, quando houver pedido de ajuda,
+          denúncia, suspeita de uso indevido ou ordem legal. Cada leitura feita pela equipe fica registrada.
         </li>
         <li>
           Uma conta que viole estes termos pode ser <strong>bloqueada</strong>. Quem é bloqueado vê o motivo ao entrar
@@ -148,7 +169,7 @@ function TermsPage() {
       <h2>7. Preços e pagamento</h2>
       <ul>
         <li>
-          O preço depende do mensageiro e dos adicionais escolhidos (papel, envelope, selo, efeito de abertura, carta anônima, agendamento). Ele aparece no
+          O preço depende do mensageiro e dos adicionais escolhidos (papel, envelope, selo, efeito de abertura, música, vídeo de fotos, carrossel, carta anônima, agendamento). Ele aparece no
           carrinho antes do pagamento, em reais e com centavos. Uma mudança de preço vale só para cartas novas: a carta já
           enviada mantém o valor pago.
         </li>
@@ -208,7 +229,7 @@ function TermsPage() {
           texto e dados.
         </li>
         <li>
-          O texto que você escreve continua seu. Você nos dá uma licença limitada para guardar, exibir e entregar a carta
+          O texto, as fotos e as vozes que você coloca na carta continuam seus. Você nos dá uma licença limitada para guardar, exibir e entregar a carta
           a quem você escolheu, só para prestar o serviço. Não publicamos suas cartas.
         </li>
       </ul>
