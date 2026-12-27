@@ -40,6 +40,11 @@ function volumeObedece() {
   return obedece;
 }
 
+/** Depois de uma ligação o iPhone dorme o AudioContext, e a música que passa por ele fica muda: acorda antes de tocar. */
+export function acordarSeUsa() {
+  if (!volumeObedece()) void acordarContexto();
+}
+
 /** Um décimo de segundo de silêncio (WAV), para o primeiro toque. */
 let vazio = "";
 function silencio() {
