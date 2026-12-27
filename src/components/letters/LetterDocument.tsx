@@ -1,6 +1,7 @@
 import type React from "react";
 import { ANONYMOUS_MODE } from "@/lib/anonymous-mode";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { BotaoCompartilhar } from "@/components/letters/ShareLetter";
 import { BlocoVivo } from "@/components/midia/BlocoVivo";
 import { FotoDaCarta } from "@/components/midia/FotoDaCarta";
 import type { Montagem, Som } from "@/lib/midia";
@@ -77,11 +78,6 @@ export function LetterDocument({
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [canShare, setCanShare] = useState(false);
-
-  useEffect(() => {
-    setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
-  }, []);
 
   async function download() {
     const node = packRef.current;
@@ -111,19 +107,6 @@ export function LetterDocument({
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
-    }
-  }
-
-  async function nativeShare() {
-    if (!shareHref || !navigator.share) return;
-    try {
-      await navigator.share({
-        title: "Carta para o meu amor",
-        text: shareText,
-        url: shareHref,
-      });
-    } catch {
-      /* cancelled */
     }
   }
 
@@ -250,6 +233,7 @@ export function LetterDocument({
       {replyHref ? <ReplyButton href={replyHref} /> : null}
       {showActions ? (
         <div className="share-bar letter-actions">
+          <BotaoCompartilhar />
           {allowDownload ? (
             <button type="button" className="letter-download" disabled={downloading} onClick={() => void download()}>
               {downloading ? "Preparando…" : "Baixar carta"}
@@ -269,11 +253,6 @@ export function LetterDocument({
             <a href={wa} target="_blank" rel="noreferrer">
               WhatsApp
             </a>
-          ) : null}
-          {shareHref && canShare ? (
-            <button type="button" onClick={() => void nativeShare()}>
-              Compartilhar
-            </button>
           ) : null}
         </div>
       ) : null}
