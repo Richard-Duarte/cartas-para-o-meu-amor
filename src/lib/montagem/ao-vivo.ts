@@ -7,7 +7,8 @@ import { carregaFontes } from "./letras";
 import { pinta, roteiro } from "./pinta";
 import type { Acervo } from "./quadro";
 
-const TIPOS = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+// H.264 sempre que houver: um MP4 com VP9 dentro não abre no iPhone.
+const TIPOS = ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4;codecs=avc1.42E01F,opus", "video/mp4;codecs=avc1.42E01F", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
 
 export async function aoVivo(m: Montagem, acervo: Acervo, pcm: Pcm | null, sinal: AbortSignal, aoAndar: (parte: number) => void): Promise<{ blob: Blob; W: number; H: number }> {
   const tipo = typeof MediaRecorder === "undefined" ? undefined : TIPOS.find((t) => MediaRecorder.isTypeSupported(t));

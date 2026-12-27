@@ -21,6 +21,8 @@ import {
   adminUserList,
 } from "@/lib/server/admin-panel";
 import { cn } from "@/lib/utils";
+import { AnexosCarta } from "./AnexosCarta";
+import { anexosDaCarta, anexosParaZip } from "./anexos";
 
 type ListRow = Awaited<ReturnType<typeof adminUserList>>[number];
 type Detail = Awaited<ReturnType<typeof adminUserDetail>>;
@@ -310,14 +312,15 @@ function UserPage({ userId, onBack }: { userId: string; onBack: () => void }) {
             }
           }
         }
+        const extras = await anexosParaZip(anexosDaCarta(l, pages), folder, entries);
         const text = pagesPlainText(pages);
         entries.push({ name: `${folder}/carta.json`, data: JSON.stringify(full, null, 2) });
         entries.push({
           name: `${folder}/texto.txt`,
-          data: `De: ${l.from_name}${l.anonymous ? " (anônima)" : ""} <${full.sender?.email ?? "?"}>\nPara: ${l.to_name}\nData: ${fmtDate(String(l.started_at))}\n\n${text}\n${full.replies.map((r) => `\n— Comentário (${fmtDate(r.created_at)}): ${r.body}`).join("")}\n`,
+          data: `De: ${l.from_name}${l.anonymous ? " (anônima)" : ""} <${full.sender?.email ?? "?"}>\nPara: ${l.to_name}\nData: ${fmtDate(String(l.started_at))}\n\n${text}\n${full.replies.map((r) => `\n— Comentário (${fmtDate(r.created_at)}): ${r.body}`).join("")}\n${extras.texto}`,
         });
         index.push(
-          `<article><h2>${esc(String(l.from_name))} → ${esc(String(l.to_name))}</h2><p class="m">${esc(fmtDate(String(l.started_at)))} · ${l.anonymous ? "anônima · " : ""}${esc(getMessenger(String(l.messenger_id)).name)} · id ${ids[i]}</p><pre>${esc(text)}</pre>${imgs.map((src) => `<img src="${folder}/${src}">`).join("")}</article>`,
+          `<article><h2>${esc(String(l.from_name))} → ${esc(String(l.to_name))}</h2><p class="m">${esc(fmtDate(String(l.started_at)))} · ${l.anonymous ? "anônima · " : ""}${esc(getMessenger(String(l.messenger_id)).name)} · id ${ids[i]}</p><pre>${esc(text)}</pre>${imgs.map((src) => `<img src="${folder}/${src}">`).join("")}${extras.arquivos.map((a) => (a.tipo === "foto" ? `<img src="${folder}/${a.nome}" title="${esc(a.papel)}">` : `<p class="m">${esc(a.papel)}<br><audio controls src="${folder}/${a.nome}"></audio></p>`)).join("")}${extras.texto ? `<pre class="m">${esc(extras.texto.trim())}</pre>` : ""}</article>`,
         );
       }
       const who = d.user.name || d.user.email || userId;
@@ -730,6 +733,7 @@ function LetterModal({
                 pages={pages}
               />
             </div>
+            <AnexosCarta anexos={anexosDaCarta(l, pages)} nomes={{ de: String(l.from_name), para: String(l.to_name) }} />
             {full?.replies.length ? (
               <section className="mt-6">
                 <h3 className="font-display text-xl">Comentários</h3>

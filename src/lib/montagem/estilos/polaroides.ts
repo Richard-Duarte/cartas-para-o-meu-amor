@@ -101,7 +101,7 @@ function cena(q: Quadro, i: number) {
   // A câmera freia e os cartões ainda balançam.
   const solta = t - c.de - 0.1;
   const balanco = (solta > 0 ? 0.075 * Math.exp(-1.5 * solta) * Math.sin(solta * 4.6) : 0) + (solta <= 0 ? 0.05 * trecho(t, c.de - ANTES, c.de) * trecho(solta, 0, -0.3) : 0) + onda(t, 5, acaso(i)) * 0.007;
-  const revela = i ? suave(trecho(t, c.de - 0.35, c.de + 0.75)) : suave(trecho(t, 0.1, 1.5));
+  const revela = i ? suave(trecho(t, c.de - 0.35, c.de + 0.75)) : 0.5 + 0.5 * suave(trecho(t, 0, 1.4));
   const pendura = (f: number, y: number, w: number, h: number, dx: number, giro: number, n: number, texto: string, grande = false) =>
     solto(g, () => {
       g.translate(x + dx, cordaY(x + dx, y, VAO) + 4);

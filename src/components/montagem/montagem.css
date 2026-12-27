@@ -585,10 +585,21 @@
   border-radius: 12px;
   background: #000;
 }
-@media (max-width: 30rem) {
+.me-previa.com-youtube .me-tela {
+  flex: 0 1 10rem;
+  height: auto;
+  align-self: flex-start;
+}
+/* Sem largura para os dois lado a lado. */
+@media (max-width: 22rem) {
   .me-previa.com-youtube {
     flex-direction: column;
     align-items: center;
+  }
+  .me-previa.com-youtube .me-tela {
+    flex: none;
+    width: 7rem;
+    align-self: center;
   }
 }
 .me-lado {
@@ -644,7 +655,8 @@
   display: none;
 }
 .me-estilo {
-  flex: 0 0 8.25rem;
+  flex: 0 0 6.6rem;
+  align-self: flex-start;
   scroll-snap-align: start;
   text-align: left;
   font-size: 0.82rem;
@@ -798,6 +810,14 @@
   .me-tela {
     height: min(calc(100dvh - 13rem), 40rem);
     min-height: 12rem;
+  }
+  .me-estilos {
+    flex-wrap: wrap;
+    margin: 0;
+    padding-inline: 0.3rem;
+  }
+  .me-estilo {
+    flex-basis: 8.25rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

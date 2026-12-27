@@ -35,7 +35,21 @@ function ceu(q: Quadro, alto: number, sobe: number) {
   g.fillStyle = c;
   g.fillRect(0, 0, LARG, ALT);
   // Via láctea.
-  for (let i = 0; i < 9; i++) poeLuz(q, i % 2 ? "150,130,235" : "90,130,230", 80 + i * 125, 1500 - i * 150 + ((sobe * 0.1) % 200), 380, 0.13 + 0.03 * onda(t, 11, i * 0.13));
+  const via = q.cofre.tela(
+    "via-lactea",
+    LARG,
+    ALT + 400,
+    (v) => {
+      const d = { ...q, g: v };
+      for (let i = 0; i < 9; i++) poeLuz(d, i % 2 ? "150,130,235" : "90,130,230", 80 + i * 125, 1600 - i * 150, 380, 0.15);
+    },
+    Math.min(1, 0.25 / q.k),
+  );
+  solto(g, () => {
+    g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.86 + 0.14 * onda(t, 11);
+    g.drawImage(via, 0, -200 + 100 * Math.sin(sobe / 1900), LARG, ALT + 400);
+  });
   [[1, 260, 2.6, 0.08], [2, 120, 3.8, 0.2], [3, 34, 5.6, 0.42]].forEach(([n, qt, tam, par]) => {
     const y = (sobe * par + t * 5 * par) % ALT;
     const e = estrelas(q, n, qt, tam);

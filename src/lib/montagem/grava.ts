@@ -1,5 +1,5 @@
 /** Grava a montagem em MP4 (H.264 + AAC) quadro a quadro. Serve na tela e no worker, sem saber onde está. */
-import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio, canEncodeVideo } from "mediabunny";
+import { AudioSample, AudioSampleSource, BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeVideo } from "mediabunny";
 import type { Montagem } from "../midia";
 import { getEstilo } from "./estilos";
 import { carregaFontes } from "./letras";
@@ -13,7 +13,7 @@ export type Gravado = { dados: ArrayBuffer; W: number; H: number };
 
 /** Tamanhos em ordem de preferência: o aparelho fica com o maior que consegue. */
 const TAMANHOS = [
-  { W: 1080, bitrate: 7_000_000 },
+  { W: 1080, bitrate: 6_000_000 },
   { W: 720, bitrate: 3_800_000 },
   { W: 540, bitrate: 2_400_000 },
 ];
@@ -23,7 +23,9 @@ export class SemGravador extends Error {}
 
 export async function grava(p: PedidoGrava, op: { sinal: AbortSignal; aoAndar: (parte: number) => void; traduzAac: () => Promise<void> }): Promise<Gravado> {
   await carregaFontes(getEstilo(p.m.estilo).fontes);
-  if (p.pcm && !(await canEncodeAudio("aac", { numberOfChannels: p.pcm.canais.length, sampleRate: p.pcm.taxa, quality: new Quality({ bitrate: AUDIO }) }))) await op.traduzAac();
+  // Sempre o mesmo gravador de AAC: o de cada aparelho atrasa o som de um jeito (medimos 55 ms no WebKit),
+  // e o nosso põe a batida no quadro certo. O do aparelho fica de reserva.
+  if (p.pcm) await op.traduzAac().catch((err) => console.warn("[vídeo] AAC", err));
   let falha: unknown;
   for (const { W, bitrate } of TAMANHOS) {
     const H = (W * ALT) / LARG;

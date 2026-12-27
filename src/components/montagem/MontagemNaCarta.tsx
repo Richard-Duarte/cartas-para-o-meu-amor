@@ -64,7 +64,7 @@ export default function MontagemNaCarta({ montagem, nomes, podeBaixar }: Props) 
 
   return (
     <section className="mc" ref={caixa} data-letter-ui="video" aria-label="Vídeo de fotos">
-      <p className="mc-selo">{nomes.de ? `${nomes.de} fez um vídeo para você` : "Um vídeo para você"}</p>
+      <p className="mc-selo">{nomes.de && !/^você$/i.test(nomes.de.trim()) ? `${nomes.de} fez um vídeo para você` : "Um vídeo para você"}</p>
       <button type="button" className="mc-cartaz" data-pronta={pronta || undefined} aria-label={`Ver o vídeo${montagem.titulo ? ` ${montagem.titulo}` : ""}, ${relogio(dura)}`} onClick={() => setAberto("video")}>
         <canvas ref={tela} aria-hidden="true" />
         <span className="mc-play" aria-hidden="true">
