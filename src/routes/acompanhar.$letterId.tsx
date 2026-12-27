@@ -128,7 +128,7 @@ function TrackPage() {
       });
   }, [letterId, user, isPending, refresh]);
 
-  if (isPending) {
+  if (isPending && letter === undefined) {
     return (
       <div className="min-h-dvh">
         <SiteHeader />
@@ -136,7 +136,7 @@ function TrackPage() {
       </div>
     );
   }
-  if (!user && letterId !== "demo" && !PUBLIC_TRACKING) {
+  if (!isPending && !user && letterId !== "demo" && !PUBLIC_TRACKING) {
     return <RedirectToSignIn next={`/acompanhar/${letterId}`} />;
   }
 
