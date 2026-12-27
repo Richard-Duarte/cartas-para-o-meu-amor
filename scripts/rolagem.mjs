@@ -388,7 +388,7 @@ async function blocoMesa() {
   }
   for (const id of ["cat", "plane", "pigeon", "fim"]) {
     await o.p.locator(`[data-parada="${id}"]`).click(); await dorme(600); await assenta(o, await quantos(o));
-    const r = await o.p.evaluate((x) => ({ aberta: document.querySelector(".trecho[data-aberto]")?.id, aqui: document.querySelector(".trilho [aria-current]")?.dataset.parada }));
+    const r = await o.p.evaluate(() => ({ aberta: document.querySelector(".trecho[data-aberto]")?.id, aqui: document.querySelector(".trilho [aria-current]")?.dataset.parada }));
     anota("computador", `trilho: ${id}`, `${r.aberta}, marcado ${r.aqui}`, r.aberta === `parada-${id}` && r.aqui === id, id);
   }
   await vaiPara(o, 0); await o.p.locator(".trecho-inicio .abertura-demo").focus();
