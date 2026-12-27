@@ -39,7 +39,7 @@ export function criarChegada(p) {
   }
   const poeira = (pos, n, f = 1) => { for (let i = 0; i < n; i++) { const a = R(0, 2 * PI), v = V(Math.cos(a) * R(0.15, 0.5) * f, R(0.05, 0.28) * f, Math.sin(a) * R(0.15, 0.5) * f); voador(p.PT.dust, { pos: pos.clone().add(V(R(-0.08, 0.08), 0.03, R(-0.08, 0.08))), vida: R(0.8, 1.6), tam: R(0.09, 0.16), op: 0.6, cor: 0xe0c49c, move: (s, t, dt) => { v.multiplyScalar(1 - 1.8 * dt); s.position.addScaledVector(v, dt); s.scale.setScalar(s.scale.x + dt * 0.16); } }); } };
   /** Treme a câmera por cima do que ela já faz. */
-  const treme = (f, seg) => { let i = 0; const u = V(); segue((dt) => { camera.position.sub(u); i += dt; if (i > seg) return false; const k = f * (1 - i / seg) ** 2; u.set(Math.sin(i * 61) * k, Math.sin(i * 79 + 1) * k, Math.sin(i * 53 + 2) * k * 0.4); camera.position.add(u); }); };
+  const treme = (f, seg) => { let i = 0; const u = V(); segue((dt) => { camera.position.sub(u); i += dt; if (i > seg) return false; const k = f * 0.7 * Math.min(1, i / 0.06) * (1 - i / seg) ** 2; u.set(Math.sin(i * 31) * k, Math.sin(i * 43) * k, Math.sin(i * 27) * k * 0.4); camera.position.add(u); }); };
   /** Chama `f` a cada `cm` andados até `fim` segundos. */
   const rastro = (passo, fim, f) => { let ult = null, n = 0; segue(() => { if (passou() > fim) return false; const q = raiz(); if (!ult) ult = q.clone(); if (Math.hypot(q.x - ult.x, q.z - ult.z) >= passo) { f(q, Math.atan2(q.x - ult.x, q.z - ult.z), n++); ult.copy(q); } }); };
   const flor = (x, z, y, s, cor, espera) => at(espera, () => {
@@ -73,7 +73,7 @@ export function criarChegada(p) {
     // pousa rente à água e deixa um rastro dourado aberto em V
     cisne() {
       entra([-0.55, 0.2, 2.35], [0, 0.2, -0.3], D * 1.05);
-      let ac = 0; segue((dt) => { const t = passou(); if (t > D * 0.95) return false; ac += dt; const q = raiz(); while (ac > 0.028) { ac -= 0.028; for (const l of [-1, 1]) { const vx = l * R(0.14, 0.3); voador(luz(), { pos: V(q.x + l * R(0.05, 0.14), 0.012, q.z - R(0.02, 0.3)), vida: R(2.2, 3.6), tam: R(0.035, 0.09), luzinha: true, cor: 0xffc65c, move: (s, i, dt) => { s.position.x += vx * Math.exp(-i * 0.7) * dt; s.position.z -= 0.24 * Math.exp(-i * 0.6) * dt; s.position.y = 0.012 + Math.sin(i * 5 + vx * 90) * 0.006; } }); } if (Math.random() < 0.25) brilho(V(q.x, 0.1, q.z), 1); } });
+      let ac = 0; segue((dt) => { const t = passou(); if (t > D * 0.95) return false; ac += dt; const q = raiz(); while (ac > 0.028) { ac -= 0.028; for (const l of [-1, 1]) { const vx = l * R(0.14, 0.3); voador(luz(), { pos: V(q.x + l * R(0.05, 0.14), 0.012, q.z - R(0.02, 0.3)), vida: R(2.2, 3.6), tam: R(0.03, 0.07), luzinha: true, op: 0.32, cor: 0xffb53c, move: (s, i, dt) => { s.position.x += vx * Math.exp(-i * 0.7) * dt; s.position.z -= 0.24 * Math.exp(-i * 0.6) * dt; s.position.y = 0.012 + Math.sin(i * 5 + vx * 90) * 0.006; } }); } if (Math.random() < 0.25) brilho(V(q.x, 0.1, q.z), 1); } });
       for (let i = 0; i < 9; i++) at(D * (0.22 + i * 0.075), () => { const q = raiz(); p.onda(q.x, q.z, 0.004, 0.12, 2.6); if (i < 4) decalque(luz(), V(q.x, 0.008, q.z), 0.9 + i * 0.2, 0, 2.6, 0xe08a2a, 0.2); });
       at(D * 0.3, () => { for (let i = 0; i < 26; i++) { const a = R(0, 2 * PI), v = V(Math.cos(a) * 0.55, R(0.5, 1.15), Math.sin(a) * 0.55); voador(p.PT.splash, { pos: V(0, 0.03, -0.1), vida: 0.95, tam: R(0.03, 0.06), move: (s, t, dt) => { v.y -= 2.6 * dt; s.position.addScaledVector(v, dt); } }); } });
     },

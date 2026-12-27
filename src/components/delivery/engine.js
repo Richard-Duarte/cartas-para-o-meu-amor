@@ -161,6 +161,14 @@ for (const cl of gltf.animations) for (const tr of cl.tracks) { const v = tr.val
   for (let k = 0; k < c; k++) v[k] = 2 * v[c + k] - v[2 * c + k];
   if (c === 4 && /quaternion/.test(tr.name)) { const l = Math.hypot(v[0], v[1], v[2], v[3]) || 1; for (let k = 0; k < 4; k++) v[k] /= l; } }
 const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
+// Trechos da chegada em que uma pose gravada fora do lugar dava um tranco (o impulso e a queda do salto do gato, o rabo do
+// cachorro): média das poses vizinhas, entrando e saindo aos poucos. [começo, fim, quais ossos]
+for (const [ini, fim, ossos] of { cat: [[2.58, 2.98, /./], [3.18, 3.5, /./]], dog: [[1.62, 1.88, /./], [3.4, 3.74, /Tail/]] }[AID] || []) for (const tr of (clips.Arrive || { tracks: [] }).tracks) {
+  if (!ossos.test(tr.name) || /morphTarget/.test(tr.name)) continue; const T = tr.times, v = tr.values, c = v.length / T.length, o = v.slice(), q = c === 4;
+  for (let i = 1; i < T.length - 1; i++) { const f = Math.min(1, (T[i] - ini) / 0.08, (fim - T[i]) / 0.08); if (f <= 0) continue; const m = new Float32Array(c); let soma = 0;
+    for (let k = 0; k < T.length; k++) { const p = Math.exp(-(((T[k] - T[i]) / 0.045) ** 2)); if (p < 0.02) continue; let d = 1; if (q) { d = 0; for (let j = 0; j < 4; j++) d += o[k * 4 + j] * o[i * 4 + j]; d = d < 0 ? -1 : 1; } for (let j = 0; j < c; j++) m[j] += o[k * c + j] * p * d; soma += p; }
+    let l = 0; for (let j = 0; j < c; j++) { v[i * c + j] = o[i * c + j] * (1 - f) + (m[j] / soma) * f; l += v[i * c + j] ** 2; } if (q) { l = Math.sqrt(l) || 1; for (let j = 0; j < 4; j++) v[i * 4 + j] /= l; } }
+}
 const ESCOLHA = options.escolha || {}; const carregados = [];
 /** Ajuste fino do envelope em cada animal: metade da carta dentro da bolsa. No cavalo a carta do modelo ficava dentro do corpo, atrás da alça. */
 const VESTE = { horse: { desce: 0.5, afasta: 0.47, lado: -1.28 }, donkey: { desce: 0.5, afasta: -0.06 } };
@@ -609,7 +617,7 @@ function startArrival(opts) {
   idleA = perch.act('Idle_Wait');
   if (reduced || (opts && opts.quiet)) { idleA.play(); stageState = 'waiting'; return; }
   unlock();
-  const a = perch.act('Arrive', true); a.play(); stageState = 'arriving'; curClip = a;
+  const a = perch.act('Arrive', true); a.play(); perch.mixer.update(0); stageState = 'arriving'; curClip = a;
   play('arrive', 0.75);
   at(0.25, () => play('arrive', 0.55));
   const D = clipDur('Arrive');
