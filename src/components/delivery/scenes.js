@@ -34,9 +34,9 @@ function speckle(g, w, h, base, cols, n, smin, smax, a0 = 0.05, a1 = 0.22) {
   g.globalAlpha = 1;
 }
 const grassTex = (base = '#97ab78', cols = ['#8aa06c', '#a3b585', '#86996a', '#b0bd8c', '#7f9466']) => canvasTex(512, 512, (g, w, h) => speckle(g, w, h, base, cols, 3200, 4, 26, 0.04, 0.16), 14);
-const strawTex = () => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#d6bf86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { g.strokeStyle = ['#c3a768', '#e4d1a0', '#b39657', '#cbb177'][i % 4]; g.globalAlpha = 0.55; g.lineWidth = R(0.6, 1.6); const x = R(0, w), y = R(0, h), a = R(-0.5, 0.5); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 8, y + R(-3, 3), x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.stroke(); } }, 1);
 const _texMemo = new Map(); const memoTex = (k, f) => { if (!_texMemo.has(k)) _texMemo.set(k, f()); return _texMemo.get(k); };
-const barkTex = () => memoTex('bark', () => canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#8a6c55'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.strokeStyle = i % 2 ? '#74583f' : '#9b7d63'; g.globalAlpha = 0.45; g.lineWidth = R(2, 6); g.beginPath(); const x = R(0, w); g.moveTo(x, 0); g.bezierCurveTo(x + R(-10, 10), h / 3, x + R(-10, 10), h * 2 / 3, x + R(-6, 6), h); g.stroke(); } }, 1));
+const strawTex = () => memoTex('palha', () => canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#d6bf86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 1400; i++) { g.strokeStyle = ['#c3a768', '#e4d1a0', '#b39657', '#cbb177'][i % 4]; g.globalAlpha = 0.55; g.lineWidth = R(0.6, 1.6); const x = R(0, w), y = R(0, h), a = R(-0.5, 0.5); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 8, y + R(-3, 3), x + Math.cos(a) * 20, y + Math.sin(a) * 20); g.stroke(); } }, 1));
+const barkTex = () => memoTex('bark', () => canvasTex(128, 256, (g, w, h) => { g.fillStyle = '#9a7a60'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.strokeStyle = i % 2 ? '#7f6048' : '#b1917a'; g.globalAlpha = 0.45; g.lineWidth = R(2, 6); g.beginPath(); const x = R(0, w); g.moveTo(x, 0); g.bezierCurveTo(x + R(-10, 10), h / 3, x + R(-10, 10), h * 2 / 3, x + R(-6, 6), h); g.stroke(); } }, 1));
 const woodTex = (base) => memoTex('wood' + base, () => canvasTex(64, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); for (let i = 0; i < 26; i++) { g.strokeStyle = i % 2 ? 'rgba(60,35,20,.18)' : 'rgba(255,240,220,.12)'; g.lineWidth = R(1, 3); g.beginPath(); const x = R(0, w); g.moveTo(x, 0); g.bezierCurveTo(x + R(-4, 4), h / 3, x + R(-4, 4), 2 * h / 3, x, h); g.stroke(); } }, 1));
 // path with soft, noisy, transparent edges + pebbles
 const pathTex = () => canvasTex(256, 512, (g, w, h) => {
@@ -51,21 +51,22 @@ const pathTex = () => canvasTex(256, 512, (g, w, h) => {
 }, 1);
 
 export function softTex(kind) {
-  return canvasTex(128, 128, (g, w, h) => {
+  return memoTex('macia' + kind, () => canvasTex(128, 128, (g, w, h) => {
     if (kind === 'heart') { g.fillStyle = '#f08aa3'; g.beginPath(); g.moveTo(64, 108); g.bezierCurveTo(10, 70, 14, 22, 52, 26); g.bezierCurveTo(60, 28, 64, 36, 64, 40); g.bezierCurveTo(64, 36, 68, 28, 76, 26); g.bezierCurveTo(114, 22, 118, 70, 64, 108); g.fill(); return; }
     if (kind === 'star') { const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,240,1)'); gr.addColorStop(0.15, 'rgba(255,236,170,.9)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(255,255,255,.95)'; g.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 10 : 60; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.fill(); return; }
     if (kind === 'petal') { g.fillStyle = '#f6c6d2'; g.beginPath(); g.ellipse(64, 64, 26, 50, 0.4, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(58, 50, 8, 22, 0.4, 0, 7); g.fill(); return; }
     const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
     const c = kind === 'dust' ? '214,196,165' : kind === 'splash' ? '235,248,255' : '255,255,255';
     gr.addColorStop(0, `rgba(${c},.9)`); gr.addColorStop(0.5, `rgba(${c},.35)`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  });
+  }));
 }
 
 // ---------- clay material ----------
+// a textura de madeira ou casca já traz a cor; `tom` só clareia ou escurece por cima dela
 const matCache = new Map();
 function clay(color, o = {}) {
   const key = color + JSON.stringify({ ...o, map: o.map ? o.map.uuid : null }); if (matCache.has(key)) return matCache.get(key);
-  const m = new (TIER.name === 'low' ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial)({ color, roughness: o.rough ?? 0.72, metalness: 0, vertexColors: o.vc ?? false, ...(TIER.name === 'low' ? {} : { sheen: o.sheen ?? 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xfff4e6) }), envMapIntensity: 0.55, map: o.map ?? null, side: o.side ?? THREE.FrontSide });
+  const m = new (TIER.name === 'low' ? THREE.MeshStandardMaterial : THREE.MeshPhysicalMaterial)({ color: o.map ? (o.tom ?? 0xffffff) : color, roughness: o.rough ?? 0.72, metalness: 0, vertexColors: o.vc ?? false, ...(TIER.name === 'low' ? {} : { sheen: o.sheen ?? 0.35, sheenRoughness: 0.8, sheenColor: new THREE.Color(0xfff4e6) }), envMapIntensity: 0.55, map: o.map ?? null, side: o.side ?? THREE.FrontSide });
   matCache.set(key, m); return m;
 }
 const shade = (m) => { m.traverse?.((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } }); if (m.isMesh) { m.castShadow = m.receiveShadow = true; } return m; };
@@ -105,10 +106,12 @@ const PAL = {
 // folhas soltas na casca de cada tufo: tiram o aspecto de bola lisa e dão a silhueta de copa
 function folhas(tufos, n, s) {
   const pos = [], nor = [], a = V3(), b = V3(), q = V3(), m = V3();
-  for (const g of tufos) { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < n; i++) { const k = Math.floor(R(0, P.count)); q.fromBufferAttribute(P, k); m.fromBufferAttribute(N, k); a.set(R(-1, 1), R(-1, 1), R(-1, 1)).cross(m).normalize(); b.crossVectors(m, a).multiplyScalar(0.55).addScaledVector(m, R(0.2, 0.9)); const t = s * R(0.7, 1.35); q.addScaledVector(m, -t * 0.2).addScaledVector(a, R(-1, 1) * t * 1.4);
+  for (const g of tufos) { const P = g.attributes.position, N = g.attributes.normal; for (let i = 0; i < n; i++) { const k = Math.floor(R(0, P.count)); q.fromBufferAttribute(P, k); m.fromBufferAttribute(N, k); a.set(R(-1, 1), R(-1, 1), R(-1, 1)).cross(m).normalize(); b.crossVectors(m, a).multiplyScalar(0.55).addScaledVector(m, R(0.2, 0.9)); const t = s * R(0.7, 1.35); q.addScaledVector(m, -t * 0.2).addScaledVector(a, R(-1, 1) * t * 1.4); m.addScaledVector(a, R(-0.45, 0.45)).normalize();
     const v = [[-1, 0], [0, -0.5], [0, 0.5], [0, 0.5], [0, -0.5], [1, 0]]; for (const [u, w] of v) { pos.push(q.x + a.x * u * t + b.x * w * t * 1.3, q.y + a.y * u * t + b.y * w * t * 1.3, q.z + a.z * u * t + b.z * w * t * 1.3); nor.push(m.x, m.y, m.z); } } }
-  const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return mergeGeometries([...tufos.map((g) => (g.index ? g.toNonIndexed() : g)), f]);
+  const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); f.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); const bolas = tufos.map((g) => (g.index ? g.toNonIndexed() : g)), g = mergeGeometries([...bolas, f]); g.userData.ini = bolas.reduce((x, y) => x + y.attributes.position.count, 0); return g;
 }
+/** Um tom para cada folha (seis vértices), do mais fundo ao mais claro. */
+function varia(g, q = 0.16) { const c = g.attributes.color; for (let i = g.userData.ini; i < c.count; i += 6) { const k = 1 + R(-q, q), y = 1 + R(0, q); for (let j = i; j < i + 6; j++) c.setXYZ(j, c.getX(j) * k * y, c.getY(j) * k * y, c.getZ(j) * k); } return g; }
 function tree(h = 3, o = {}) {
   const g = new THREE.Group(); const lean = o.lean ?? R(-0.08, 0.08);
   // trunk: smooth lathe with root flare, slightly curved by shear
@@ -124,15 +127,15 @@ function tree(h = 3, o = {}) {
     const rr = i === 0 ? cr * 1.0 : cr * R(0.55, 0.78);
     parts.push(moved(blobGeo(rr, { detail: (i === 0 ? 5 : 4) - (o.longe ? 2 : 0), amp: 0.14, freq: 1.4, sy: 0.88 }), top.x + Math.cos(a) * d, top.y + y, top.z + Math.sin(a) * d));
   }
-  const cg = paint(folhas(parts, o.longe ? 40 : TIER.name === 'low' ? 170 : 320, cr * 0.062), leafC, { dark: 0.78, jitter: 0.16, noise: 1.1 / cr });
+  const cg = varia(paint(folhas(parts, o.longe ? 60 : TIER.name === 'low' ? 300 : 460, cr * (o.longe ? 0.105 : 0.08)), leafC, { dark: 0.9, jitter: 0.18, noise: 1.1 / cr }));
   const cm = new THREE.Mesh(cg, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5, side: THREE.DoubleSide })); g.add(cm);
-  shade(g); g.userData.collider = { r: Math.max(r0 * 2.2, 0.18), h }; return g;
+  shade(g); g.userData.collider = { r: Math.max(r0 * 2.2, 0.18), h }; g.userData.planta = 0.05; return g;
 }
 function bush(r = 0.5, color) {
   const parts = []; const n = 4; for (let i = 0; i < n; i++) { const a = (i / n) * 6.3 + R(-0.4, 0.4); parts.push(moved(blobGeo(r * R(0.55, 0.8), { detail: 3, amp: 0.15, sy: 0.85 }), Math.cos(a) * r * 0.45, r * R(0.35, 0.55), Math.sin(a) * r * 0.45)); }
   parts.push(moved(blobGeo(r * 0.75, { detail: 3, amp: 0.12, sy: 0.85 }), 0, r * 0.75, 0));
-  const g = paint(folhas(parts, TIER.name === 'low' ? 90 : 180, r * 0.075), color ?? PAL.leaf[Math.floor(R(0, 5))], { dark: 0.68, jitter: 0.16, yMin: 0, noise: 2 / r });
-  return shade(new THREE.Mesh(g, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5, side: THREE.DoubleSide })));
+  const g = varia(paint(folhas(parts, TIER.name === 'low' ? 190 : 300, r * 0.1), color ?? PAL.leaf[Math.floor(R(0, 5))], { dark: 0.72, jitter: 0.18, yMin: 0, noise: 2 / r }));
+  const b = shade(new THREE.Mesh(g, clay(0xffffff, { vc: true, rough: 0.8, sheen: 0.5, side: THREE.DoubleSide }))); b.userData.planta = 0.03; return b;
 }
 function rock(r = 0.3, color) {
   const g = paint(blobGeo(r, { detail: 4, amp: 0.22, freq: 1.3, sy: 0.6, flatBottom: true }), color ?? PAL.rock[Math.floor(R(0, 3))], { dark: 0.72, jitter: 0.06, noise: 3 / r });
@@ -142,38 +145,80 @@ function hills(rad, y, color = '#9fb088') {
   const parts = []; const n = 22;
   for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + R(-0.1, 0.1); const r = rad * R(0.95, 1.15); const s = rad * R(0.18, 0.3); parts.push(moved(blobGeo(s, { detail: 3, amp: 0.1, freq: 1.0, sy: R(0.28, 0.45), sx: R(1.3, 1.9) }), Math.cos(a) * r, y, Math.sin(a) * r, 0, -a, 0)); }
   // tiny distant trees dotting the hills
-  for (let i = 0; i < 70; i++) { const a = R(0, 6.3), r = rad * R(0.78, 0.98); parts.push(moved(blobGeo(R(0.35, 0.7), { detail: 1, amp: 0.1, sy: 1.2 }), Math.cos(a) * r, y + R(0.2, 1.2), Math.sin(a) * r)); }
+  for (let i = 0; i < 17; i++) { const a = R(0, 6.3), r = rad * R(0.8, 0.97), y0 = y + R(0.1, 0.9); for (let k = 0; k < 4; k++) { const s = R(0.45, 0.95); parts.push(moved(blobGeo(s, { detail: 1, amp: 0.2, sy: 0.9 }), Math.cos(a + (k - 1.5) * 0.045) * r + R(-0.3, 0.3), y0 + s * 0.35, Math.sin(a + (k - 1.5) * 0.045) * r + R(-0.3, 0.3))); } }
   const g = paint(mergeGeometries(parts), color, { dark: 0.85, jitter: 0.1, noise: 0.15, yMin: y - 1, yMax: y + rad * 0.12 });
   const m = new THREE.Mesh(g, clay(0xffffff, { vc: true, rough: 0.95, sheen: 0 })); m.receiveShadow = false; return m;
 }
+// ---------- chão pintado ----------
+// Nos aparelhos comuns o cenário não projeta sombra (seria desenhar tudo duas vezes). A sombra das árvores e da casa, o escuro
+// do contato de cada objeto com o chão e a areia da beira da água são pintados uma vez numa textura pequena, que o chão, o
+// caminho e a grama leem. Não custa nenhuma chamada de desenho a mais.
+const RS = 6.5, SOL = [2.5, 4.5, 2.2]; // raio coberto pela pintura; de onde vem o sol do palco
+let chao = null; // { u: uniform da textura, alt(x, z): altura do terreno } do cenário que está sendo montado
+const LE_CHAO = `
+ vec3 pintaChao(vec3 c, vec3 p, float areia){
+  vec4 s=texture2D(uPintura,p.xz/${(RS * 2).toFixed(1)}+.5); float d=length(p.xz);
+  c*=1.+.07*sin(p.x*1.3+sin(p.z*.9)*1.7)*sin(p.z*1.1+1.3)+.04*sin(p.x*3.1+p.z*2.3);
+  c=mix(c,vec3(.56,.46,.33),s.b*areia);
+  c*=mix(vec3(1.),vec3(.50,.58,.62),s.r*.85)*mix(vec3(1.),vec3(.40,.40,.36),s.g*.8);
+  return c*mix(1.08,.9,smoothstep(.7,5.,d)); }`;
+function lePintura(m, { furo = 0, areia = 1 } = {}) {
+  const u = chao.u; m.customProgramCacheKey = () => `chao${furo}|${areia}`;
+  m.onBeforeCompile = (sh) => { sh.uniforms.uPintura = u;
+    sh.vertexShader = 'varying vec3 vChao;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vChao=(modelMatrix*vec4(transformed,1.)).xyz;');
+    sh.fragmentShader = 'uniform sampler2D uPintura; varying vec3 vChao;\n' + LE_CHAO + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n ${furo ? `if(length(vChao.xz)<${furo.toFixed(2)}) discard;` : ''} diffuseColor.rgb=pintaChao(diffuseColor.rgb,vChao,${areia.toFixed(1)});`); };
+  return m;
+}
+/** Pinta sombra, contato e areia do que já está no palco. `praias`: [x, z, raio]. */
+function pintaCenario(root, y0, praias = []) {
+  const N = TIER.name === 'low' ? 256 : 384, q = N / (RS * 2), sol = new Float32Array(N * N), pe = new Float32Array(N * N), kx = SOL[0] / SOL[1], kz = SOL[2] / SOL[1], v = [V3(), V3(), V3()], c = V3();
+  const tri = (g, x0, z0, x1, z1, x2, z2, f) => { const i0 = Math.max(0, Math.floor(Math.min(x0, x1, x2))), i1 = Math.min(N - 1, Math.floor(Math.max(x0, x1, x2))), j0 = Math.max(0, Math.floor(Math.min(z0, z1, z2))), j1 = Math.min(N - 1, Math.floor(Math.max(z0, z1, z2))), d = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0), miudo = i1 - i0 < 2 && j1 - j0 < 2;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!miudo) { if (Math.abs(d) < 1e-6) return; const x = i + 0.5 - x0, z = j + 0.5 - z0, a = (x * (z2 - z0) - (x2 - x0) * z) / d, b = ((x1 - x0) * z - x * (z1 - z0)) / d; if (a < -0.05 || b < -0.05 || a + b > 1.05) continue; } if (g[j * N + i] < f) g[j * N + i] = f; } };
+  const px = (x) => (x + RS) * q;
+  root.updateMatrixWorld(true);
+  for (const obj of root.children) { if (obj.userData.semSombra) continue; const base = obj.userData.planta !== undefined || obj.userData.noChao ? obj.position.y : y0;
+    obj.traverse((o) => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return; const g = o.geometry; g.boundingSphere || g.computeBoundingSphere(); c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); if (Math.hypot(c.x, c.z) - g.boundingSphere.radius > RS + 1.5) return;
+      const P = g.attributes.position, I = g.index, n = I ? I.count : P.count, passo = n > 9000 ? 9 : 3;
+      for (let i = 0; i < n; i += passo) { let baixo = 1e9; for (let k = 0; k < 3; k++) { v[k].fromBufferAttribute(P, I ? I.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); v[k].y -= base; if (v[k].y < baixo) baixo = v[k].y; }
+        const [a, b, d] = v; if (baixo < 0.13) tri(pe, px(a.x), px(a.z), px(b.x), px(b.z), px(d.x), px(d.z), 1 - Math.max(0, baixo) / 0.13);
+        if (TIER.name === 'low') tri(sol, px(a.x - a.y * kx), px(a.z - a.y * kz), px(b.x - b.y * kx), px(b.z - b.y * kz), px(d.x - d.y * kx), px(d.z - d.y * kz), 1); } }); }
+  const borra = (g, r) => { const t = new Float32Array(N * N), l = 2 * r + 1; for (const [de, pa, p1, p2] of [[g, t, 1, N], [t, g, N, 1]]) for (let j = 0; j < N; j++) { let m = 0; for (let i = -r; i <= r; i++) m += de[j * p2 + Math.min(N - 1, Math.max(0, i)) * p1]; for (let i = 0; i < N; i++) { pa[j * p2 + i * p1] = m / l; m += de[j * p2 + Math.min(N - 1, i + r + 1) * p1] - de[j * p2 + Math.max(0, i - r) * p1]; } } return g; };
+  borra(borra(sol, 3), 3); const largo = borra(borra(pe.slice(), 5), 4); borra(borra(pe, 1), 1);
+  const px8 = new Uint8Array(N * N * 4); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) / q - RS, z = (j + 0.5) / q - RS, o = j * N + i, some = 1 - THREE.MathUtils.smoothstep(Math.hypot(x, z), RS * 0.8, RS * 0.98), claro = 0.82 + 0.3 * vnoise(x * 5, 1, z * 5); let ar = 0; for (const [cx, cz, r] of praias) { const d = Math.hypot(x - cx, z - cz) / r + vnoise(x * 2.2, 5, z * 2.2) * 0.07 + vnoise(x * 6, 9, z * 6) * 0.03; ar = Math.max(ar, 1 - THREE.MathUtils.smoothstep(d, 1.06, 1.24)); }
+    px8[o * 4] = 255 * some * Math.min(1, sol[o] * claro); px8[o * 4 + 1] = 255 * some * Math.min(1, Math.max(pe[o], largo[o] * 0.9)); px8[o * 4 + 2] = 255 * ar; px8[o * 4 + 3] = 255; }
+  const t = new THREE.DataTexture(px8, N, N, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+}
 // ground with a flat play area that rolls gently into soft mounds further out
-function groundMesh(y, r, tex, flat = 4.5) {
-  const g = new THREE.CircleGeometry(r, 96, 0, Math.PI * 2); const sub = new THREE.PlaneGeometry(r * 2, r * 2, TIER.ground, TIER.ground);
-  const p = sub.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getY(i); const d = Math.hypot(x, z); const k = THREE.MathUtils.smoothstep(d, flat, flat + 6); p.setZ(i, k * (fbm(x * 0.12, z * 0.12, 2) * 1.4 + 0.3) + (d > r * 0.95 ? -2 : 0)); }
-  sub.computeVertexNormals(); const m = new THREE.Mesh(sub, clay(0xffffff, { map: tex, rough: 0.95, sheen: 0.2 })); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; g.dispose(); return m;
+function groundMesh(y, r, tex, flat = 4.5, o = {}) {
+  const n = TIER.ground, sub = new THREE.PlaneGeometry(r * 2, r * 2, n, n), alt = (x, z) => { const d = Math.hypot(x, z); return THREE.MathUtils.smoothstep(d, flat, flat + 6) * (fbm(x * 0.12, -z * 0.12, 2) * 1.4 + 0.3) + (d > r * 0.95 ? -2 : 0); };
+  chao = { u: { value: null }, y, alt: (x, z) => { const p = (r * 2) / n, i = Math.floor((x + r) / p), j = Math.floor((z + r) / p), a = (x + r) / p - i, b = (z + r) / p - j, h = (u, w) => alt((i + u) * p - r, (j + w) * p - r); return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b; } };
+  const p = sub.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, alt(p.getX(i), -p.getY(i)));
+  sub.computeVertexNormals(); const m = new THREE.Mesh(sub, lePintura(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, envMapIntensity: 0.55 }), o)); m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; m.userData.keep = true; return m;
 }
 // tufts of curved, tapered blades (one tuft = 7 blades), instanced, swaying in the wind
 function tuftGeo() {
   const parts = [];
   for (let b = 0; b < 5; b++) {
     const a = (b / 5) * Math.PI * 2 + R(-0.3, 0.3), lean = R(0.25, 0.7), hgt = R(0.6, 1.0), seg = 3; const pos = [], idx = [], col = [];
-    for (let i = 0; i <= seg; i++) { const t = i / seg; const w = 0.026 * (1 - t * 0.92); const bend = lean * t * t * 0.45; const x = Math.cos(a) * (0.03 + bend), z = Math.sin(a) * (0.03 + bend); const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
-      pos.push(x + px, t * hgt, z + pz, x - px, t * hgt, z - pz); const k = 0.55 + 0.45 * t; col.push(k, k, k, k, k, k); if (i < seg) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+    for (let i = 0; i <= seg; i++) { const t = i / seg; const w = 0.032 * (1 - t * 0.92); const bend = lean * t * t * 0.45; const x = Math.cos(a) * (0.03 + bend), z = Math.sin(a) * (0.03 + bend); const px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+      pos.push(x + px, t * hgt, z + pz, x - px, t * hgt, z - pz); const k = 0.74 + 0.34 * t; col.push(k, k, k * 0.96, k, k, k * 0.96); if (i < seg) { const q = i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); parts.push(g);
   }
   const g = mergeGeometries(parts); g.computeVertexNormals(); return g;
 }
-function grassTufts(n, rMin, rMax, y, avoid, colA = PAL.grassA, colB = PAL.grassB, size = [0.09, 0.17]) {
+// a grama nasce em touceiras, mais fechada perto do animal; `focos` [x, z] são touceiras do primeiro plano
+function grassTufts(n, rMin, rMax, y, avoid, colA = PAL.grassA, colB = PAL.grassB, size = [0.09, 0.17], focos = []) {
   n = Math.round(n * TIER.grass);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
-  const uT = { value: 0 };
-  m.onBeforeCompile = (sh) => { sh.uniforms.uT = uT; sh.vertexShader = 'uniform float uT;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vec4 ip=instanceMatrix*vec4(0,0,0,1); float w=sin(uT*1.5+ip.x*1.1+ip.z*0.8)*0.5+sin(uT*2.6+ip.z*2.0)*0.22; transformed.x+=w*0.25*position.y*position.y; transformed.z+=w*0.1*position.y*position.y;'); };
+  const uT = { value: 0 }, uP = chao.u;
+  m.onBeforeCompile = (sh) => { sh.uniforms.uT = uT; sh.uniforms.uPintura = uP; sh.vertexShader = 'uniform float uT; uniform sampler2D uPintura;\n' + sh.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>\n vec4 oP=texture2D(uPintura,(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xz/${(RS * 2).toFixed(1)}+.5); vColor.rgb*=(1.-.4*oP.r)*(1.-.25*oP.g);`).replace('#include <begin_vertex>', '#include <begin_vertex>\n vec4 ip=instanceMatrix*vec4(0,0,0,1); float w=sin(uT*1.5+ip.x*1.1+ip.z*0.8)*0.5+sin(uT*2.6+ip.z*2.0)*0.22; transformed.x+=w*0.25*position.y*position.y; transformed.z+=w*0.1*position.y*position.y;'); };
   const im = new THREE.InstancedMesh(tuftGeo(), m, n); const d = new THREE.Object3D(); const c = new THREE.Color(); const ca = new THREE.Color(colA), cb = new THREE.Color(colB);
   let k = 0;
-  for (let i = 0; i < n * 3 && k < n; i++) {
-    const a = R(0, Math.PI * 2), r = Math.sqrt(R(rMin * rMin, rMax * rMax)); const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (avoid && avoid(x, z)) continue; const s = R(size[0], size[1]) * (1 + 0.6 * THREE.MathUtils.smoothstep(r, 3, 8));
-    d.position.set(x, y, z); d.rotation.set(R(-0.1, 0.1), R(0, 6.3), R(-0.1, 0.1)); d.scale.set(s * 1.4, s, s * 1.4); d.updateMatrix(); im.setMatrixAt(k, d.matrix); im.setColorAt(k, c.copy(ca).lerp(cb, R(0, 1))); k++;
+  for (let i = 0; i < n && k < n; i++) {
+    const a = R(0, Math.PI * 2), rc = rMin + (rMax - rMin) * Math.pow(rnd(), 0.8), foco = focos[i], cx = foco ? foco[0] : Math.cos(a) * rc, cz = foco ? foco[1] : Math.sin(a) * rc, junto = foco ? 9 : Math.floor(R(2, 6)), tom = R(0, 1);
+    for (let q = 0; q < junto && k < n; q++) { const b = R(0, 6.3), e = Math.sqrt(rnd()) * (foco ? 0.2 : 0.16), x = cx + Math.cos(b) * e, z = cz + Math.sin(b) * e, r = Math.hypot(x, z); if (r < rMin || (avoid && avoid(x, z))) continue;
+      const s = R(size[0], size[1]) * (1 + 0.6 * THREE.MathUtils.smoothstep(r, 3, 8)) * (q ? R(0.7, 1) : 1.15);
+      d.position.set(x, y + (r > 3 ? chao.alt(x, z) : 0), z); d.rotation.set(R(-0.1, 0.1), R(0, 6.3), R(-0.1, 0.1)); d.scale.set(s * 1.4, s, s * 1.4); d.updateMatrix(); im.setMatrixAt(k, d.matrix); im.setColorAt(k, c.copy(ca).lerp(cb, THREE.MathUtils.clamp(tom + R(-0.25, 0.25), 0, 1))); k++; }
   }
   im.count = k; im.receiveShadow = true; im.userData.tick = (t) => (uT.value = t); return im;
 }
@@ -190,15 +235,15 @@ function flowerGeo(kind) {
   }
   const g = mergeGeometries(parts.map((p) => { const q = p.index ? p.toNonIndexed() : p; for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'color') q.deleteAttribute(k); if (!q.attributes.normal) q.computeVertexNormals(); return q; })); return g;
 }
-function flowerField(n, rMin, rMax, y, avoid, kinds = ['daisy', 'pink', 'yellow', 'lav', 'peach']) {
+function flowerField(n, rMin, rMax, y, avoid, kinds = ['daisy', 'pink', 'yellow', 'lav', 'peach'], focos = []) {
   n = Math.max(6, Math.round(n * TIER.flowers));
   const grp = new THREE.Group(); const mat = clay(0xffffff, { vc: true, rough: 0.7, sheen: 0.4, side: THREE.DoubleSide });
   kinds.forEach((kd, j) => {
     const im = new THREE.InstancedMesh(flowerGeo(kd), mat, Math.ceil(n / kinds.length)); const d = new THREE.Object3D(); let k = 0;
     for (let i = 0; i < n * 4 && k < im.count; i++) {
       // flowers grow in little clumps
-      const ca = R(0, 6.3), cr = Math.sqrt(R(rMin * rMin, rMax * rMax)); const cnt = Math.floor(R(3, 7));
-      for (let q = 0; q < cnt && k < im.count; q++) { const x = Math.cos(ca) * cr + R(-0.18, 0.18), z = Math.sin(ca) * cr + R(-0.18, 0.18); if (avoid && avoid(x, z)) continue; const s = R(0.8, 1.35); d.position.set(x, y, z); d.rotation.set(R(-0.15, 0.15), R(0, 6.3), R(-0.15, 0.15)); d.scale.setScalar(s); d.updateMatrix(); im.setMatrixAt(k++, d.matrix); }
+      const ca = R(0, 6.3), cr = Math.sqrt(R(rMin * rMin, rMax * rMax)), foco = focos[i * kinds.length + j]; const cnt = foco ? 6 : Math.floor(R(3, 7)), fx = foco ? foco[0] : Math.cos(ca) * cr, fz = foco ? foco[1] : Math.sin(ca) * cr;
+      for (let q = 0; q < cnt && k < im.count; q++) { const x = fx + R(-0.18, 0.18), z = fz + R(-0.18, 0.18); if (avoid && avoid(x, z)) continue; const s = R(0.8, 1.35); d.position.set(x, y + (chao && Math.hypot(x, z) > 3 ? chao.alt(x, z) : 0), z); d.rotation.set(R(-0.15, 0.15), R(0, 6.3), R(-0.15, 0.15)); d.scale.setScalar(s); d.updateMatrix(); im.setMatrixAt(k++, d.matrix); }
     }
     im.count = k; im.castShadow = false; im.receiveShadow = true; grp.add(im);
   });
@@ -213,7 +258,7 @@ function pathRibbon(points, width, y, groundTex) {
     if (i < N) for (let j = 0; j < 4; j++) { const a = i * 5 + j; idx.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: pathTex(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); m.receiveShadow = true; m.renderOrder = 1;
+  const m = new THREE.Mesh(g, lePintura(new THREE.MeshStandardMaterial({ map: memoTex('caminho', pathTex), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 1, side: THREE.DoubleSide }), { areia: 0 })); m.receiveShadow = true; m.renderOrder = 1;
   m.userData.curve = curve; return m;
 }
 function skyDome(top, mid, bottom, radius = 80) {
