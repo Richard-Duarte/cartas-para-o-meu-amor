@@ -120,7 +120,7 @@ export class Cofre {
   }
 
   esvazia() {
-    for (const c of [...this.guardados.values(), ...this.rasc]) c.width = c.height = 0;
+    for (const c of [...this.guardados.values(), ...this.rasc.filter(Boolean)]) c.width = c.height = 0;
     this.guardados.clear();
     this.contas.clear();
     this.rasc = [];
