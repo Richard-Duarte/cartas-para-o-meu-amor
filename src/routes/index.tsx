@@ -26,24 +26,26 @@ function Home() {
       <SiteHeader className="is-ghost" />
       <main>
         <JornadaCeuTerra />
-        <AmorPromoBanner />
-        <div id="mensageiros">
-          <MessengerShowcase />
+        <div className="depois-da-viagem">
+          <AmorPromoBanner />
+          <div id="mensageiros">
+            <MessengerShowcase />
+          </div>
+          <ClotheslineSection className="border-y border-line bg-paper/50" />
+          {ANONYMOUS_MODE ? <AnonymousSection /> : null}
+          <Perguntas />
+          <InstallAppSection />
+          <section className="closing-cta">
+            <h2>
+              A saudade tem endereço.
+              <br />A carta também.
+            </h2>
+            <p>Escreva hoje. Escolha o bicho. Deixe o mapa contar o resto.</p>
+            <Link to="/escrever" className="closing-cta-btn">
+              Escrever minha carta
+            </Link>
+          </section>
         </div>
-        <ClotheslineSection className="border-y border-line bg-paper/50" />
-        {ANONYMOUS_MODE ? <AnonymousSection /> : null}
-        <Perguntas />
-        <InstallAppSection />
-        <section className="closing-cta">
-          <h2>
-            A saudade tem endereço.
-            <br />A carta também.
-          </h2>
-          <p>Escreva hoje. Escolha o bicho. Deixe o mapa contar o resto.</p>
-          <Link to="/escrever" className="closing-cta-btn">
-            Escrever minha carta
-          </Link>
-        </section>
       </main>
       <StickyWriteCta />
     </div>
