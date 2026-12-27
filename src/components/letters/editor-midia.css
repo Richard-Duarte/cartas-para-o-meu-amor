@@ -47,3 +47,16 @@
 /* Miniaturas do papel: só a marca de onde ficam. */
 .paper-preview-voz { border-radius: 999px; background: rgb(182 47 81 / 0.75); }
 .paper-preview-carrossel { border-radius: 4px; background: rgb(182 47 81 / 0.28); box-shadow: 6% 0 0 -1px rgb(182 47 81 / 0.2); }
+/* O Chrome do Android leva o toque para o elemento "clicável" mais perto. Com resposta própria ao toque, o canto
+   disputa de igual para igual com o botão de girar quando o elemento é pequeno. */
+.canva-box .canva-handle:active { scale: 1.3; }
+/* Seis itens na barra em telas bem estreitas. */
+@media (max-width: 359px) {
+  .canva-tabbar { gap: 0; }
+  .canva-tabbar > button:not(.canva-tabbar-next) { font-size: 0.66rem; }
+  .canva-tabbar-next { margin-left: 0.1rem; padding: 0 0.6rem; font-size: 0.82rem; }
+}
+/* No computador a edição fica na barra de cima; esta é só do celular. */
+@media (min-width: 861px) {
+  :is(.canva, .canva-full) .canva-context:has(.canva-ctx) { display: none; }
+}

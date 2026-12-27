@@ -10,6 +10,7 @@ import { getDesign, type DesignId } from "@/lib/designs";
 import { downloadLetterPng } from "@/lib/download-letter";
 import { blockFontSize, fitMaxWidth, isLive, type LetterPage } from "@/lib/pages";
 import { cn } from "@/lib/utils";
+import "./folha-escrita.css";
 
 const TocadorCarta = lazy(() => import("@/components/musica/TocadorCarta"));
 const MontagemNaCarta = lazy(() => import("@/components/montagem/MontagemNaCarta"));
@@ -144,15 +145,15 @@ export function LetterDocument({
             key={page?.id ?? "body"}
             data-letter-page={i + 1}
             aria-label={sheets.length > 1 ? `Página ${i + 1} de ${sheets.length}` : undefined}
-            className={cn("letter-sheet", design.ink === "light" && "is-light", fx.blank(i) && "is-blank")}
+            className={cn("letter-sheet", page && "is-escrita", design.ink === "light" && "is-light", fx.blank(i) && "is-blank")}
             style={{
               fontFamily: design.fontFamily,
               backgroundImage: `url(${design.src})`,
             }}
           >
             <div className="letter-sheet-inner">
-              {date && i === 0 ? <p className="letter-sheet-date">{date}</p> : null}
-              {/* De/Para ficam no envelope; sem número de página nem nome do papel na carta. */}
+              {date && !page ? <p className="letter-sheet-date">{date}</p> : null}
+              {/* A folha escrita no editor sai igual a ele: mesma proporção e nada por cima. Data só na legenda. */}
               {page ? (
                 <div className="letter-sheet-stage">
                   {page.blocks.map((b) =>
@@ -216,7 +217,7 @@ export function LetterDocument({
               ) : (
                 <p className="letter-sheet-body">{body.trim()}</p>
               )}
-              {i === sheets.length - 1 ? (
+              {!page ? (
                 <p className="letter-sheet-sign">
                   Com todo o carinho,
                   <br />
@@ -227,6 +228,7 @@ export function LetterDocument({
           </article>
         ))}
       </div>
+      {date && pages?.length ? <p className="letter-legenda">{date}</p> : null}
       {montage ? (
         <Suspense fallback={null}>
           <MontagemNaCarta montagem={montage} nomes={{ de: from, para: to }} podeBaixar={allowDownload} />
