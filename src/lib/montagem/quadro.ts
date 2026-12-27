@@ -146,8 +146,11 @@ export function cantos(g: Pincel, x: number, y: number, w: number, h: number, r:
   g.closePath();
 }
 
-/** Embaça sem ler os pixels: média de cópias deslocadas, igual em todo navegador. */
-export function embaca(c: Tela, raio: number, voltas = 2) {
+/**
+ * Embaça sem ler os pixels: média de cópias deslocadas, igual em todo navegador. `vazado` = desenho com
+ * partes transparentes, que também se esfumam.
+ */
+export function embaca(c: Tela, raio: number, voltas = 2, vazado = false) {
   const g = pincel(c);
   const outra = novaTela(c.width, c.height);
   const o = pincel(outra);
@@ -156,6 +159,13 @@ export function embaca(c: Tela, raio: number, voltas = 2) {
     o.globalCompositeOperation = "copy";
     o.globalAlpha = 1;
     o.drawImage(c, 0, 0);
+    if (vazado) {
+      g.clearRect(0, 0, c.width, c.height);
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 1 / (raio * 2 + 1);
+      for (let i = -raio; i <= raio; i++) g.drawImage(outra, v % 2 ? 0 : i, v % 2 ? i : 0);
+      continue;
+    }
     let n = 0;
     for (let i = -raio; i <= raio; i++) {
       g.globalAlpha = 1 / ++n;
@@ -169,6 +179,7 @@ export function embaca(c: Tela, raio: number, voltas = 2) {
     }
   }
   g.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over";
   outra.width = outra.height = 0;
 }
 

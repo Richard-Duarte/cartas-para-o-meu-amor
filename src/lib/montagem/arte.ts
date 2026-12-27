@@ -279,12 +279,12 @@ export function poeRamo(q: Quadro, tipo: Ramo, n: number, x: number, y: number, 
 }
 
 export type Casa = { i: number; x: number; y: number; w: number; h: number };
-/** Reparte uma área entre as fotos, em fileiras, com casas parecidas com o formato delas. */
-export function mural(fotos: Foto[], lista: number[], x: number, y: number, w: number, h: number, vao = 0): Casa[] {
+/** Reparte uma área entre as fotos, em fileiras, com casas parecidas com o formato delas. `cheia` = sem sobra. */
+export function mural(fotos: Foto[], lista: number[], x: number, y: number, w: number, h: number, vao = 0, cheia = false): Casa[] {
   if (!lista.length) return [];
   let melhor: Casa[] = [];
   let custo = Infinity;
-  for (let filas = 1; filas <= Math.min(4, lista.length); filas++) {
+  for (let filas = 1; filas <= Math.min(6, lista.length); filas++) {
     const casas: Casa[] = [];
     let c = 0;
     const alto = (h - vao * (filas - 1)) / filas;
@@ -292,11 +292,15 @@ export function mural(fotos: Foto[], lista: number[], x: number, y: number, w: n
       const nesta = Math.floor(lista.length / filas) + (f >= filas - (lista.length % filas) ? 1 : 0);
       const pesos = lista.slice(k, k + nesta).map((i) => Math.min(1.5, Math.max(0.72, fotos[i].w / fotos[i].h)));
       const soma = pesos.reduce((a, b) => a + b, 0);
-      let cx = x;
+      const util = w - vao * (nesta - 1);
+      // Fileira com poucas fotos fica no meio, em vez de esticar cada uma até virar tira.
+      const ocupa = cheia ? util : Math.min(util, alto * soma * 1.2);
+      let cx = x + (util - ocupa) / 2;
       for (const p of pesos) {
-        const larg = ((w - vao * (nesta - 1)) * p) / soma;
-        casas.push({ i: lista[k++], x: cx, y: y + f * (alto + vao), w: larg, h: alto });
-        c += Math.abs(Math.log(larg / alto / p));
+        const larg = (ocupa * p) / soma;
+        const a = cheia ? alto : Math.min(alto, (larg / p) * 1.25);
+        casas.push({ i: lista[k++], x: cx, y: y + f * (alto + vao) + (alto - a) / 2, w: larg, h: a });
+        c += 1 - (larg * a) / (((w - vao * (nesta - 1)) / nesta) * alto) + 0.25 * Math.abs(Math.log(larg / a / p));
         cx += larg + vao;
       }
     }

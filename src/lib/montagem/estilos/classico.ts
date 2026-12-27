@@ -151,8 +151,8 @@ function final(q: Quadro, t: number, de: number, ate: number) {
   const todas = fotos.map((_, i) => i);
   const meio = Math.ceil(todas.length / 2);
   const nasce = mola(trecho(t, de + 0.2, de + 1.5), 0.6);
-  poeRamo(q, "eucalipto", 5, 40, 1180, 0.5 + onda(t, 6) * 0.01, 0.62 * nasce);
-  poeRamo(q, "oliveira", 6, 1050, 760, Math.PI - 0.4 - onda(t, 6) * 0.01, 0.66 * nasce, true);
+  poeRamo(q, "eucalipto", 5, 492, 764, -1.5 + onda(t, 6) * 0.01, 0.27 * nasce);
+  poeRamo(q, "eucalipto", 6, 588, 764, 1.5 - onda(t, 6) * 0.01, 0.27 * nasce, true);
   const casas = [...mural(fotos, todas.slice(0, meio), 24, 40, 1032, 610, 26), ...mural(fotos, todas.slice(meio), 24, 1270, 1032, 610, 26)];
   const afasta = mistura(1.06, 1, suave(trecho(t, de - 0.4, ate)));
   solto(g, () => {
@@ -178,59 +178,34 @@ function final(q: Quadro, t: number, de: number, ate: number) {
   solto(g, () => {
     g.globalAlpha = pc;
     g.fillStyle = "#e4574f";
-    coracao(g, 540, y - 210, 46 * mola(trecho(t, de + 0.7, de + 1.3), 2));
+    coracao(g, 540, y - 200, 46 * mola(trecho(t, de + 0.7, de + 1.3), 2));
     g.fill();
   });
   if (m.final)
-    escreve(q, bloco(q, "final", m.final, { fonte: "cormorant-italico", corpo: 142, largura: 900, altura: 330, linhas: 3, entrelinha: 0.96, cor: TINTA }), 540, y + 6, trecho(t, de + 0.9, de + 2.8));
+    escreve(q, bloco(q, "final", m.final, { fonte: "cormorant-italico", corpo: 142, largura: 900, altura: 330, linhas: 3, entrelinha: 0.96, cor: TINTA }), 540, y + 40, trecho(t, de + 0.9, de + 2.8));
 }
 
-/** Sombra de folhagem na janela, por cima de tudo, balançando devagar. */
+/** O sol entra pela janela: tudo um pouco na sombra, menos os vidros, que andam devagar. */
 function janela(q: Quadro) {
   const c = q.cofre.tela(
     "sol-da-janela",
-    1500,
-    2200,
-    (g, w) => {
-      g.fillStyle = "#46281a";
-      // Três frondes que descem do canto, com espaço para o sol entre as folhas.
-      [
-        [w * 0.96, -80, 2.05, 1250],
-        [w * 1.02, 420, 2.4, 1180],
-        [w * 0.8, -160, 1.62, 860],
-      ].forEach(([x0, y0, a, comp], n) => {
-        for (let i = 2; i < 15; i++) {
-          const p = i / 15;
-          const [x, y] = [x0 + Math.cos(a) * comp * p, y0 + Math.sin(a) * comp * p + p * p * 210];
-          const c2 = 430 * Math.sin(Math.min(1, p * 0.9 + 0.22) * Math.PI) + 70;
-          for (const l of [-1, 1]) {
-            g.save();
-            g.translate(x, y);
-            g.rotate(a + l * (0.95 - p * 0.35) + (acaso(n * 40 + i) - 0.5) * 0.16);
-            g.beginPath();
-            g.moveTo(0, -4);
-            g.quadraticCurveTo(c2 * 0.4, -26, c2, 0);
-            g.quadraticCurveTo(c2 * 0.4, 26, 0, 4);
-            g.fill();
-            g.restore();
-          }
-        }
-        g.lineWidth = 9;
-        g.strokeStyle = "#46281a";
-        g.beginPath();
-        for (let i = 0; i <= 15; i++) g.lineTo(x0 + Math.cos(a) * comp * (i / 15), y0 + Math.sin(a) * comp * (i / 15) + (i / 15) ** 2 * 210);
-        g.stroke();
-      });
-      embaca(g.canvas, 2, 2);
+    1700,
+    2500,
+    (g, w, h) => {
+      g.fillStyle = "#4a2c1c";
+      g.fillRect(0, 0, w, h);
+      g.globalCompositeOperation = "destination-out";
+      g.transform(1, -0.34, 0.2, 1, 60, 420);
+      for (let l = 0; l < 4; l++) for (let n = 0; n < 3; n++) g.fillRect(200 + n * 380, l * 470, 330, 418);
+      g.globalCompositeOperation = "source-over";
+      embaca(g.canvas, Math.max(2, Math.round(g.canvas.width / 60)), 2, true);
     },
-    Math.min(1, 0.2 / q.k),
+    Math.min(1, 0.16 / q.k),
   );
   const { g, t } = q;
   solto(g, () => {
-    g.globalAlpha = 0.15;
-    g.translate(1180, -160);
-    g.rotate(onda(t, 9) * 0.02 + onda(t, 5.3, 0.3) * 0.008);
-    g.drawImage(c, -1400 + onda(t, 11) * 18, 0, 1500, 2200);
+    g.globalAlpha = 0.13;
+    g.drawImage(c, -330 + onda(t, 26) * 60, -300 + onda(t, 34, 0.2) * 40, 1700, 2500);
   });
 }
 

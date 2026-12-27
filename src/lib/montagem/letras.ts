@@ -31,8 +31,8 @@ export function carregaFontes(fontes: Fonte[], base = ""): Promise<void> {
   ).then(() => undefined);
 }
 
-type Linha = { texto: string; x: number; y: number; w: number; letras: { x: number; w: number }[] };
-export type Bloco = { c: Tela; w: number; h: number; margem: number; corpo: number; linhas: Linha[] };
+type Linha = { texto: string; x: number; /** Centro da linha no bloco e altura da faixa dela no desenho. */ y: number; w: number; letras: { x: number; w: number }[] };
+export type Bloco = { c: Tela; w: number; h: number; margem: number; faixa: number; corpo: number; linhas: Linha[] };
 
 export type Escrita = {
   fonte: Fonte;
@@ -118,15 +118,18 @@ export function bloco(q: Quadro, chave: string, texto: string, e: Escrita): Bloc
       });
       return { texto: t, x, y: margem + (i + 0.5) * corpo * entre, w: larguras[i], letras };
     });
-    const c = q.cofre.tela(`letras:${chave}:${texto}`, w, h, (p) => {
+    // Cada linha numa faixa só dela: a haste de uma não aparece antes da hora junto com a outra.
+    const faixa = corpo * 1.5 + (e.aura ? corpo * e.aura[1] * 2 : 0);
+    const c = q.cofre.tela(`letras:${chave}:${texto}`, w, faixa * linhas.length, (p) => {
       p.font = `${corpo}px "${familia(e.fonte)}", serif`;
       p.textBaseline = "middle";
       p.fillStyle = typeof e.cor === "string" ? e.cor : e.cor(p, w, h);
       const pinta = () => {
-        for (const l of linhas) {
-          if (!e.espaco) p.fillText(l.texto, l.x, l.y);
-          else [...l.texto].forEach((letra, j) => p.fillText(letra, l.x + l.letras[j].x, l.y));
-        }
+        linhas.forEach((l, i) => {
+          const y = (i + 0.5) * faixa;
+          if (!e.espaco) p.fillText(l.texto, l.x, y);
+          else [...l.texto].forEach((letra, j) => p.fillText(letra, l.x + l.letras[j].x, y));
+        });
       };
       if (e.aura) {
         p.save();
@@ -138,7 +141,7 @@ export function bloco(q: Quadro, chave: string, texto: string, e: Escrita): Bloc
       }
       pinta();
     });
-    return { c, w, h, margem, corpo, linhas };
+    return { c, w, h, margem, faixa, corpo, linhas };
   });
 }
 
@@ -152,15 +155,15 @@ export function escreve(q: Quadro, b: Bloco, x: number, y: number, p = 1, modo: 
   const { g } = q;
   if (p <= 0) return;
   const [x0, y0] = [x - b.w / 2, y - b.h / 2];
+  const ex = b.c.width / b.w;
+  const ey = b.c.height / (b.faixa * b.linhas.length);
+  /** Pedaço (x, y, w, h) da faixa da linha `i`, no lugar dela, `desce` unidades abaixo. */
+  const poe = (i: number, x: number, y: number, w: number, h: number, desce = 0) =>
+    w > 0 && h > 0 && g.drawImage(b.c, x * ex, (i * b.faixa + y) * ey, w * ex, h * ey, x0 + x, y0 + b.linhas[i].y - b.faixa / 2 + y + desce, w, h);
   if (p >= 1) {
-    g.drawImage(b.c, x0, y0, b.w, b.h);
+    b.linhas.forEach((_, i) => poe(i, 0, 0, b.w, b.faixa));
     return;
   }
-  const ex = b.c.width / b.w;
-  const ey = b.c.height / b.h;
-  const alt = (b.h - b.margem * 2) / b.linhas.length;
-  const topoDe = (i: number) => (i === 0 ? 0 : b.margem + i * alt);
-  const baseDe = (i: number) => (i === b.linhas.length - 1 ? b.h : b.margem + (i + 1) * alt);
   if (modo === "tinta") {
     const total = b.linhas.reduce((s, l) => s + l.w, 0);
     const largo = b.corpo * 0.9;
@@ -169,29 +172,25 @@ export function escreve(q: Quadro, b: Bloco, x: number, y: number, p = 1, modo: 
       const pl = trecho(p * total, antes, antes + l.w);
       antes += l.w;
       if (pl <= 0) return;
-      const topo = topoDe(i);
-      const a = baseDe(i) - topo;
-      const { c, g: r } = q.cofre.rascunho(b.w, b.h, 1);
-      r.drawImage(b.c, 0, topo * ey, b.c.width, a * ey, 0, 0, b.w, a);
+      const { c, g: r } = q.cofre.rascunho(b.w, b.faixa, 1);
+      r.drawImage(b.c, 0, i * b.faixa * ey, b.c.width, b.faixa * ey, 0, 0, b.w, b.faixa);
       const ponta = l.x - b.margem + (l.w + b.margem * 2 + largo) * pl;
-      const faixa = r.createLinearGradient(ponta - largo, 0, ponta, 0);
-      faixa.addColorStop(0, "rgba(0,0,0,1)");
-      faixa.addColorStop(1, "rgba(0,0,0,0)");
+      const borda = r.createLinearGradient(ponta - largo, 0, ponta, 0);
+      borda.addColorStop(0, "rgba(0,0,0,1)");
+      borda.addColorStop(1, "rgba(0,0,0,0)");
       r.globalCompositeOperation = "destination-in";
-      r.fillStyle = faixa;
-      r.fillRect(0, 0, b.w, a);
-      g.drawImage(c, 0, 0, b.w * q.k, a * q.k, x0, y0 + topo, b.w, a);
+      r.fillStyle = borda;
+      r.fillRect(0, 0, b.w, b.faixa);
+      g.drawImage(c, 0, 0, b.w * q.k, b.faixa * q.k, x0, y0 + l.y - b.faixa / 2, b.w, b.faixa);
     });
     return;
   }
   if (modo === "linhas") {
+    const n = b.linhas.length;
     b.linhas.forEach((_, i) => {
-      const pl = pousa(trecho(p, (i / b.linhas.length) * 0.5, 0.5 + ((i + 1) / b.linhas.length) * 0.5), 4);
-      if (pl <= 0) return;
-      const topo = b.margem + i * alt - alt * 0.12;
-      const a = alt * 1.24;
-      const desce = (1 - pl) * a;
-      g.drawImage(b.c, 0, topo * ey, b.c.width, Math.max(1, (a - desce) * ey), x0, y0 + topo + desce, b.w, a - desce);
+      const pl = pousa(trecho(p, (i / n) * 0.5, 0.5 + ((i + 1) / n) * 0.5), 4);
+      const desce = (1 - pl) * b.faixa;
+      if (pl > 0) poe(i, 0, 0, b.w, b.faixa - desce, desce);
     });
     return;
   }
@@ -199,16 +198,14 @@ export function escreve(q: Quadro, b: Bloco, x: number, y: number, p = 1, modo: 
   let n = 0;
   const alfa = g.globalAlpha;
   b.linhas.forEach((l, i) => {
-    const [topo, base] = [topoDe(i), baseDe(i)];
     l.letras.forEach((letra, j) => {
       const de = (n++ / total) * 0.62;
       const pl = pousa(trecho(p, de, de + 0.38), 3);
       if (pl <= 0) return;
-      const a = l.x + letra.x - (j ? 0 : b.margem);
-      const z = l.x + letra.x + letra.w + (j === l.letras.length - 1 ? b.margem : 0);
-      const [esq, dir] = [limita(a, 0, b.w), limita(z, 0, b.w)];
+      const esq = limita(l.x + letra.x - (j ? 0 : b.margem), 0, b.w);
+      const dir = limita(l.x + letra.x + letra.w + (j === l.letras.length - 1 ? b.margem : 0), 0, b.w);
       g.globalAlpha = alfa * pl;
-      g.drawImage(b.c, esq * ex, topo * ey, (dir - esq) * ex, (base - topo) * ey, x0 + esq, y0 + topo + (1 - pl) * b.corpo * 0.28, dir - esq, base - topo);
+      poe(i, esq, 0, dir - esq, b.faixa, (1 - pl) * b.corpo * 0.28);
     });
   });
   g.globalAlpha = alfa;
