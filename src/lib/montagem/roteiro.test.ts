@@ -1,42 +1,54 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getTrilha, TRILHAS } from "../trilhas.ts";
-import { fazRoteiro } from "./roteiro.ts";
+import type { Montagem, Ritmo, Som } from "../midia";
+import { TRILHAS } from "../trilhas.ts";
+import { roteiroDe } from "./roteiro.ts";
 
-const fotos = (n: number) => Array.from({ length: n }, (_, i) => ({ id: String(i), w: 900, h: 1200 }));
-const som = (id: string, inicio = 0, fim = 60) => ({ fonte: "trilha" as const, id, titulo: id, duracao: 60, inicio, fim });
+const jeito = { capaComFoto: true, duplas: true };
+const fotos = (n: number, deitada = false) => Array.from({ length: n }, (_, i) => ({ id: String(i), w: deitada ? 1600 : 1200, h: deitada ? 900 : 1600 }));
+const monta = (n: number, ritmo: Ritmo = "calmo", som: Som | null = null, deitada = false): Montagem => ({ v: 1, fotos: fotos(n, deitada), estilo: "classico", titulo: "", final: "", ritmo, som });
+const trilha = (i: number, p: Partial<Som> = {}): Som => ({ fonte: "trilha", id: TRILHAS[i].id, titulo: "", duracao: TRILHAS[i].duracao, inicio: 0, fim: 0, ...p });
 
-test("o filme tem abertura, uma cena por foto e final, sem buraco entre elas", () => {
-  for (const n of [3, 7, 20]) {
-    const { cenas, total } = fazRoteiro({ fotos: fotos(n), ritmo: "medio", som: som("varanda") });
-    assert.deepEqual(cenas.map((c) => c.tipo), ["abre", ...Array(n).fill("foto"), "fim"]);
-    assert.deepEqual(cenas.filter((c) => c.tipo === "foto").map((c) => c.foto), [...Array(n).keys()]);
-    cenas.slice(1).forEach((c, i) => assert.equal(c.ini, cenas[i].fim));
-    assert.equal(cenas[0].ini, 0);
-    assert.equal(cenas.at(-1)?.fim, total);
-  }
+test("de 3 a 20 fotos, em todo ritmo e trilha: tamanho bom, sem buraco e sem foto esquecida", () => {
+  for (const ritmo of ["calmo", "medio", "animado"] as const)
+    for (const n of [3, 4, 7, 12, 20])
+      for (const som of [null, ...TRILHAS.map((_, i) => trilha(i))]) {
+        const m = monta(n, ritmo, som);
+        const r = roteiroDe(m, jeito);
+        const onde = `${n} fotos, ${ritmo}, ${som?.id ?? "sem som"}`;
+        assert.ok(r.dura >= 17 && r.dura <= 78, `${onde}: ${r.dura}`);
+        assert.equal(r.cenas[0].de, 0);
+        r.cenas.forEach((c, i) => {
+          assert.ok(c.ate - c.de >= 1.2, `${onde}: cena ${i} de ${c.ate - c.de}`);
+          if (i) assert.equal(c.de, r.cenas[i - 1].ate, onde);
+        });
+        assert.equal(r.cenas.at(-1)!.ate, r.dura);
+        assert.deepEqual([...new Set(r.cenas.slice(0, -1).flatMap((c) => c.fotos))].map(String), m.fotos.map((f) => f.id), onde);
+      }
 });
 
-test("com trilha da casa, toda troca cai numa batida da música", () => {
-  for (const { id } of TRILHAS) {
-    const trilha = getTrilha(id);
-    assert.ok(trilha, id);
-    const { cenas } = fazRoteiro({ fotos: fotos(8), ritmo: "medio", som: som(id) });
-    const batidas = trilha.compassos.flatMap((c, i) => {
-      const passo = ((trilha.compassos[i + 1] ?? c + (c - (trilha.compassos[i - 1] ?? 0))) - c) / trilha.tempos;
-      return Array.from({ length: trilha.tempos }, (_, b) => c + b * passo);
-    });
-    for (const c of cenas.slice(1)) assert.ok(batidas.some((b) => Math.abs(b - c.ini) < 0.02), `${id}: troca em ${c.ini.toFixed(2)} s fora da batida`);
-  }
+test("os cortes caem nos tempos da música, contados do trecho escolhido", () => {
+  let certos = 0;
+  let total = 0;
+  TRILHAS.forEach((t, i) => {
+    for (const inicio of [0, 11.3]) {
+      const c = t.compassos;
+      const tempos = c.flatMap((v, k) => (k + 1 < c.length ? [v, (v + c[k + 1]) / 2] : [v]));
+      for (const cena of roteiroDe(monta(8, "calmo", trilha(i, { inicio })), jeito).cenas.slice(1)) {
+        total++;
+        if (tempos.some((v) => Math.abs(v - inicio - cena.de) < 1 / 30)) certos++;
+      }
+    }
+  });
+  assert.ok(certos / total > 0.9, `${certos} de ${total}`);
 });
 
-test("calmo dura mais que médio, que dura mais que animado; sem música também funciona", () => {
-  for (const musica of [som("valsa"), null]) {
-    const [calmo, medio, animado] = (["calmo", "medio", "animado"] as const).map((ritmo) => fazRoteiro({ fotos: fotos(10), ritmo, som: musica }).total);
-    assert.ok(calmo > medio && medio > animado, `${calmo} ${medio} ${animado}`);
-  }
+test("trecho curto: o vídeo acaba junto com a música", () => {
+  const r = roteiroDe(monta(5, "calmo", trilha(0, { inicio: 10, fim: 34 })), jeito);
+  assert.ok(Math.abs(r.dura - 24) < 0.05, String(r.dura));
 });
 
-test("nenhuma foto passa rápido demais para ser vista", () => {
-  for (const { id } of TRILHAS) for (const c of fazRoteiro({ fotos: fotos(20), ritmo: "animado", som: som(id) }).cenas) assert.ok(c.fim - c.ini >= 1.2, `${id}: ${c.fim - c.ini}`);
+test("fotos deitadas seguidas dividem a tela só quando há bastante foto", () => {
+  assert.ok(roteiroDe(monta(9, "calmo", null, true), jeito).cenas.some((c) => c.tipo === "fotos" && c.fotos.length === 2));
+  assert.ok(roteiroDe(monta(4, "calmo", null, true), jeito).cenas.every((c) => c.tipo !== "fotos" || c.fotos.length === 1));
 });

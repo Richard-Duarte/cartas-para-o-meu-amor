@@ -1,149 +1,268 @@
+/**
+ * Player oficial do YouTube no mesmo formato dos outros sons. As regras dele valem aqui: o vídeo fica à vista
+ * (200×200 px ou mais), sem nada por cima, e o som nunca é separado da imagem.
+ * https://developers.google.com/youtube/terms/required-minimum-functionality
+ */
 import type { Som } from "@/lib/midia";
-import type { EstadoSom, OpcoesTocador, Tocador } from "./tocador";
+import { recusaDoCodigo, type RecusaYouTube } from "@/lib/youtube";
+import { avisos, type OpcoesTocador, type TocadorDeMusica } from "./tocador";
+import { relogioLiso } from "./trecho";
 
 type Player = {
   playVideo(): void;
   pauseVideo(): void;
-  seekTo(s: number, pula: boolean): void;
-  getCurrentTime(): number;
-  getDuration(): number;
-  getVideoData(): { title?: string; author?: string };
+  seekTo(s: number, pode: boolean): void;
   mute(): void;
   unMute(): void;
   isMuted(): boolean;
+  setVolume(v: number): void;
+  getVolume(): number;
+  getCurrentTime(): number;
+  getDuration(): number;
   destroy(): void;
 };
-type YT = { Player: new (lugar: HTMLElement, op: unknown) => Player };
-declare global {
-  interface Window {
-    YT?: YT;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
+type Evento = { data: number; target: Player };
+type ApiYouTube = { Player: new (el: HTMLElement, op: { events: Record<string, (e: Evento) => void> }) => Player };
+type JanelaYT = Window & { YT?: ApiYouTube; onYouTubeIframeAPIReady?: () => void };
 
-let api: Promise<YT> | undefined;
-function carregar(): Promise<YT> {
-  api ??= new Promise<YT>((ok, falha) => {
-    if (window.YT?.Player) return ok(window.YT);
-    window.onYouTubeIframeAPIReady = () => ok(window.YT as YT);
+const PRAZO = 12_000;
+let api: Promise<ApiYouTube> | null = null;
+
+/** O programa do YouTube só entra na página quando há mesmo uma música dele para tocar. */
+function carregarApi(): Promise<ApiYouTube> {
+  const w = window as JanelaYT;
+  if (w.YT?.Player) return Promise.resolve(w.YT);
+  api ??= new Promise<ApiYouTube>((ok, erro) => {
     const s = document.createElement("script");
+    const falha = () => {
+      api = null;
+      s.remove();
+      erro(new Error("YouTube fora do ar"));
+    };
+    const prazo = window.setTimeout(falha, PRAZO);
+    const antes = w.onYouTubeIframeAPIReady;
+    w.onYouTubeIframeAPIReady = () => {
+      antes?.();
+      window.clearTimeout(prazo);
+      if (w.YT) ok(w.YT);
+    };
     s.src = "https://www.youtube.com/iframe_api";
+    s.async = true;
     s.onerror = () => {
-      api = undefined;
-      falha(new Error("O YouTube não abriu. Confira a internet e tente de novo."));
+      window.clearTimeout(prazo);
+      falha();
     };
     document.head.appendChild(s);
   });
   return api;
 }
 
-/** Código do vídeo em qualquer jeito de copiar o link (ou o próprio código). */
-export function idDoYouTube(texto: string): string | null {
-  const t = texto.trim();
-  if (/^[\w-]{11}$/.test(t)) return t;
-  try {
-    const u = new URL(/^https?:/i.test(t) ? t : `https://${t}`);
-    const site = u.hostname.replace(/^(www|m|music)\./, "");
-    const id = site === "youtu.be" ? u.pathname.slice(1) : /^youtube(-nocookie)?\.com$/.test(site) ? (u.searchParams.get("v") ?? u.pathname.match(/^\/(?:shorts|embed|live|v)\/([\w-]{11})/)?.[1]) : null;
-    return id && /^[\w-]{11}$/.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-}
-
-export type TocadorYouTube = Tocador & { ficha(): { titulo: string; autor: string; duracao: number } };
-
-/** Player do YouTube no mesmo formato dos outros sons. Pelas regras dele, fica à vista e sem nada por cima. */
-export async function tocadorYouTube(som: Pick<Som, "id" | "inicio" | "fim" | "duracao" | "repetir">, op: OpcoesTocador): Promise<TocadorYouTube> {
-  if (!op.lugar) throw new Error("Sem lugar para o player do YouTube.");
-  const yt = await carregar();
-  const casa = document.createElement("div");
-  op.lugar.appendChild(casa);
-  let estado: EstadoSom = "carregando";
-  const ouvintes = new Set<(e: EstadoSom) => void>();
-  const muda = (e: EstadoSom) => {
-    if (e === estado) return;
-    estado = e;
-    ouvintes.forEach((f) => f(e));
-  };
+export async function tocadorYouTube(som: Som, { lugar, suave = 0 }: OpcoesTocador): Promise<TocadorDeMusica> {
+  if (!lugar) throw new Error("O player do YouTube precisa de um lugar à vista na página.");
+  let { inicio, fim: fimPedido } = som;
+  let motivo: RecusaYouTube | null = null;
+  let p: Player | null = null;
+  let quer = false;
+  let morto = false;
+  let comecou = false;
+  let silenciado = false;
+  /** Ponto pedido antes da primeira reprodução: `seekTo` antes dela faria o vídeo tocar sozinho. */
+  let pendente: number | null = null;
+  let resposta: ((tocou: boolean) => void) | null = null;
   let vigia = 0;
-  const p = await new Promise<Player>((ok, falha) => {
-    const demora = window.setTimeout(() => falha(new Error("O YouTube demorou para responder. Tente de novo.")), 15_000);
-    const novo = new yt.Player(casa, {
-      width: "100%",
-      height: "100%",
-      videoId: som.id,
-      host: "https://www.youtube-nocookie.com",
-      playerVars: { playsinline: 1, rel: 0, start: Math.floor(som.inicio), origin: window.location.origin },
-      events: {
-        onReady: () => {
-          window.clearTimeout(demora);
-          ok(novo);
-        },
-        onError: (e: { data: number }) => {
-          window.clearTimeout(demora);
-          muda("erro");
-          falha(new Error([101, 150, 153].includes(e.data) ? "Quem publicou este vídeo não deixa tocar fora do YouTube. Escolha outro." : "Este vídeo não abre. Confira o link."));
-        },
-        onStateChange: (e: { data: number }) => {
-          if (e.data === 1) muda("tocando");
-          else if (e.data === 2) muda("parado");
-          else if (e.data === 3) muda("carregando");
-          else if (e.data === 0) chegouAoFim();
-        },
-      },
-    });
-  }).catch((err) => {
-    op.lugar?.replaceChildren();
-    throw err;
-  });
-  const fim = () => som.fim || p.getDuration() || som.duracao;
-  function chegouAoFim() {
-    if (som.repetir) {
-      p.seekTo(som.inicio, true);
-      p.playVideo();
-    } else {
-      p.pauseVideo();
-      muda("fim");
+  let rampa = 0;
+  let ultimaVolta = 0;
+  const av = avisos();
+  const relogio = relogioLiso();
+  relogio.pula(inicio);
+
+  const quadro = document.createElement("iframe");
+  const q = new URLSearchParams({ enablejsapi: "1", playsinline: "1", rel: "0", hl: "pt-BR", origin: location.origin });
+  if (inicio >= 1) q.set("start", String(Math.floor(inicio)));
+  quadro.src = `https://www.youtube-nocookie.com/embed/${som.id}?${q}`;
+  quadro.title = `${som.titulo}, no YouTube`;
+  quadro.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  // Sem saber de que site veio o pedido, o YouTube recusa (erro 153).
+  quadro.referrerPolicy = "strict-origin-when-cross-origin";
+
+  const responde = (tocou: boolean) => {
+    resposta?.(tocou);
+    resposta = null;
+  };
+  const falha = (m: RecusaYouTube) => {
+    motivo = m;
+    quer = false;
+    window.clearInterval(vigia);
+    responde(false);
+    av.muda("erro");
+  };
+  const fimReal = () => fimPedido || p?.getDuration?.() || som.duracao;
+  const cheio = () => {
+    window.clearInterval(rampa);
+    p?.setVolume(100);
+  };
+  const sobe = () => {
+    window.clearInterval(rampa);
+    if (!suave) return;
+    let k = 0;
+    p?.setVolume(0);
+    rampa = window.setInterval(() => {
+      k = Math.min(1, k + 0.06 / suave);
+      p?.setVolume(Math.round(k * 100));
+      if (k >= 1) window.clearInterval(rampa);
+    }, 60);
+  };
+  const pula = (t: number) => {
+    relogio.pula(t);
+    if (!comecou) return void (pendente = t);
+    p?.seekTo(t, true);
+  };
+  const volta = () => {
+    ultimaVolta = performance.now();
+    pula(inicio);
+    p?.playVideo();
+  };
+  const olha = () => {
+    if (!p || av.le() !== "tocando") return;
+    const real = p.getCurrentTime();
+    // Logo depois de um pulo o player ainda conta o tempo antigo.
+    if (performance.now() - ultimaVolta > 600) relogio.noticia(real, true);
+    const mudoDoPlayer = p.isMuted();
+    if (mudoDoPlayer !== silenciado) {
+      silenciado = mudoDoPlayer;
+      av.muda(av.le(), true);
     }
-  }
-  vigia = window.setInterval(() => estado === "tocando" && som.fim && p.getCurrentTime() >= som.fim - 0.1 && chegouAoFim(), 200);
-  muda("parado");
-  return {
-    async tocar() {
-      const t = p.getCurrentTime();
-      if (estado === "fim" || t < som.inicio - 0.5 || (som.fim && t >= som.fim - 0.1)) p.seekTo(som.inicio, true);
-      p.playVideo();
-      // Sem um toque da pessoa o navegador pode segurar o player parado.
-      for (let i = 0; i < 25; i++) {
-        await new Promise((r) => window.setTimeout(r, 120));
-        if (estado === "tocando") return true;
+    const f = fimReal();
+    if (!f || (!fimPedido && !som.repetir) || relogio.le() < f - (som.repetir ? 0.25 : 0.05) || performance.now() - ultimaVolta < 1000) return;
+    if (som.repetir) return volta();
+    quer = false;
+    p.pauseVideo();
+    window.clearInterval(vigia);
+    av.muda("fim");
+  };
+  const mudou = (e: Evento) => {
+    if (morto || !p) return;
+    if (e.data === 1) {
+      if (!comecou) {
+        comecou = true;
+        if (pendente !== null && Math.abs(pendente - p.getCurrentTime()) > 1) p.seekTo(pendente, true);
+        pendente = null;
       }
-      return false;
+      quer = true;
+      if (performance.now() - ultimaVolta > 600) relogio.noticia(p.getCurrentTime(), true);
+      window.clearInterval(vigia);
+      vigia = window.setInterval(olha, 100);
+      av.muda("tocando");
+      responde(true);
+      return;
+    }
+    relogio.noticia(relogio.le(), false);
+    if (e.data === 3) av.muda("carregando");
+    else if (e.data === 0) {
+      if (som.repetir && quer) return volta();
+      quer = false;
+      av.muda("fim");
+    } else if (e.data === 2 && av.le() !== "fim") {
+      quer = false;
+      av.muda("parado");
+    }
+  };
+
+  try {
+    const YT = await carregarApi();
+    await new Promise<void>((ok, erro) => {
+      const prazo = window.setTimeout(() => erro(new Error("prazo")), PRAZO);
+      const pronto = () => {
+        window.clearTimeout(prazo);
+        ok();
+      };
+      lugar.replaceChildren(quadro);
+      const novo = new YT.Player(quadro, {
+        events: {
+          onReady: () => {
+            p = novo;
+            pronto();
+          },
+          onStateChange: mudou,
+          onError: (e) => {
+            falha(recusaDoCodigo(e.data));
+            pronto();
+          },
+          onAutoplayBlocked: () => {
+            quer = false;
+            responde(false);
+            av.muda("parado");
+          },
+        },
+      });
+    });
+  } catch {
+    falha("rede");
+  }
+
+  return {
+    tocar() {
+      if (motivo || !p) return Promise.resolve(false);
+      const t = relogio.le();
+      if (av.le() === "fim" || (comecou && (t < inicio - 1 || (fimPedido && t >= fimPedido - 0.05)))) pula(inicio);
+      quer = true;
+      if (av.le() !== "tocando") {
+        sobe();
+        av.muda("carregando");
+      }
+      p.playVideo();
+      return new Promise<boolean>((ok) => {
+        responde(true);
+        resposta = ok;
+        window.setTimeout(() => {
+          if (resposta !== ok) return;
+          // Internet lenta ainda está carregando; parado de verdade é o navegador esperando um toque.
+          const tentando = av.le() === "tocando" || (comecou && av.le() === "carregando");
+          if (!tentando) av.muda("parado");
+          responde(tentando);
+        }, 4000);
+      });
     },
-    pausar: () => p.pauseVideo(),
-    irPara: (s) => p.seekTo(som.inicio + Math.max(0, s), true),
-    tempo: () => Math.max(0, p.getCurrentTime() - som.inicio),
-    duracao: () => Math.max(0, fim() - som.inicio),
-    mudo: (liga) => {
-      if (liga !== undefined) {
+    pausar() {
+      quer = false;
+      cheio();
+      p?.pauseVideo();
+    },
+    irPara(s) {
+      ultimaVolta = performance.now();
+      pula(inicio + Math.max(0, s));
+      if (av.le() === "fim") av.muda("parado");
+    },
+    tempo: () => Math.max(0, relogio.le() - inicio),
+    duracao: () => Math.max(0, fimReal() - inicio),
+    mudo(liga) {
+      if (liga !== undefined && p) {
+        silenciado = liga;
         if (liga) p.mute();
         else p.unMute();
-        return liga;
       }
-      return p.isMuted();
+      return silenciado;
     },
-    estado: () => estado,
-    aoMudar: (f) => {
-      ouvintes.add(f);
-      return () => void ouvintes.delete(f);
+    trecho(i, f) {
+      inicio = i;
+      fimPedido = f;
     },
-    destruir: () => {
+    total: () => p?.getDuration?.() || som.duracao,
+    motivo: () => motivo,
+    estado: av.le,
+    aoMudar: av.aoMudar,
+    destruir() {
+      morto = true;
+      av.ouvintes.clear();
+      responde(false);
       window.clearInterval(vigia);
-      ouvintes.clear();
-      p.destroy();
-      op.lugar?.replaceChildren();
+      window.clearInterval(rampa);
+      try {
+        p?.destroy();
+      } catch {
+        /* o quadro já saiu da página */
+      }
+      quadro.remove();
     },
-    ficha: () => ({ titulo: p.getVideoData().title ?? "", autor: p.getVideoData().author ?? "", duracao: p.getDuration() || 0 }),
   };
 }

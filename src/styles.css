@@ -36,18 +36,22 @@
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    scroll-behavior: smooth;
     --header-h: 4.15rem;
     --kb: 0px;
     scroll-padding-top: calc(var(--header-h) + 0.75rem);
     scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom) + var(--kb));
   }
 
+  /* Só depois de a página acordar: ao recarregar ou voltar, a posição guardada tem de voltar na hora. */
+  html[data-vivo] {
+    scroll-behavior: smooth;
+  }
+
   input,
   textarea,
   select {
     scroll-margin-top: calc(var(--header-h) + 1.1rem);
-    scroll-margin-bottom: calc(7.5rem + var(--kb));
+    scroll-margin-bottom: 4.5rem;
     accent-color: var(--color-rose);
     caret-color: var(--color-rose);
   }
@@ -756,7 +760,6 @@ body.env-locked {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-  view-transition-name: none;
 }
 
 .site-header.is-hidden {
@@ -1024,6 +1027,10 @@ body.env-locked {
   text-align: left;
 }
 
+@keyframes paper-rise {
+  from { opacity: 0; transform: translateY(16px); }
+}
+
 .notice-pop.is-in .notice-item {
   animation: paper-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: calc(var(--i) * 42ms);
@@ -1159,9 +1166,9 @@ body.env-locked {
   pointer-events: none;
   transform: translateY(-16px);
   transition:
-    opacity 420ms cubic-bezier(0.4, 0, 0.2, 1) 160ms,
-    transform 520ms cubic-bezier(0.4, 0, 0.2, 1) 80ms,
-    visibility 0s linear 640ms;
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    transform 300ms cubic-bezier(0.4, 0, 0.2, 1),
+    visibility 0s linear 300ms;
 }
 
 .site-menu.is-open {
@@ -1170,8 +1177,8 @@ body.env-locked {
   pointer-events: auto;
   transform: none;
   transition:
-    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s linear 0s;
 }
 
@@ -1192,8 +1199,8 @@ body.env-locked {
   opacity: 0;
   transform: translateY(18px);
   transition:
-    opacity 340ms cubic-bezier(0.4, 0, 0.2, 1) calc((5 - var(--i, 0)) * 42ms),
-    transform 380ms cubic-bezier(0.4, 0, 0.2, 1) calc((5 - var(--i, 0)) * 42ms),
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    transform 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
     color 180ms ease,
     background 180ms ease,
     border-color 180ms ease;
@@ -1205,8 +1212,8 @@ body.env-locked {
   opacity: 1;
   transform: none;
   transition:
-    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 62ms),
-    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 62ms),
+    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 22ms),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 22ms),
     color 180ms ease,
     background 180ms ease,
     border-color 180ms ease;
@@ -1232,8 +1239,8 @@ body.env-locked {
   opacity: 0;
   transform: translateY(-12px);
   transition:
-    opacity 340ms cubic-bezier(0.4, 0, 0.2, 1) calc((5 - var(--i, 0)) * 42ms),
-    transform 380ms cubic-bezier(0.4, 0, 0.2, 1) calc((5 - var(--i, 0)) * 42ms),
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    transform 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
     color 180ms ease,
     background 180ms ease,
     border-color 180ms ease;
@@ -1271,16 +1278,16 @@ body.env-locked {
   opacity: 0;
   transform: translateY(18px);
   transition:
-    opacity 340ms cubic-bezier(0.4, 0, 0.2, 1) calc((5 - var(--i, 0)) * 42ms),
-    transform 380ms cubic-bezier(0.4, 0, 0.2, 1) calc((5 - var(--i, 0)) * 42ms);
+    opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,
+    transform 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
 }
 
 .site-menu.is-open .site-menu-identity {
   opacity: 1;
   transform: none;
   transition:
-    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 62ms),
-    transform 520ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 62ms);
+    opacity 300ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 22ms),
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 22ms);
 }
 
 .site-menu-identity .site-menu-heart {
@@ -1887,40 +1894,7 @@ body.env-locked {
   padding-bottom: calc(6rem + env(safe-area-inset-bottom) + var(--kb));
 }
 
-.ios-stage {
-  animation: ios-enter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes ios-enter {
-  from { opacity: 0; transform: translate3d(18%, 0, 0); }
-  to { opacity: 1; transform: none; }
-}
-
-::view-transition-old(root) {
-  animation: 280ms cubic-bezier(0.4, 0, 1, 1) both ios-out;
-}
-::view-transition-new(root) {
-  animation: 420ms cubic-bezier(0.22, 1, 0.36, 1) both ios-in;
-}
-@keyframes ios-out {
-  to { opacity: 0; transform: translate3d(-10%, 0, 0); }
-}
-@keyframes ios-in {
-  from { opacity: 0; transform: translate3d(18%, 0, 0); }
-}
-
-.paper-arrive {
-  animation: paper-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes paper-rise {
-  from { opacity: 0; transform: translateY(36px); }
-  to { opacity: 1; transform: none; }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .ios-stage,
-  .paper-arrive { animation: none; }
   .sheet-pop { opacity: 1; transform: none; transition: none; }
   .site-menu,
   .site-menu a,
@@ -1929,8 +1903,6 @@ body.env-locked {
   .notice-scrim,
   .notice-pop,
   .notice-item { transition: none; animation: none; }
-  ::view-transition-old(root),
-  ::view-transition-new(root) { animation: none; }
 }
 
 .addr-street { position: relative; }
@@ -5901,7 +5873,6 @@ html {
 @media (max-width: 860px) {
   .write-shell-editor .write-chrome { display: none; }
 
-  .write-shell-editor .paper-arrive { animation-duration: 360ms; }
 
   .canva {
     position: relative;
@@ -7895,7 +7866,6 @@ html[data-qualidade="leve"] .eta { background: rgb(251 246 240 / 0.96); }
   html.editor-app { overflow: hidden; scroll-behavior: auto; overscroll-behavior: none; scroll-padding: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   html.editor-app body { overflow: hidden; overscroll-behavior: none; }
   html.editor-app .site-footer { display: none; }
-  html.editor-app .write-shell-editor .paper-arrive { animation: none; }
   html.editor-app .write-shell.write-shell-editor:has(.canva) .paper-arrive > .canva {
     position: fixed;
     top: var(--tela-topo, 0px);

@@ -9,6 +9,7 @@ import { RedirectToSignIn } from "@/lib/auth/gates";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { downloadLetterPng } from "@/lib/download-letter";
 import { forgetLetter, getLetter, letterFromRecord, letterProgress, markSentHere, rememberLetter, seedDemoLetter, sentHere, shareUrl, shownFromName, type Letter } from "@/lib/letters";
+import { BotaoCompartilhar, CompartilharCarta } from "@/components/letters/ShareLetter";
 import { LinkViewBadge } from "@/components/letters/LinkViewBadge";
 import { LetterReply } from "@/components/letters/LetterReply";
 import { letterThread, openPublicLetter, openSharedLetter } from "@/lib/server/shop";
@@ -127,7 +128,7 @@ function TrackPage() {
       });
   }, [letterId, user, isPending, refresh]);
 
-  if (isPending) {
+  if (isPending && letter === undefined) {
     return (
       <div className="min-h-dvh">
         <SiteHeader />
@@ -135,7 +136,7 @@ function TrackPage() {
       </div>
     );
   }
-  if (!user && letterId !== "demo" && !PUBLIC_TRACKING) {
+  if (!isPending && !user && letterId !== "demo" && !PUBLIC_TRACKING) {
     return <RedirectToSignIn next={`/acompanhar/${letterId}`} />;
   }
 
@@ -336,6 +337,7 @@ function TrackView({
   }
 
   return (
+    <CompartilharCarta carta={letter} chegou={delivered}>
     <div className="track-screen min-h-dvh">
       <SiteHeader />
       <main className="track-main">
@@ -400,12 +402,13 @@ function TrackView({
           {/* Só quem enviou vê se a carta já foi aberta pelo link. */}
           {role === "sender" && letter.id !== "demo" ? <LinkViewBadge letter={letter} /> : null}
           <div className="share-bar track-share">
-            <button type="button" onClick={copyLink}>
-              {copied ? "Link copiado ✓" : "Copiar link"}
-            </button>
+            <BotaoCompartilhar />
             <a href={wa} target="_blank" rel="noreferrer">
               WhatsApp
             </a>
+            <button type="button" onClick={copyLink}>
+              {copied ? "Link copiado ✓" : "Copiar link"}
+            </button>
             {canDownload ? (
               <button
                 type="button"
@@ -422,6 +425,9 @@ function TrackView({
               </button>
             ) : null}
           </div>
+          <p className="track-note" role="status">
+            {copied ? "Quem tiver o link consegue abrir a carta quando ela chegar. Mande só para quem você quiser." : ""}
+          </p>
           {downloadError ? <p className="track-note track-note-error">{downloadError}</p> : null}
           {!canDownload ? (
             <p className="track-note">O download destrava quando a carta chegar.</p>
@@ -455,5 +461,6 @@ function TrackView({
         ) : null}
       </main>
     </div>
+    </CompartilharCarta>
   );
 }

@@ -96,7 +96,7 @@ export function criarPelagem(corpo, id, { camadas, msaa = true, ajuste, alt: alt
   g0.computeBoundingBox(); const alt = alt0 || g0.boundingBox.max.y - g0.boundingBox.min.y, base = corpo.material;
   const n0 = Math.min(MAX, camadas || P.cam);
   const g = new THREE.InstancedBufferGeometry();
-  for (const k of ['position', 'normal', 'uv', 'skinIndex', 'skinWeight', '_pelo', '_pente']) if (g0.attributes[k]) g.setAttribute(k, g0.attributes[k]);
+  for (const k of ['position', 'normal', 'uv', 'color', 'skinIndex', 'skinWeight', '_pelo', '_pente']) if (g0.attributes[k]) g.setAttribute(k, g0.attributes[k]);
   // só os triângulos que têm pelo
   const ix = g0.index, pl = g0.attributes._pelo, uso = []; for (let i = 0; i < ix.count; i += 3) { const a = ix.getX(i), b = ix.getX(i + 1), c = ix.getX(i + 2); if (pl.getX(a) + pl.getX(b) + pl.getX(c) > 0.06) uso.push(a, b, c); }
   g.setIndex(uso);
@@ -105,7 +105,7 @@ export function criarPelagem(corpo, id, { camadas, msaa = true, ajuste, alt: alt
     uN: { value: n0 }, uComp: { value: P.comp * alt }, uEsc: { value: 1 / alt }, uTempo: { value: 0 }, uVento: { value: new THREE.Vector3() },
     uDens: { value: P.dens }, uMecha: { value: P.mecha }, uJunta: { value: P.junta }, uRaiz: { value: P.raiz }, uPonta: { value: new THREE.Color(P.ponta[0]) }, uPontaF: { value: P.ponta[1] }, uBrilho: { value: P.brilho }, uCorte: { value: msaa ? 0.06 : 0.5 },
   };
-  const m = new THREE.MeshStandardMaterial({ map: base.map, color: base.color, roughness: 0.92, metalness: 0, envMapIntensity: base.envMapIntensity }); m.name = 'Pelagem'; m.alphaToCoverage = msaa;
+  const m = new THREE.MeshStandardMaterial({ map: base.map, color: base.color, vertexColors: !!g0.attributes.color, roughness: 0.92, metalness: 0, envMapIntensity: base.envMapIntensity }); m.name = 'Pelagem'; m.alphaToCoverage = msaa;
   // o alfa só serve para a cobertura das bordas: a imagem final continua opaca, mesmo em canvas transparente
   Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
   m.onBeforeCompile = (sh) => {

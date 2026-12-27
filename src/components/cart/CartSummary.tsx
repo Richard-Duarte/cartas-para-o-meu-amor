@@ -1,3 +1,4 @@
+import { Valor } from "@/components/app/Valor";
 import { formatBrl, formatMoney, type CartLine } from "@/lib/cart";
 
 /** Desconto aparece como "− R$ 6,90" (antes caía em "Grátis"). */
@@ -52,7 +53,9 @@ export function CartSummary({ lines, total, onAdjust, onBack }: SummaryProps) {
       </ul>
       <div className="cart-total">
         <span>Total</span>
-        <b>{formatMoney(total)}</b>
+        <b>
+          <Valor texto={formatMoney(total)} />
+        </b>
       </div>
       {onBack ? (
         <button type="button" className="cart-back" onClick={onBack}>

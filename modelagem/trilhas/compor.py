@@ -159,7 +159,7 @@ def varanda():
     for c, l in enumerate(['r:.5 D5:.5 B4:1 A4:.5 B4:1.5', 'G4:2.5 r:.5 A4:.5 B4:.5', 'C5:1.5 B4:.5 A4:1 E5:1', 'D5:1.5 C5:.5 A4:2', 'D5:1 F#5:1.5 E5:.5 D5:1', 'B4:2.5 r:.5 G4:.5 B4:.5', 'E5:1 D5:.5 C5:1 B4:.5 A4:1', 'F#4:1 A4:1 C5:2', 'E5:1.5 G5:.5 B5:2', 'A5:1 G5:.5 Eb5:2.5', 'D5:1.5 F#5:.5 A5:1.5 F#5:.5', 'G5:1.5 E5:.5 B4:2', 'C5:1 E5:1 G5:1 F#5:.5 E5:.5', 'F#5:1.5 E5:.5 D5:1 C5:1', 'B4:3 r:1', 'A4:.5 B4:.5 C5:.5 D5:.5 E5:1 F#5:1', 'G5:2 D5:2', 'Eb5:2 C5:2', 'B4:4']): s.linha(violao, c + 2, l, .7, 0, .3, 1.15)
     cheio(s, violao, 21, acorde('G2 D3 B3 D4 F#4 B4'), .5, 6, 0, .055); return s, s.toca({violao: (1, .9), baixo: (.55, .3), ganza: (.8, .6)}, 1.5, .15, .5, 2.2)
 def caixinha_de_musica():
-    s = Musica('caixinha', 104, 3, 36, 6); s.comeco = 1.15; H = dict(C='C4 G4 E5', G='B3 G4 D5', Am='A3 E4 C5', Em='E4 B4 G4', F='F4 C5 A4', Dm='D4 A4 F5'); A = 'C G Am Em F C F G Am Em F C Dm G C C'.split(); seq = A + A + ['F', 'G', 'C', 'C']
+    s = Musica('lembranca', 104, 3, 36, 6); s.comeco = 1.15; H = dict(C='C4 G4 E5', G='B3 G4 D5', Am='A3 E4 C5', Em='E4 B4 G4', F='F4 C5 A4', Dm='D4 A4 F5'); A = 'C G Am Em F C F G Am Em F C Dm G C C'.split(); seq = A + A + ['F', 'G', 'C', 'C']
     mel = ['G5:2 E5:1', 'D5:2 G5:1', 'C6:2 B5:1', 'G5:3', 'A5:1 C6:1 F5:1', 'G5:2 E5:1', 'F5:1 E5:1 C5:1', 'D5:3', 'E5:1 A5:1 C6:1', 'B5:2 G5:1', 'A5:1 G5:1 F5:1', 'E5:2 G5:1', 'F5:1 A5:1 D6:1', 'B5:2 D6:1', 'C6:3', 'r:3']; m2 = mel[:]; m2[3] = 'G5:1 A5:1 B5:1'; m2[6] = 'A5:1 G5:.5 F5:.5 E5:1'; m2[14] = 'C6:2 G5:1'; m2[15] = 'E5:1 G5:1 C6:1'
     for c, k in enumerate(seq[:35]): braco(s, caixinha, c, acorde(H[k]), [0, 1, 2], 1, .42, 2, -.3)
     for c, l in enumerate(mel + m2 + ['A5:1 C6:1 F6:1', 'D6:1 B5:1 G5:1', 'C6:3']): s.linha(caixinha, c, l, .78, 0, .15, 1, False)
@@ -203,13 +203,13 @@ def xote():
     cheio(s, violao, 23, acorde('F2 C3 A3 C4 F4'), .55, 4, 0, .02); cheio(s, sanfona, 23, acorde('A4 C5'), .4, 3.6); return s, s.toca({sanfona: (.8, .9), violao: (.85, .6), baixo: (.8, .15), zabumba: (.62, .3), bacalhau: (.8, .5), triangulo: (.7, .7)}, 1.2, .14, .6, 1.6)
 
 EQ = ['volume=-6dB,treble=g=5:f=5000:width_type=q:w=0.6,equalizer=f=420:t=q:w=0.8:g=-2', 'volume=-8dB,bass=g=-4:f=190:width_type=q:w=0.6,equalizer=f=330:t=q:w=0.9:g=-2,equalizer=f=3000:t=q:w=0.7:g=6,treble=g=6:f=4500:width_type=q:w=0.6']
-TODAS = {'primeira-carta': primeira_carta, 'abraco': abraco, 'varanda': varanda, 'caixinha': caixinha_de_musica, 'domingo': domingo, 'valsa': valsa, 'xote': xote}
+TODAS = {'primeira-carta': primeira_carta, 'abraco': abraco, 'varanda': varanda, 'lembranca': caixinha_de_musica, 'domingo': domingo, 'valsa': valsa, 'xote': xote}
 def faz(id):
     s, y = TODAS[id](); f = np.nonzero(np.abs(y).max(0) > .0022)[0][-1] + int(.25 * SR); y = y[:, :f]; q = min(f, int(.5 * SR)); y[:, -q:] *= np.linspace(1, 0, q); y = np.pad(y, ((0, 0), (0, int(.05 * SR))))
     with tempfile.TemporaryDirectory() as d:
         w = f'{d}/a.wav'; wavfile.write(w, SR, (y.T * 32000).astype(np.int16)); med = lambda a: float(re.findall(r'I:\s+(-?[\d.]+) LUFS', subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', a, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr)[-1])
         # clareia para caixinha de celular: menos grave embolado, mais presença
-        claro = f'{d}/b.wav'; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-af', EQ[0 if id == 'caixinha' else 1], claro], check=True); w = claro; g = -16 - med(w); sai = RAIZ / 'public/trilhas' / f'{id}.m4a'; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-af', f'volume={g:.2f}dB,alimiter=limit=0.84:level=false:attack=4:release=90', '-c:a', 'aac_at', '-b:a', '112k', '-movflags', '+faststart', '-map_metadata', '-1', str(sai)], check=True); lufs = med(str(sai))
+        claro = f'{d}/b.wav'; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-af', EQ[0 if id == 'lembranca' else 1], claro], check=True); w = claro; g = -16 - med(w); sai = RAIZ / 'public/trilhas' / f'{id}.m4a'; subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', w, '-af', f'volume={g:.2f}dB,alimiter=limit=0.84:level=false:attack=4:release=90', '-c:a', 'aac_at', '-b:a', '112k', '-movflags', '+faststart', '-map_metadata', '-1', str(sai)], check=True); lufs = med(str(sai))
     p = np.abs(y).max(0); n = len(p) // 120; pic = np.array([np.sqrt((p[i * n:(i + 1) * n] ** 2).mean()) for i in range(120)]); pic = (pic / pic.max()) ** .8
     return id, dict(duracao=round(len(p) / SR, 2), tempos=s.tp, compassos=[round(s.t(c * s.tp), 2) for c in range(s.n)], picos=[round(float(x), 2) for x in pic]), lufs, sai.stat().st_size
 if __name__ == '__main__':

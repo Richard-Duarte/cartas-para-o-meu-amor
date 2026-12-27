@@ -1,16 +1,12 @@
 "use client";
 
-import { quando } from "@/lib/quando";
-import { useNavigate } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { noticeKindLabel, noticeLetterTarget, type NoticeItem } from "@/lib/notice-action";
-import {
-  listNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-} from "@/lib/server/notifications";
+import { marcarLido, useAvisos } from "@/components/app/avisos";
+import { EsqueletoLista } from "@/components/app/Esqueleto";
+import { ListaAvisos } from "@/components/app/ListaAvisos";
+import { useCurrentUserState } from "@/lib/auth/use-current-user";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -40,48 +36,10 @@ function usePresence(open: boolean, ms = 340) {
   return { mounted, shown };
 }
 
-function whenLabel(iso: string) {
-  const mins = Math.round((Date.now() - quando(iso).getTime()) / 60000);
-  if (!Number.isFinite(mins) || mins < 1) return "agora";
-  if (mins < 60) return `há ${mins} min`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `há ${hours} h`;
-  return `há ${Math.round(hours / 24)} d`;
-}
-
 export function NoticeBell({ open, onOpenChange }: Props) {
-  const navigate = useNavigate();
-  const [items, setItems] = useState<NoticeItem[]>([]);
-  const [ready, setReady] = useState(false);
+  const { user } = useCurrentUserState();
+  const { itens, pronto, novos: unread } = useAvisos(user?.id);
   const presence = usePresence(open);
-  const unread = items.filter((item) => !item.readAt).length;
-
-  useEffect(() => {
-    let stop = false;
-    const load = () => {
-      void listNotifications()
-        .then((rows) => {
-          if (!stop) {
-            setItems(rows);
-            setReady(true);
-          }
-        })
-        .catch(() => {
-          if (!stop) setReady(true);
-        });
-    };
-    load();
-    const timer = window.setInterval(load, 20000);
-    const onFocus = () => load();
-    window.addEventListener("focus", onFocus);
-    window.addEventListener("cartas:notices", onFocus);
-    return () => {
-      stop = true;
-      window.clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-      window.removeEventListener("cartas:notices", onFocus);
-    };
-  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -91,34 +49,6 @@ export function NoticeBell({ open, onOpenChange }: Props) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onOpenChange]);
-
-  function markLocal(id?: string) {
-    const now = new Date().toISOString();
-    setItems((current) =>
-      current.map((item) => {
-        if (item.readAt) return item;
-        if (id && item.id !== id) return item;
-        return { ...item, readAt: now };
-      }),
-    );
-  }
-
-  function openItem(item: NoticeItem) {
-    const letterId = noticeLetterTarget(item.kind, item.letterId);
-    if (!item.readAt) {
-      markLocal(item.id);
-      void markNotificationRead({ data: item.id }).catch(() => undefined);
-    }
-    if (!letterId) return;
-    onOpenChange(false);
-    void navigate({ to: "/acompanhar/$letterId", params: { letterId } });
-  }
-
-  function markAll() {
-    if (!unread) return;
-    markLocal();
-    void markAllNotificationsRead().catch(() => undefined);
-  }
 
   return (
     <>
@@ -152,32 +82,11 @@ export function NoticeBell({ open, onOpenChange }: Props) {
                   <span>{unread ? `${unread} sem ler` : "Em dia"}</span>
                 </header>
                 <div className="notice-scroll">
-                  {!ready ? <p className="notice-empty">Abrindo a caixa…</p> : null}
-                  {ready && items.length === 0 ? (
-                    <p className="notice-empty">Nada por aqui ainda.</p>
-                  ) : null}
-                  {items.map((item, index) => {
-                    const goes = Boolean(noticeLetterTarget(item.kind, item.letterId));
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        className={cn("notice-item", item.readAt && "is-read", goes && "is-link")}
-                        style={{ "--i": index } as CSSProperties}
-                        onClick={() => openItem(item)}
-                      >
-                        <span className="notice-kicker">
-                          {noticeKindLabel(item.kind)}
-                          <time>{whenLabel(item.createdAt)}</time>
-                        </span>
-                        <strong>{item.title}</strong>
-                        {item.body ? <span className="notice-body">{item.body}</span> : null}
-                        {goes ? <span className="notice-go">Abrir a carta</span> : null}
-                      </button>
-                    );
-                  })}
+                  {!pronto ? <EsqueletoLista texto="Abrindo os avisos" /> : null}
+                  {pronto && itens.length === 0 ? <p className="notice-empty">Nada por aqui ainda.</p> : null}
+                  <ListaAvisos itens={itens} aoAbrir={() => onOpenChange(false)} />
                 </div>
-                <button type="button" className="notice-all" disabled={!unread} onClick={markAll}>
+                <button type="button" className="notice-all" disabled={!unread} onClick={() => marcarLido()}>
                   Marcar todas como lidas
                 </button>
               </div>

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Segmentado } from "@/components/app/Segmentado";
 import { formatBrl, pixDemoCode } from "@/lib/cart";
-import { cn } from "@/lib/utils";
 
 type Method = "pix" | "card";
 
@@ -43,22 +43,16 @@ export function CheckoutForm({ total, busy, onPay, messengerName = "mensageiro" 
         {animal} sai assim que o pagamento é aprovado, e o link da carta aparece aqui.
       </p>
 
-      <div className="pay-methods">
-        <button
-          type="button"
-          className={cn(method === "pix" && "is-on")}
-          onClick={() => setMethod("pix")}
-        >
-          PIX
-        </button>
-        <button
-          type="button"
-          className={cn(method === "card" && "is-on")}
-          onClick={() => setMethod("card")}
-        >
-          Cartão
-        </button>
-      </div>
+      <Segmentado
+        className="mt-4"
+        rotulo="Forma de pagamento"
+        valor={method}
+        onMudar={setMethod}
+        opcoes={[
+          { id: "pix", nome: "PIX" },
+          { id: "card", nome: "Cartão" },
+        ]}
+      />
 
       {method === "pix" ? (
         <div className="pay-pix">
@@ -99,6 +93,8 @@ export function CheckoutForm({ total, busy, onPay, messengerName = "mensageiro" 
               value={card.name}
               onChange={(e) => setCard({ ...card, name: e.target.value })}
               autoComplete="cc-name"
+              autoCapitalize="characters"
+              enterKeyHint="next"
             />
           </label>
           <label>
@@ -116,7 +112,8 @@ export function CheckoutForm({ total, busy, onPay, messengerName = "mensageiro" 
                 })
               }
               autoComplete="cc-number"
-              placeholder="ACCT-000003"
+              placeholder="0000 0000 0000 0000"
+              enterKeyHint="next"
             />
           </label>
           <div className="pay-row">
@@ -132,6 +129,8 @@ export function CheckoutForm({ total, busy, onPay, messengerName = "mensageiro" 
                   });
                 }}
                 autoComplete="cc-exp"
+                inputMode="numeric"
+                enterKeyHint="next"
                 placeholder="MM/AA"
               />
             </label>
@@ -144,6 +143,7 @@ export function CheckoutForm({ total, busy, onPay, messengerName = "mensageiro" 
                   setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })
                 }
                 autoComplete="cc-csc"
+                enterKeyHint="done"
                 placeholder="123"
               />
             </label>

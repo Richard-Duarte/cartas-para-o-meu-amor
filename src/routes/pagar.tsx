@@ -1,9 +1,14 @@
 import { formatDateBr } from "@/lib/dates";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
 import { MeasuredBar } from "@/components/ui/MeasuredBar";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { carregarCatalogo, catalogoNaMao } from "@/components/app/catalogo";
+import { Esperando, Osso } from "@/components/app/Esqueleto";
+import { voltarPara } from "@/components/app/navegacao";
+import { FolhaPassos, PASSOS } from "@/components/app/Passos";
 import { CartSummary } from "@/components/cart/CartSummary";
 import { CheckoutForm } from "@/components/cart/CheckoutForm";
+import { Lacrada } from "@/components/cart/Lacrada";
 import { MercadoPagoCheckout, type BrickPayment } from "@/components/cart/MercadoPagoCheckout";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { EnvelopeLetter } from "@/components/delivery/EnvelopeLetter";
@@ -20,9 +25,9 @@ import {
   writeDraft,
   type LetterDraft,
 } from "@/lib/cart";
-import { bootCatalog } from "@/lib/catalog";
 import { saveLetter, shownFromName, type Letter } from "@/lib/letters";
 import { formatArrival, planArrival } from "@/lib/delivery";
+import { toque } from "@/lib/toque";
 import { getMessenger, demoDurationMs, messengerPhoto } from "@/lib/messengers";
 import { useEnvioDeMidias } from "@/lib/enviar-midia";
 import "@/components/midia/surpresas.css";
@@ -41,6 +46,10 @@ export const Route = createFileRoute("/pagar")({
 
 function PayPage() {
   const navigate = useNavigate();
+  const router = useRouter();
+  const [listaPassos, setListaPassos] = useState(false);
+  /** O selo batendo, antes da partida do mensageiro. */
+  const [lacrando, setLacrando] = useState(true);
   const { user, isPending } = useCurrentUserState();
   const [draft, setDraft] = useState<LetterDraft | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
@@ -80,9 +89,23 @@ function PayPage() {
       .catch(() => setError("Não deu para abrir o pagamento agora. Recarregue a página e tente de novo."));
   }, [user]);
 
-  useEffect(() => {
-    void bootCatalog().then(() => setDraft(readDraft()));
+  useLayoutEffect(() => {
+    if (catalogoNaMao()) setDraft(readDraft());
+    else void carregarCatalogo().then(() => setDraft(readDraft()));
   }, []);
+
+  /** Volta ao passo se ele já está no histórico; senão abre. */
+  function irAoPasso(passo: number) {
+    const serve = (u: URL) => u.pathname === "/escrever" && Number(u.searchParams.get("passo") ?? 1) === passo;
+    if (voltarPara(router, serve)) return;
+    void navigate({ to: "/escrever", search: { passo: passo > 1 ? passo : undefined, responder: draft?.replyTo?.letterId }, replace: true });
+  }
+  const topo = (
+    <>
+      <SiteHeader titulo="Pagar" passo={{ n: 7, de: PASSOS.length, aoTocar: () => setListaPassos(true) }} aoVoltar={() => irAoPasso(6)} />
+      <FolhaPassos atual={7} aberta={listaPassos} onFechar={() => setListaPassos(false)} onIr={irAoPasso} />
+    </>
+  );
 
   useEffect(() => {
     if (!user) return;
@@ -183,6 +206,7 @@ function PayPage() {
           setCouponInfo({ code: r.code, percent: r.percent, amountBrl: r.amountBrl, rule: r.rule });
           writeDraft({ ...draft, couponCode: r.code });
           setCouponError("");
+          toque();
           setCouponNote(
             r.rule === SECOND_SEND_RULE ? "Cupom AMOR aplicado: este envio sai grátis." : `Cupom ${r.code} aplicado.`,
           );
@@ -377,8 +401,18 @@ function PayPage() {
   if (isPending || draft === undefined) {
     return (
       <div className="min-h-dvh">
-        <SiteHeader />
-        <main className="mx-auto max-w-lg px-5 py-16 text-muted">Abrindo o lacre…</main>
+        {topo}
+        <main className="checkout">
+          <Esperando texto="Abrindo o resumo">
+            <Osso alto="2.6rem" largo="85%" />
+            <Osso alto="6.5rem" />
+            <Osso alto="24rem" raio="1.4rem" />
+          </Esperando>
+          <Esperando texto="">
+            <Osso alto="20rem" raio="1.4rem" />
+            <Osso alto="3.1rem" raio="99px" />
+          </Esperando>
+        </main>
       </div>
     );
   }
@@ -386,8 +420,12 @@ function PayPage() {
   if (sent) {
     return (
       <div className="min-h-dvh">
-        <SiteHeader />
-        <SendCeremony letter={sent} extra={nudgeAmor ? <AmorNextNudge /> : null} />
+        <SiteHeader fecha aoVoltar={() => void navigate({ to: "/acompanhar", replace: true })} />
+        {lacrando ? (
+          <Lacrada selo={draft?.sealId ?? "coracao"} entregador={getMessenger(sent.messengerId).name} onFim={() => setLacrando(false)} />
+        ) : (
+          <SendCeremony letter={sent} extra={nudgeAmor ? <AmorNextNudge /> : null} />
+        )}
       </div>
     );
   }
@@ -417,10 +455,10 @@ function PayPage() {
 
   return (
     <div className="min-h-dvh">
-      <SiteHeader />
+      {topo}
       <main className="checkout">
         <div>
-          <p className="text-xs uppercase tracking-widest text-rose">Passo 7</p>
+          <p className="text-xs uppercase tracking-widest text-rose max-md:hidden">Passo 7</p>
           <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">O lacre antes da viagem.</h1>
           {addressless ? (
             <p className="checkout-anon max-w-xl">
@@ -485,7 +523,7 @@ function PayPage() {
           <Link
             to="/escrever"
             search={{ passo: 6, voltar: "pagar", responder: draft.replyTo?.letterId }}
-            className="mt-4 inline-block text-sm text-muted underline-offset-4 hover:underline"
+            className="mt-4 inline-flex min-h-11 items-center text-sm text-muted underline-offset-4 hover:underline"
           >
             Voltar e ajustar
           </Link>
@@ -537,6 +575,10 @@ function PayPage() {
               aria-invalid={Boolean(couponError)}
               aria-describedby="cupom-aviso"
               autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
             />
             <button type="submit">Aplicar</button>
           </form>
@@ -545,8 +587,17 @@ function PayPage() {
           </p>
           {credit > 0 ? (
             <label className="credit-toggle">
-              <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} />
-              Usar {credit.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de crédito
+              <span>Usar {credit.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de crédito</span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="interruptor"
+                checked={useCredit}
+                onChange={(e) => {
+                  toque();
+                  setUseCredit(e.target.checked);
+                }}
+              />
             </label>
           ) : null}
           <div ref={pagarRef} className="pagar-aqui" />

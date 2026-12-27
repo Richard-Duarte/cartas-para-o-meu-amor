@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { Pencil } from "lucide-react";
 import { digitsCep, formatCep, formatCoords, lookupCep, lookupStreet, type Address } from "@/lib/address";
+import { Folha, useFecharFolha } from "@/components/app/Folha";
 import { PinPicker } from "@/components/map/PinPicker";
 import {
   addressLooksFilled,
@@ -36,6 +37,35 @@ function addressComplete(a: Address) {
   return digitsCep(a.cep).length === 8 && Boolean(a.street.trim()) && Boolean(a.city.trim());
 }
 
+function NomeFavorito({ inicial, onSalvar }: { inicial: string; onSalvar: (nome: string) => void }) {
+  const fechar = useFecharFolha();
+  const [nome, setNome] = useState(inicial);
+  // Está dentro do formulário da carta: Enter salva o favorito, não avança o passo.
+  const salvar = () => fechar(() => onSalvar(nome));
+  return (
+    <div className="pay-card-form">
+      <label>
+        Nome
+        <input
+          value={nome}
+          maxLength={60}
+          enterKeyHint="done"
+          autoComplete="off"
+          onChange={(e) => setNome(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            salvar();
+          }}
+        />
+      </label>
+      <button type="button" className="pay-submit" onClick={salvar}>
+        Salvar favorito
+      </button>
+    </div>
+  );
+}
+
 export function AddressFields({ label, hint, value, onChange: emit, onConfirm, geo, pinHere }: Props) {
   const [mapOpen, setMapOpen] = useState(false);
   /** Editar o endereço à mão tira o pino antigo (ele não corresponde mais). */
@@ -49,6 +79,7 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
   const [open, setOpen] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteAddress[]>(() => listFavoriteAddresses());
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [favName, setFavName] = useState<string | null>(null);
   // Endereço que já volta preenchido (rascunho) abre fechado, como um resumo editável.
   const [collapsed, setCollapsed] = useState(() => addressComplete(value) && Boolean(value.number.trim()));
   /** Já foi confirmado uma vez (ou veio pronto): editar depois não puxa a tela. */
@@ -107,6 +138,7 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
 
   /** Saiu do cartão com tudo preenchido: vira resumo. */
   function onCardBlur(e: FocusEvent<HTMLFieldSetElement>) {
+    if (favName !== null) return; // o foco foi para a folha do favorito, que é deste cartão
     const next = e.relatedTarget as Node | null;
     if (next && cardRef.current?.contains(next)) return;
     setOpen(false);
@@ -154,14 +186,11 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
       setStatus("Preencha o endereço antes de salvar");
       return;
     }
-    const suggested =
-      [value.street, value.number].filter(Boolean).join(", ") || value.city || "Favorito";
-    const label = window.prompt("Nome deste favorito", suggested)?.trim();
-    if (label === "") {
-      setStatus("Favorito cancelado");
-      return;
-    }
-    const fav = saveFavoriteAddress(value, label || undefined);
+    setFavName([value.street, value.number].filter(Boolean).join(", ") || value.city || "Favorito");
+  }
+
+  function saveFavorite(name: string) {
+    const fav = saveFavoriteAddress(value, name.trim() || undefined);
     refreshFavorites();
     setPickerOpen(true);
     setStatus(fav ? `Salvo como favorito “${fav.label}”` : "Não deu para salvar");
@@ -243,6 +272,9 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
       </div>
       <div className="addr-fav">{mapButton}</div>
       {picker}
+      <Folha aberta={favName !== null} onFechar={() => setFavName(null)} titulo="Nome deste favorito">
+        <NomeFavorito inicial={favName ?? ""} onSalvar={saveFavorite} />
+      </Folha>
       {pickerOpen && favorites.length ? (
         <ul className="addr-fav-list" role="listbox" aria-label="Endereços favoritos">
           {favorites.map((fav) => (
@@ -296,6 +328,8 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
           }}
           placeholder="Nome da rua, mesmo sem CEP"
           autoComplete="street-address"
+          autoCapitalize="words"
+          enterKeyHint="next"
         />
         {open && hits.length ? (
           <ul className="addr-suggest" role="listbox">
@@ -322,6 +356,7 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
           Número
           <input
             enterKeyHint="next"
+            autoComplete="off"
             value={value.number}
             onChange={(e) => onChange({ ...value, number: e.target.value })}
           />
@@ -332,6 +367,8 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
         <label>
           Complemento
           <input
+            enterKeyHint="next"
+            autoComplete="address-line2"
             value={value.complement}
             onChange={(e) => onChange({ ...value, complement: e.target.value })}
           />
@@ -340,6 +377,9 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
       <label>
         Bairro
         <input
+          enterKeyHint="next"
+          autoComplete="address-level3"
+          autoCapitalize="words"
           value={value.neighborhood}
           onChange={(e) => onChange({ ...value, neighborhood: e.target.value })}
         />
@@ -348,6 +388,9 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
         <label>
           Cidade
           <input
+            enterKeyHint="next"
+            autoComplete="address-level2"
+            autoCapitalize="words"
             value={value.city}
             onChange={(e) => onChange({ ...value, city: e.target.value })}
           />
@@ -355,6 +398,9 @@ export function AddressFields({ label, hint, value, onChange: emit, onConfirm, g
         <label>
           UF
           <input
+            enterKeyHint="done"
+            autoComplete="address-level1"
+            autoCapitalize="characters"
             value={value.state}
             maxLength={2}
             onChange={(e) => onChange({ ...value, state: e.target.value.toUpperCase() })}

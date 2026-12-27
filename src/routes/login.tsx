@@ -94,8 +94,8 @@ function Login() {
 
   return (
     <div className="min-h-dvh">
-      <SiteHeader />
-      <main className="mx-auto grid max-w-md gap-6 px-5 py-16">
+      <SiteHeader fecha titulo="Entrar" />
+      <main className="mx-auto grid max-w-md gap-6 px-5 pb-16 pt-8 sm:py-16">
         <p className="text-xs uppercase tracking-widest text-rose">Conta</p>
         <h1 className="font-logo text-4xl italic sm:text-5xl">Entre para lacrar a carta.</h1>
         <p className="text-muted">
@@ -121,7 +121,11 @@ function Login() {
                 <input
                   ref={emailRef}
                   type="email"
-                  autoComplete="email"
+                  name="email"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  enterKeyHint="next"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -131,10 +135,12 @@ function Login() {
                 Senha
                 <input
                   type="password"
+                  name="password"
+                  autoComplete="current-password"
+                  enterKeyHint="go"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={8}
-                  autoComplete="current-password"
                   required
                 />
               </label>
@@ -168,7 +174,7 @@ function Login() {
         ) : (
           <p className="text-muted">Entrar ainda não está ligado neste preview.</p>
         )}
-        <Link to="/" className="text-sm text-muted underline-offset-4 hover:underline">
+        <Link to="/" className="hidden min-h-11 items-center text-sm text-muted underline-offset-4 hover:underline md:inline-flex">
           Voltar ao início
         </Link>
       </main>

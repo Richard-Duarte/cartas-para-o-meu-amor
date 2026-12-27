@@ -60,3 +60,6 @@
 @media (min-width: 861px) {
   :is(.canva, .canva-full) .canva-context:has(.canva-ctx) { display: none; }
 }
+@media (max-width: 860px) {
+  .canva-search, .canva-picker .canva-search, .canva-chips button { min-height: 2.75rem; }
+}

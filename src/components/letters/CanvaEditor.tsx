@@ -1875,7 +1875,12 @@ export function CanvaEditor({
             valor={carrossel.id ? page?.blocks.find((b) => b.id === carrossel.id)?.carrossel : undefined}
             onFechar={() => setCarrossel(null)}
             onPronto={(novo) => {
-              if (carrossel.id) patchBlock(carrossel.id, { carrossel: novo });
+              if (carrossel.id) {
+                // Outro layout, outra proporção: a largura fica, a altura acompanha (sem sair da folha).
+                const b = page?.blocks.find((x) => x.id === carrossel.id);
+                const h = b && b.carrossel?.layout !== novo.layout ? Math.min(60, (b.w * 0.75) / getLayout(novo.layout).proporcao) : 0;
+                patchBlock(carrossel.id, { carrossel: novo, ...(b && h ? { h, y: Math.max(0, Math.min(b.y, 100 - h)) } : {}) });
+              }
               else addBlock(carrosselBlock(novo, getLayout(novo.layout).proporcao));
               setCarrossel(null);
             }}

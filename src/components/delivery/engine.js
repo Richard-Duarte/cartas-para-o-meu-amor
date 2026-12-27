@@ -29,7 +29,7 @@ const SHELL = `
 <section class="card map-card"><div id="map"></div><canvas id="mapfx"></canvas>
   <div class="map-ui"><div class="eta"><span id="eta">Em voo…</span><div class="bar"><i id="prog"></i></div><span id="viagem" class="viagem" hidden></span></div><div id="vistas" class="vistas" role="group" aria-label="Como ver o mapa" hidden><button type="button" data-vista="vivo" aria-pressed="true">Ao vivo</button><button type="button" data-vista="rota" aria-pressed="false">Rota inteira</button></div><button id="skip" class="btn" type="button">Simular chegada</button></div></section>
 <section id="arrival" class="arrival hidden">
-  <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage"></canvas></div><p id="hint" class="hint">A carta está chegando…</p><button id="receber" class="btn receber" type="button" hidden>Receber a carta</button></div>
+  <div class="card stage-card"><p class="eyebrow">chegou para você</p><h2 id="landed"></h2><div class="stage" id="stageWrap"><canvas id="stage" role="img"></canvas></div><p id="hint" class="hint" role="status">A carta está chegando…</p><button id="receber" class="btn receber" type="button" hidden>Receber a carta</button></div>
   <div class="card env-card"><p class="eyebrow">sua carta</p><h2 id="envTitle">A carta aparece aqui</h2><div class="stage"><canvas id="envc"></canvas></div><p id="envHint" class="hint dim">Receba a carta para abrir o envelope</p></div>
 </section>
 <div id="flyer" class="flyer"></div>
@@ -38,7 +38,7 @@ const SHELL = `
 
 export async function mountDeliveryPreview(root, options) {
 /** Versão dos .glb (troque quando um modelo mudar) para não usar a cópia antiga do cache. */
-const MODEL_VERSION = 4;
+const MODEL_VERSION = 5;
 /** Reduz texturas acima de `max` px (mantém proporção) antes de subir para a GPU. */
 function capTextures(obj, max) {
   const seen = new Set();
@@ -163,9 +163,17 @@ for (const cl of gltf.animations) for (const tr of cl.tracks) { const v = tr.val
   for (let k = 0; k < c; k++) v[k] = 2 * v[c + k] - v[2 * c + k];
   if (c === 4 && /quaternion/.test(tr.name)) { const l = Math.hypot(v[0], v[1], v[2], v[3]) || 1; for (let k = 0; k < 4; k++) v[k] /= l; } }
 const clips = Object.fromEntries(gltf.animations.map((a) => [a.name, a]));
+// Trechos da chegada em que uma pose gravada fora do lugar dava um tranco (o impulso e a queda do salto do gato, o rabo do
+// cachorro): média das poses vizinhas, entrando e saindo aos poucos. [começo, fim, quais ossos]
+for (const [ini, fim, ossos] of { cat: [[2.58, 2.98, /./], [3.18, 3.5, /./]], dog: [[1.62, 1.88, /./], [3.4, 3.74, /Tail/]] }[AID] || []) for (const tr of (clips.Arrive || { tracks: [] }).tracks) {
+  if (!ossos.test(tr.name) || /morphTarget/.test(tr.name)) continue; const T = tr.times, v = tr.values, c = v.length / T.length, o = v.slice(), q = c === 4;
+  for (let i = 1; i < T.length - 1; i++) { const f = Math.min(1, (T[i] - ini) / 0.08, (fim - T[i]) / 0.08); if (f <= 0) continue; const m = new Float32Array(c); let soma = 0;
+    for (let k = 0; k < T.length; k++) { const p = Math.exp(-(((T[k] - T[i]) / 0.045) ** 2)); if (p < 0.02) continue; let d = 1; if (q) { d = 0; for (let j = 0; j < 4; j++) d += o[k * 4 + j] * o[i * 4 + j]; d = d < 0 ? -1 : 1; } for (let j = 0; j < c; j++) m[j] += o[k * c + j] * p * d; soma += p; }
+    let l = 0; for (let j = 0; j < c; j++) { v[i * c + j] = o[i * c + j] * (1 - f) + (m[j] / soma) * f; l += v[i * c + j] ** 2; } if (q) { l = Math.sqrt(l) || 1; for (let j = 0; j < 4; j++) v[i * 4 + j] /= l; } }
+}
 const ESCOLHA = options.escolha || {}; const carregados = [];
-/** Ajuste fino do envelope em cada animal (giro para a aba ficar em pé, folga do corpo). */
-const VESTE = { horse: { desce: 0.5, afasta: -0.06 }, donkey: { desce: 0.5, afasta: -0.06 } }; // metade da carta dentro da bolsa
+/** Ajuste fino do envelope em cada animal: metade da carta dentro da bolsa. No cavalo a carta do modelo ficava dentro do corpo, atrás da alça. */
+const VESTE = { horse: { desce: 0.5, afasta: 0.47, lado: -1.28 }, donkey: { desce: 0.5, afasta: -0.06 } };
 const mostraEnvelope = (inst, v) => { const e = inst && inst.envelope; if (!e) return; if (e.userData.novo) e.userData.novo.visible = v; else e.visible = v; };
 function instance(renderer) {
   const root = skClone(gltf.scene); root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; } });
@@ -451,7 +459,7 @@ const MB = AID === 'stork' && !!perch.bundleMesh; /* r7s: the carried bundle is 
 const boneBy = (re) => { let b = null; perch.root.traverse((o) => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; };
 const rootBone = boneBy(/^(tripo)?:*Root$|Root/), headBone = boneBy(/Head_1$/) || boneBy(/Head_0$/);
 const cblob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: softTex('soft'), color: 0x2a2010, transparent: true, opacity: 0.35, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-cblob.material.map.colorSpace = THREE.NoColorSpace; cblob.rotation.x = -Math.PI / 2; cblob.renderOrder = 2;
+cblob.rotation.x = -Math.PI / 2; cblob.renderOrder = 2;
 if (SET.groundY !== null && AID !== 'pigeon' && AID !== 'stork') ss.add(cblob);
 // ----- pálpebras (animals3d/palpebras.js) -----
 const setLids = criarPalpebras(perch.root, AID, await dadosDosOlhos(AID), headBone);
@@ -537,7 +545,7 @@ function ripple(x, z, y = 0.004, s0 = 0.1, life = 2.2) {
   m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.userData = { age: 0, life, s0 }; ss.add(m); ripples.push(m);
 }
 function updRipples(dt) {
-  for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i], u = r.userData; u.age += dt; const k = u.age / u.life; if (k >= 1) { ss.remove(r); ripples.splice(i, 1); continue; } r.scale.setScalar(u.s0 + k * 0.9); r.material.opacity = 0.45 * (1 - k); }
+  for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i], u = r.userData; u.age += dt; const k = u.age / u.life; if (k >= 1) { ss.remove(r); r.geometry.dispose(); r.material.dispose(); ripples.splice(i, 1); continue; } r.scale.setScalar(u.s0 + k * 0.9); r.material.opacity = 0.45 * (1 - k); }
 }
 
 // ----- the travelling envelope used in every delivery -----
@@ -619,7 +627,7 @@ function startArrival(opts) {
 function comecaChegada() {
   if (!stageReady || stageState === 'waiting' || !idleA) return; perch.root.visible = true;
   unlock();
-  const a = perch.act('Arrive', true); a.play(); stageState = 'arriving'; curClip = a;
+  const a = perch.act('Arrive', true); a.play(); perch.mixer.update(0); stageState = 'arriving'; curClip = a;
   play('arrive', 0.75);
   at(0.25, () => play('arrive', 0.55));
   const D = clipDur('Arrive');
@@ -709,9 +717,10 @@ function mostraEstado() {
   if (estadoVisto === stageState) return; const antes = estadoVisto; estadoVisto = stageState; const b = $('receber'), pronto = stageState === 'waiting' && stageReady;
   if (pronto) $('hint').textContent = 'Toque no animal para receber a carta · arraste para girar';
   if (antes === 'waiting' && document.activeElement === b) { $('envc').focus({ preventScroll: true }); }
-  b.hidden = !pronto;
+  const entregue = stageState === 'delivered' && stageReady; b.hidden = !pronto && !entregue; b.classList.toggle('so-teclado', entregue); b.textContent = entregue ? 'Fazer carinho' : 'Receber a carta';
 }
-$('receber').onclick = (e) => { if (stageState === 'waiting') stageTap(e); };
+$('stage').setAttribute('aria-label', `${AN.n} chegou com a sua carta`);
+$('receber').onclick = (e) => { if (stageState === 'waiting' || stageState === 'delivered') stageTap(e.clientX || e.clientY ? e : (({ left, width, top, height }) => ({ clientX: left + width / 2, clientY: top + height / 2 }))($('stage').getBoundingClientRect())); };
 function stageTap(ev) {
   stopFidget(0.3);
   if (stageState === 'delivered') {
@@ -821,6 +830,7 @@ function stageTick(dt, t) {
   for (let i = fol.length - 1; i >= 0; i--) if (fol[i](dt) === false) fol.splice(i, 1);
   updParts(dt); updRipples(dt);
   if (rootBone && SET.groundY !== null) { const p = rootBone.getWorldPosition(_v); cblob.position.set(p.x, SET.groundY + 0.006, p.z); const s = HGT * (AID === 'turtle' ? 1.8 : 1.1); cblob.scale.set(s, s * 0.8, 1); cblob.material.opacity = 0.32 * THREE.MathUtils.clamp(1 - (p.y - SET.groundY) / (HGT * 2.5), 0, 1); }
+  if (SET.ave && rootBone) { const p = rootBone.getWorldPosition(_v); SET.ave.set(p.x, p.z, THREE.MathUtils.clamp(1 - (p.y - 0.15) / 0.5, 0, 1)); } // reflexo na água
   if (SET.ripples && stageState !== 'arriving') { idleFx += dt; if (idleFx > 1.6) { idleFx = 0; const p = rootBone.getWorldPosition(new THREE.Vector3()); if (AID === 'swan') ripple(p.x, p.z, 0.004, 0.18, 2.6); else ripple(1.15 + (Math.random() - 0.5), -0.55 + (Math.random() - 0.5), -0.015, 0.05, 2.2); } }
   if (orbit.enabled) orbit.update();
   keepCamClear();
@@ -900,6 +910,7 @@ function tickVivo(dt, t) {
   if (arrived) { yawG.visible = false; } else { updateFlightMode(dt); flyer.mixer.update(dt); flyer.ac.tick(t, 0); }
   if (mapBundle) { yawG.updateMatrixWorld(true); beakTip(mapBundle.position, flyer); mapBundle.position.y -= 0.17 * (HGT / 0.62) * FLY_SCALE * r.cresce; mapBundle.scale.setScalar((HGT / 0.62) * FLY_SCALE * r.cresce); mapBundle.rotation.set(0, yawS, 0); mapBundle.visible = yawG.visible; }
 }
+let mapaParou = false;
 let semDesenho = false; // só nas conferências (window.__demo): anda o tempo sem pintar
 function advance(dt) {
   simClock += dt; simMs = simClock * 1000; simT = simClock; const t = simClock;
@@ -952,8 +963,8 @@ function advance(dt) {
       tellDelivered();
     }
   }
-  if (arrived && vivo && onScreen(mapEl) && vivo.ocupado) mapFrames = Math.max(mapFrames, 60);
-  if (vivo && onScreen(mapEl) && (!arrived || mapFrames > 0)) tickVivo(dt, t);
+  if (arrived && vivo && !mapaParou && onScreen(mapEl) && vivo.ocupado) mapFrames = Math.max(mapFrames, 60);
+  if (vivo && !mapaParou && onScreen(mapEl) && (!arrived || mapFrames > 0)) try { tickVivo(dt, t); } catch (err) { mapaParou = true; console.error('[delivery-map]', err); } // um erro no mapa não pode parar a chegada
   if (!semDesenho && map3dOk && ms && mc && onScreen(mapEl) && (!arrived || mapFrames-- > 0)) mr.render(ms, mc);
   if (!$('arrival').classList.contains('hidden')) {
     if (stageReady) stageTick(dt, t);
@@ -1065,7 +1076,8 @@ window.__demo = { vivo: () => vivo, vista, chega: () => { arrived = true; progre
     return res; },
   bigMeshes: () => { const out = []; ss.traverseVisible((o) => { if (o.isMesh && !o.isSkinnedMesh) { const g = o.geometry; const t = (g.index ? g.index.count : g.attributes.position.count) / 3; if (t > 5000) { g.computeBoundingBox(); out.push([Math.round(t), g.boundingBox.min.toArray().map((x) => +x.toFixed(1)), g.boundingBox.max.toArray().map((x) => +x.toFixed(1)), g.attributes.position.count]); } } }); return out; },
   sceneStats: () => { const out = []; ss.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isSprite) { const g = o.geometry; const t = g.index ? g.index.count / 3 : (g.attributes.position ? g.attributes.position.count / 3 : 0); out.push([o.type, o.name || o.parent?.name || '', Math.round(t * (o.isInstancedMesh ? o.count : 1)), o.material?.type, o.material?.transparent ? 'T' : '', o.castShadow ? 'cs' : '', o.material?.color?.getHexString(), o.material?.uuid?.slice(0,4), o.parent === SET.root ? 'root' : (o.parent?.type + ':' + (o.parent?.parent === SET.root ? 'root' : 'deep')), !!o.material?.map]); } }); return out.sort((a, b) => b[2] - a[2]); },
-  lid: (k) => { forceLid = k; setLids(k); }, lidU: () => lids.map((l) => { const u = l.material && l.material.userData && l.material.userData.uClose; return u && typeof u === 'object' ? u.value : u; }), fidget: (i) => playFidget(i), lids: () => [lids.length, EYES ? EYES.eyes.map((e) => e.refined || 0) : []], lidInfo: () => lids.map((l) => { const b = new THREE.Box3().setFromObject(l); return [l.type, l.visible, l.parent && l.parent.name, b.getCenter(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3)), b.getSize(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3))]; }),
+  lid: (k) => { forceLid = k; setLids(k); }, lidU: () => lids.map((l) => { const u = l.material && l.material.userData && l.material.userData.uClose; return u && typeof u === 'object' ? u.value : u; }), fidget: (i) => playFidget(i), lidInfo: () => lids.map((l) => { const b = new THREE.Box3().setFromObject(l); return [l.type, l.visible, l.parent && l.parent.name, b.getCenter(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3)), b.getSize(new THREE.Vector3()).toArray().map((x) => +x.toFixed(3))]; }),
+  cena: () => ({ THREE, ss, scam, perch, orbit, sr, SET }),
   info: () => ({ calls: sr.info.render.calls, tris: sr.info.render.triangles, geo: sr.info.memory.geometries, tex: sr.info.memory.textures }),
 };
 return () => {

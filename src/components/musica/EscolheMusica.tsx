@@ -1,15 +1,18 @@
-import { Check, Pause, Play, Upload } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { LIMITES, type FonteSom, type Som } from "@/lib/midia";
-import { guardarLocal } from "@/lib/midia-local";
-import { relogio } from "@/lib/relogio";
-import { abrirAudio, contextoDeSom, gravarAac, picosDe } from "@/lib/som/arquivo";
-import type { Tocador } from "@/lib/som/tocador";
-import { criarTocador } from "@/lib/som/tocador";
-import type { TocadorYouTube } from "@/lib/som/youtube";
-import { capaDaTrilha, TRILHAS } from "@/lib/trilhas";
-import { cn } from "@/lib/utils";
-import { Trecho } from "./Trecho";
+import { Link } from "@tanstack/react-router";
+import { FileAudio, Loader2, Pause, Play, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { FonteSom, Som } from "@/lib/midia";
+import { apagarLocal, lerLocal } from "@/lib/midia-local";
+import { buscarYouTube, conferirYouTube, temBuscaYouTube, type VideoAchado } from "@/lib/server/musica";
+import { tomarSom } from "@/lib/som/foco";
+import { abrirAudio, ErroAudio, gravarTrecho, MAX_AUDIO, type AudioAberto } from "@/lib/som/meu-audio";
+import { liberarSom } from "@/lib/som/saida";
+import { tocadorDeArquivo, type EstadoSom, type TocadorDeMusica } from "@/lib/som/tocador";
+import { ehInteira, relogio, trechoSugerido } from "@/lib/som/trecho";
+import { toque } from "@/lib/toque";
+import { arquivoDaTrilha, capaDaTrilha, TRILHAS, type Trilha } from "@/lib/trilhas";
+import { AVISO_YOUTUBE, dicaDoLink, lerLinkYouTube } from "@/lib/youtube";
+import { AjusteMusica } from "./AjusteMusica";
 import "./musica.css";
 
 type Props = {
@@ -19,62 +22,265 @@ type Props = {
   contexto: "carta" | "montagem";
   /** Tamanho do vídeo em segundos: sugere um trecho desse tamanho. */
   duracaoAlvo?: number;
+  /** O áudio da pessoa está sendo guardado: bom segurar o "Pronto". Fechar antes não perde nada, ele termina sozinho. */
+  aoOcupar?: (ocupado: boolean) => void;
 };
 
-const ABAS: { id: FonteSom; nome: string }[] = [
-  { id: "trilha", nome: "Da casa" },
-  { id: "youtube", nome: "YouTube" },
-  { id: "audio", nome: "Meu áudio" },
+/** Áudios abertos nesta visita, pelo id do arquivo guardado: dá para reajustar o trecho sobre a música inteira. */
+const abertos = new Map<string, { audio: AudioAberto; som: Som }>();
+
+const ABAS: [FonteSom, string][] = [
+  ["trilha", "Trilhas"],
+  ["youtube", "YouTube"],
+  ["audio", "Meu áudio"],
 ];
-const MAX_AUDIO = 7 * 60;
+type Candidato = { som: Som; aberto?: AudioAberto; /** acabou de ser escolhida: já toca */ toca?: boolean };
 
 /** Escolher a música (trilha da casa, YouTube ou áudio da pessoa) e o trecho. */
-export default function EscolheMusica({ valor, onChange, contexto, duracaoAlvo }: Props) {
+export default function EscolheMusica({ valor, onChange, contexto, duracaoAlvo, aoOcupar }: Props) {
   const [aba, setAba] = useState<FonteSom>(valor?.fonte ?? "trilha");
-  const repetir = contexto === "carta";
-  const ouvir = useOuvir(valor);
-  return (
-    <div className="musica">
-      <div className="musica-abas" role="tablist" aria-label="De onde vem a música">
-        {ABAS.map((a) => (
+  const [trocando, setTrocando] = useState(false);
+  /** Escolhida agora: o YouTube ainda por confirmar, ou o áudio aberto com o trecho sobre o original. */
+  const [novo, setNovo] = useState<Candidato | null>(null);
+  const [aviso, setAviso] = useState("");
+  const [guardando, setGuardando] = useState<number | null>(null);
+  const fila = useRef<{ timer: number; fio: AbortController | null; feito: string }>({ timer: 0, fio: null, feito: "" });
+  const fora = useRef({ onChange, aoOcupar });
+  fora.current = { onChange, aoOcupar };
+  const vivo = useRef(true);
+  useEffect(() => {
+    vivo.current = true;
+    return () => void (vivo.current = false);
+  }, []);
+
+  // Voltou à tela com um áudio próprio: abre o que está guardado para a régua ter o desenho da música.
+  const idAudio = valor?.fonte === "audio" ? valor.id : "";
+  useEffect(() => {
+    if (!idAudio || novo?.som.fonte === "audio") return;
+    const ja = abertos.get(idAudio);
+    if (ja) return setNovo({ som: ja.som, aberto: ja.audio });
+    let ok = true;
+    void lerLocal(idAudio)
+      .then((b) => b && abrirAudio(new File([b], "musica.m4a", { type: b.type })))
+      .then((audio) => {
+        if (!audio || !ok || !valor) return;
+        const som = { ...valor, duracao: audio.duracao };
+        abertos.set(idAudio, { audio, som });
+        setNovo({ som, aberto: audio });
+      })
+      .catch(() => undefined);
+    return () => void (ok = false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idAudio]);
+
+  /** Grava o trecho do áudio da pessoa um instante depois da última mexida. */
+  const guardaAudio = (audio: AudioAberto, som: Som, ja = false) => {
+    const f = fila.current;
+    window.clearTimeout(f.timer);
+    f.fio?.abort();
+    const fio = (f.fio = new AbortController());
+    setGuardando(0);
+    fora.current.aoOcupar?.(true);
+    f.timer = window.setTimeout(
+      () => {
+        void gravarTrecho(audio, som.inicio, som.fim, fio.signal, (p) => vivo.current && setGuardando(p)).then(
+          ({ id, duracao }) => {
+            const velho = f.feito;
+            f.feito = id;
+            abertos.set(id, { audio, som });
+            fora.current.onChange({ ...som, id, duracao, inicio: 0, fim: 0 });
+            if (velho) {
+              abertos.delete(velho);
+              void apagarLocal([velho]);
+            }
+            fora.current.aoOcupar?.(false);
+            if (vivo.current) setGuardando(null);
+          },
+          (err: unknown) => {
+            if (fio.signal.aborted) return;
+            fora.current.aoOcupar?.(false);
+            if (!vivo.current) return;
+            setGuardando(null);
+            setAviso(err instanceof ErroAudio ? err.message : "Não deu para preparar a música. Tente de novo.");
+          },
+        );
+      },
+      ja ? 0 : 700,
+    );
+  };
+  const cancelaAudio = () => {
+    const f = fila.current;
+    window.clearTimeout(f.timer);
+    f.fio?.abort();
+    setGuardando(null);
+    fora.current.aoOcupar?.(false);
+  };
+
+  const base = { inicio: 0, fim: 0, ...(contexto === "carta" ? { repetir: true } : {}) };
+  /** No vídeo a música já entra do tamanho dele. */
+  const comeco = (duracao: number, max = Infinity) => {
+    const alvo = contexto === "montagem" && duracaoAlvo ? duracaoAlvo : duracao > max ? 60 : 0;
+    if (!alvo || !duracao || alvo >= duracao) return {};
+    const t = trechoSugerido(duracao, alvo);
+    return ehInteira(t, duracao) ? {} : t;
+  };
+  const escolheTrilha = (t: Trilha) => {
+    cancelaAudio();
+    const som: Som = { fonte: "trilha", id: t.id, titulo: t.nome, autor: t.autor, duracao: t.duracao, ...base, ...comeco(t.duracao) };
+    setNovo({ som, toca: true });
+    onChange(som);
+    setTrocando(false);
+    setAviso("");
+  };
+  const escolheVideo = (v: VideoAchado, inicio: number) => {
+    cancelaAudio();
+    setAviso("");
+    // A duração só o player sabe: até lá, o ponto que veio no link vale como começo.
+    setNovo({ som: { fonte: "youtube", id: v.id, titulo: v.titulo, ...(v.canal ? { autor: v.canal } : {}), duracao: 0, ...base, inicio: Math.floor(inicio) }, toca: true });
+    fora.current.aoOcupar?.(true);
+    setTrocando(false);
+  };
+  const escolheArquivo = async (arquivo: File) => {
+    const audio = await abrirAudio(arquivo);
+    if (!vivo.current) return;
+    const som: Som = { fonte: "audio", id: "", titulo: audio.nome, duracao: audio.duracao, ...base, ...comeco(audio.duracao, MAX_AUDIO) };
+    setAviso("");
+    setNovo({ som, aberto: audio, toca: true });
+    setTrocando(false);
+    guardaAudio(audio, som, true);
+  };
+
+  const atual = trocando ? null : (novo ?? (valor && { som: valor }));
+  // Na carta aberta de novo em outro aparelho, o áudio pode não estar aqui.
+  if (atual) {
+    const { som, aberto } = atual as Candidato;
+    const mudar = (s: Som) => {
+      setAviso("");
+      setNovo({ som: s, aberto });
+      if (aberto) guardaAudio(aberto, s);
+      else if (s.fonte !== "youtube" || valor?.id === s.id) onChange(s);
+    };
+    return (
+      <div className="musica">
+        <AjusteMusica
+          key={`${som.fonte}${aberto?.url ?? som.id}`}
+          som={som}
+          aberto={aberto}
+          contexto={contexto}
+          duracaoAlvo={duracaoAlvo}
+          nova={Boolean((atual as Candidato).toca)}
+          onMudar={mudar}
+          onConfirmar={(s, saindo) => {
+            // Saiu para escolher outra: esta não vale.
+            if (saindo && vivo.current) return;
+            fora.current.aoOcupar?.(false);
+            if (valor?.id === s.id) return;
+            if (!saindo) setNovo({ som: s });
+            fora.current.onChange(s);
+          }}
+          onRecusar={(m) => {
+            fora.current.aoOcupar?.(false);
+            if (som.fonte === "youtube") {
+              setAviso(AVISO_YOUTUBE[m]);
+              // Sem internet não é culpa da música: o que já estava escolhido fica.
+              if (m !== "rede" && valor?.id === som.id) onChange(null);
+              setNovo(null);
+              setAba("youtube");
+              setTrocando(true);
+            } else setAviso("Não deu para tocar esta música agora. Confira a internet.");
+          }}
+        />
+        {som.fonte === "audio" && aberto ? (
+          <label className="musica-campo">
+            <span>Nome que aparece na carta</span>
+            <input
+              value={som.titulo}
+              maxLength={120}
+              onChange={(e) => {
+                const titulo = e.target.value;
+                setNovo({ som: { ...som, titulo }, aberto });
+                if (valor?.fonte === "audio" && guardando === null) onChange({ ...valor, titulo });
+              }}
+            />
+          </label>
+        ) : null}
+        {guardando !== null ? (
+          <p className="musica-guardando" role="status">
+            <progress max={1} value={guardando} aria-label="Guardando a música" /> Guardando a música…
+          </p>
+        ) : null}
+        {aviso ? (
+          <p className="musica-aviso" role="alert">
+            {aviso}
+          </p>
+        ) : null}
+        {som.fonte === "youtube" && contexto === "montagem" ? <p className="musica-dica">A música do YouTube toca com o vídeo na carta, mas não vai junto no arquivo baixado.</p> : null}
+        <div className="musica-pe">
           <button
-            key={a.id}
             type="button"
-            role="tab"
-            id={`musica-aba-${a.id}`}
-            aria-selected={aba === a.id}
-            aria-controls="musica-painel"
             onClick={() => {
-              ouvir.parar();
-              setAba(a.id);
+              void liberarSom();
+              setAba(som.fonte);
+              setTrocando(true);
             }}
           >
-            {a.nome}
+            Trocar
           </button>
-        ))}
-      </div>
-      <div id="musica-painel" role="tabpanel" aria-labelledby={`musica-aba-${aba}`}>
-        {aba === "trilha" ? <DaCasa valor={valor} repetir={repetir} onChange={onChange} ouvir={ouvir} alvo={duracaoAlvo} /> : null}
-        {aba === "youtube" ? <DoYouTube valor={valor?.fonte === "youtube" ? valor : null} repetir={repetir} onChange={onChange} contexto={contexto} alvo={duracaoAlvo} /> : null}
-        {aba === "audio" ? <MeuAudio valor={valor?.fonte === "audio" ? valor : null} repetir={repetir} onChange={onChange} ouvir={ouvir} alvo={duracaoAlvo} /> : null}
-      </div>
-      {valor ? (
-        <div className="musica-pe">
-          {contexto === "carta" ? (
-            <label className="musica-repete">
-              <input type="checkbox" checked={Boolean(valor.repetir)} onChange={(e) => onChange({ ...valor, repetir: e.target.checked || undefined })} />
-              Repetir enquanto a carta estiver aberta
-            </label>
-          ) : null}
           <button
             type="button"
-            className="musica-tira"
             onClick={() => {
-              ouvir.parar();
+              toque();
+              cancelaAudio();
+              setNovo(null);
+              setTrocando(true);
               onChange(null);
             }}
           >
-            Deixar sem música
+            Tirar a música
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="musica">
+      <div className="segmento" role="tablist" aria-label="De onde vem a música">
+        {ABAS.map(([id, nome]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`musica-aba-${id}`}
+            aria-selected={aba === id}
+            aria-controls="musica-painel"
+            tabIndex={aba === id ? 0 : -1}
+            onClick={() => {
+              toque();
+              setAba(id);
+              setAviso("");
+            }}
+            onKeyDown={(e) => {
+              const lado = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+              if (!lado) return;
+              const k = ABAS[(ABAS.findIndex(([x]) => x === aba) + lado + 3) % 3][0];
+              setAba(k);
+              document.getElementById(`musica-aba-${k}`)?.focus();
+            }}
+          >
+            {nome}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id="musica-painel" aria-labelledby={`musica-aba-${aba}`}>
+        {aba === "trilha" ? <Trilhas atual={valor?.id} onEscolher={escolheTrilha} /> : null}
+        {aba === "youtube" ? <YouTube aviso={aviso} onEscolher={escolheVideo} /> : null}
+        {aba === "audio" ? <MeuAudio onArquivo={escolheArquivo} /> : null}
+      </div>
+      {valor ? (
+        <div className="musica-pe">
+          <button type="button" onClick={() => setTrocando(false)}>
+            Ficar com {valor.titulo}
           </button>
         </div>
       ) : null}
@@ -82,243 +288,251 @@ export default function EscolheMusica({ valor, onChange, contexto, duracaoAlvo }
   );
 }
 
-type Ouvir = { tocando: string | null; tempo?: number; alterna: (som: Som) => void; parar: () => void };
-
-/** Uma amostra por vez. Mudou o trecho enquanto toca? Recomeça já no novo começo. */
-function useOuvir(valor: Som | null): Ouvir {
-  const t = useRef<{ chave: string; t: Tocador } | null>(null);
-  const vez = useRef(0);
-  const [tocando, setTocando] = useState<string | null>(null);
-  const [tempo, setTempo] = useState<number>();
-  const chave = (s: Som) => `${s.id}|${s.inicio}|${s.fim}`;
-  const parar = useCallback(() => {
-    vez.current++;
-    t.current?.t.destruir();
-    t.current = null;
-    setTocando(null);
-    setTempo(undefined);
-  }, []);
-  const toca = useCallback(
-    async (som: Som) => {
-      parar();
-      const minha = ++vez.current;
-      setTocando(som.id);
-      const novo = await criarTocador({ ...som, repetir: false }).catch(() => null);
-      if (!novo || minha !== vez.current) return void novo?.destruir();
-      t.current = { chave: chave(som), t: novo };
-      novo.aoMudar((e) => (e === "fim" || e === "erro" || e === "parado") && minha === vez.current && parar());
-      if (!(await novo.tocar()) && minha === vez.current) parar();
+function Trilhas({ atual, onEscolher }: { atual?: string; onEscolher: (t: Trilha) => void }) {
+  const [ouve, setOuve] = useState<{ id: string; estado: EstadoSom } | null>(null);
+  const toca = useRef<{ id: string; t: TocadorDeMusica; solta: () => void } | null>(null);
+  const barra = useRef<HTMLSpanElement>(null);
+  const para = () => {
+    toca.current?.t.destruir();
+    toca.current?.solta();
+    toca.current = null;
+    setOuve(null);
+  };
+  useEffect(
+    () => () => {
+      toca.current?.t.destruir();
+      toca.current?.solta();
     },
-    [parar],
+    [],
   );
-  useEffect(() => parar, [parar]);
   useEffect(() => {
-    if (!tocando) return;
-    const i = window.setInterval(() => t.current && setTempo(t.current.t.tempo()), 60);
+    if (!ouve) return;
+    const i = window.setInterval(() => {
+      const t = toca.current?.t;
+      if (t && barra.current) barra.current.style.transform = `scaleX(${Math.min(1, t.tempo() / Math.max(1, t.duracao()))})`;
+    }, 100);
     return () => window.clearInterval(i);
-  }, [tocando]);
-  const agora = valor && valor.fonte !== "youtube" ? chave(valor) : "";
-  useEffect(() => {
-    if (!valor || !t.current || tocando !== valor.id || t.current.chave === agora) return;
-    const espera = window.setTimeout(() => void toca(valor), 260);
-    return () => window.clearTimeout(espera);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agora]);
-  return { tocando, tempo, parar, alterna: (som) => (tocando === som.id ? parar() : void toca(som)) };
-}
-
-type Aba = { valor: Som | null; repetir: boolean; onChange: (s: Som | null) => void; ouvir: Ouvir; alvo?: number };
-
-function DaCasa({ valor, repetir, onChange, ouvir, alvo }: Aba) {
+  }, [ouve]);
+  const previa = (x: Trilha) => {
+    toque();
+    if (toca.current?.id === x.id) return para();
+    para();
+    const t = tocadorDeArquivo({ inicio: 0, fim: 0, duracao: x.duracao }, arquivoDaTrilha(x.id), { suave: 0.25 });
+    toca.current = { id: x.id, t, solta: tomarSom(para) };
+    setOuve({ id: x.id, estado: "carregando" });
+    t.aoMudar((e) => (e === "fim" || e === "erro" ? para() : setOuve({ id: x.id, estado: e })));
+    void t.tocar();
+  };
   return (
-    <ul className="musica-lista">
-      {TRILHAS.map((f) => {
-        const ligada = valor?.fonte === "trilha" && valor.id === f.id;
-        const som: Som = ligada ? valor : { fonte: "trilha", id: f.id, titulo: f.nome, autor: f.autor, duracao: f.duracao, inicio: 0, fim: 0, ...(repetir ? { repetir: true } : {}) };
-        const toca = ouvir.tocando === f.id;
-        return (
-          <li key={f.id} className={cn("musica-faixa", ligada && "ligada", toca && "toca")}>
-            <div className="musica-linha">
-              <button type="button" className="musica-capa" aria-label={toca ? `Parar ${f.nome}` : `Escolher e ouvir ${f.nome}`} onClick={() => {
-                // Ouvir também escolhe: quem gosta do que ouve toca em "Pronto" e espera que ela vá.
-                if (!ligada) onChange(som);
-                ouvir.alterna(som);
-              }}>
-                <img src={capaDaTrilha(f.id)} alt="" width={64} height={64} loading="lazy" />
-                <span>{toca ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</span>
+    <>
+      <ul className="trilhas">
+        {TRILHAS.map((t) => {
+          const esta = ouve?.id === t.id;
+          return (
+            <li key={t.id} data-tocando={esta || undefined}>
+              <button type="button" className="trilha-previa" aria-pressed={esta} aria-label={`${esta ? "Parar" : "Ouvir"} ${t.nome}`} onClick={() => previa(t)}>
+                <span className="trilha-capa">
+                  <img src={capaDaTrilha(t.id)} alt="" width={56} height={56} loading="lazy" />
+                  <i aria-hidden="true">{esta && ouve?.estado === "carregando" ? <Loader2 size={18} className="gira" /> : esta ? <Pause size={18} fill="currentColor" /> : <Play size={18} fill="currentColor" />}</i>
+                </span>
+                <span className="trilha-nome">
+                  <b>{t.nome}</b>
+                  <span>{t.clima}</span>
+                  <small>
+                    {t.autor} · {relogio(t.duracao)}
+                  </small>
+                </span>
               </button>
               <button
                 type="button"
-                className="musica-nome"
-                aria-pressed={ligada}
+                className="trilha-usar"
+                aria-label={`Usar ${t.nome}`}
                 onClick={() => {
-                  if (!ligada) onChange(som);
-                  if (!toca) ouvir.alterna(som);
+                  toque("medio");
+                  void liberarSom();
+                  para();
+                  onEscolher(t);
                 }}
               >
-                <b>{f.nome}</b>
-                <span>{f.clima}</span>
+                {atual === t.id ? "Escolhida" : "Usar"}
               </button>
-              <span className="musica-tempo">{ligada ? <Check size={20} aria-label="Escolhida" /> : relogio(f.duracao)}</span>
-            </div>
-            {ligada ? <Trecho duracao={f.duracao} inicio={valor.inicio} fim={valor.fim} picos={f.picos} alvo={alvo} agulha={toca && ouvir.tempo !== undefined ? valor.inicio + ouvir.tempo : undefined} onChange={(inicio, fim) => onChange({ ...valor, inicio, fim })} /> : null}
-          </li>
-        );
-      })}
-    </ul>
+              {esta ? <span className="trilha-barra" ref={barra} aria-hidden="true" /> : null}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="musica-dica">
+        Interpretações e composições próprias.{" "}
+        <Link to="/creditos" target="_blank">
+          Ver os créditos
+        </Link>
+      </p>
+    </>
   );
 }
 
-function DoYouTube({ valor, repetir, onChange, contexto, alvo }: Omit<Aba, "ouvir"> & { contexto: Props["contexto"] }) {
-  const lugar = useRef<HTMLDivElement>(null);
-  const player = useRef<TocadorYouTube | null>(null);
-  const [link, setLink] = useState("");
-  const [id, setId] = useState(valor?.id ?? "");
-  const [erro, setErro] = useState("");
-  const [pronto, setPronto] = useState(false);
-  const muda = useRef(onChange);
-  const guarda = useRef(valor);
+let temBusca: Promise<boolean> | null = null;
+
+function YouTube({ aviso, onEscolher }: { aviso: string; onEscolher: (v: VideoAchado, inicio: number) => void }) {
+  const [texto, setTexto] = useState("");
+  const [busca, setBusca] = useState(false);
+  const [lendo, setLendo] = useState(false);
+  const [erro, setErro] = useState(aviso);
+  const [achados, setAchados] = useState<VideoAchado[] | null>(null);
+  const vez = useRef(0);
   useEffect(() => {
-    muda.current = onChange;
-    guarda.current = valor;
-  });
-  useEffect(() => {
-    if (!id || !lugar.current) return;
     let vivo = true;
-    setErro("");
-    setPronto(false);
-    const antes = guarda.current?.id === id ? guarda.current : null;
-    void import("@/lib/som/youtube")
-      .then((m) => m.tocadorYouTube({ id, inicio: antes?.inicio ?? 0, fim: 0, duracao: 0 }, { lugar: lugar.current ?? undefined }))
-      .then(
-        (t) => {
-          if (!vivo) return t.destruir();
-          player.current = t;
-          const f = t.ficha();
-          setPronto(true);
-          if (!f.duracao) return setErro("Vídeo ao vivo não dá para usar. Escolha outro.");
-          muda.current({ fonte: "youtube", id, titulo: f.titulo || antes?.titulo || "Vídeo do YouTube", ...(f.autor ? { autor: f.autor } : {}), duracao: f.duracao, inicio: antes?.inicio ?? 0, fim: antes?.fim ?? 0, ...(repetir ? { repetir: true } : {}) });
-        },
-        (e: Error) => vivo && setErro(e.message),
-      );
+    temBusca ??= temBuscaYouTube().catch(() => ((temBusca = null), false));
+    void temBusca.then((t) => vivo && setBusca(t));
     return () => {
       vivo = false;
-      player.current?.destruir();
-      player.current = null;
+      vez.current = -1;
     };
-  }, [id, repetir]);
-  async function usa(texto: string) {
-    setLink(texto);
-    if (!texto.trim()) return setErro("");
-    const { idDoYouTube } = await import("@/lib/som/youtube");
-    const novo = idDoYouTube(texto);
-    if (novo) setId(novo);
-    else if (texto.length > 14) setErro("Este link não é de um vídeo do YouTube.");
-  }
+  }, []);
+
+  const vai = async (t: string, enviou = false) => {
+    const minha = ++vez.current;
+    setErro("");
+    const link = lerLinkYouTube(t);
+    if (link) {
+      setAchados(null);
+      setLendo(true);
+      const r = await conferirYouTube({ data: link.id }).catch(() => ({ ok: false as const, motivo: "rede" as const }));
+      if (minha !== vez.current) return;
+      setLendo(false);
+      if (r.ok) onEscolher(r.video, link.inicio);
+      else setErro(AVISO_YOUTUBE[r.motivo]);
+      return;
+    }
+    setLendo(false);
+    if (!enviou || !t.trim()) return;
+    const dica = dicaDoLink(t);
+    if (dica || !busca) return setErro(dica || "Cole aqui o link da música no YouTube.");
+    setLendo(true);
+    const r = await buscarYouTube({ data: t }).catch(() => ({ ok: false as const }));
+    if (minha !== vez.current) return;
+    setLendo(false);
+    if (!r.ok) return setErro("A busca não respondeu agora. Você ainda pode colar o link da música.");
+    setAchados(r.videos);
+    if (!r.videos.length) setErro("Não achei essa música. Tente com o nome do cantor junto.");
+  };
+
   return (
-    <div className="musica-bloco">
-      <label className="musica-campo">
-        Link do vídeo
-        <input type="url" inputMode="url" autoComplete="off" placeholder="youtube.com/watch?v=…" value={link} onChange={(e) => void usa(e.target.value)} />
-      </label>
-      {erro ? (
-        <p role="alert" className="musica-erro">
-          {erro}
-        </p>
-      ) : null}
-      {id ? <div className={cn("musica-youtube", !pronto && !erro && "abrindo")} ref={lugar} hidden={Boolean(erro)} /> : <p className="musica-dica">No YouTube, toque em Compartilhar, copie o link e cole aqui.</p>}
-      {valor && valor.duracao ? (
-        <>
-          <p className="musica-titulo">{valor.titulo}</p>
-          <Trecho
-            duracao={valor.duracao}
-            inicio={valor.inicio}
-            fim={valor.fim}
-            alvo={alvo}
-            onChange={(inicio, fim) => {
-              if (inicio !== valor.inicio) player.current?.irPara(inicio);
-              onChange({ ...valor, inicio, fim });
-            }}
-          />
-        </>
-      ) : null}
-      <p className="musica-dica">{contexto === "carta" ? "O vídeo aparece pequeno no alto da carta e pode ter anúncio do YouTube." : "Toca junto na carta, com o vídeo do YouTube à vista. No arquivo baixado, o som do YouTube não entra."}</p>
+    <div className="yt-escolha">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void liberarSom();
+          void vai(texto, true);
+        }}
+      >
+        <label className="musica-campo">
+          <span>{busca ? "Nome da música ou link do YouTube" : "Link da música no YouTube"}</span>
+          <span className="yt-linha">
+            <input
+              value={texto}
+              type="text"
+              inputMode={busca ? "search" : "url"}
+              enterKeyHint={busca ? "search" : "go"}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              placeholder={busca ? "Ex.: Eu sei que vou te amar" : "https://youtu.be/…"}
+              aria-describedby="yt-erro"
+              onChange={(e) => {
+                setTexto(e.target.value);
+                void vai(e.target.value);
+              }}
+            />
+            <button type="submit" aria-label={busca ? "Procurar" : "Abrir a música"} disabled={!texto.trim() || lendo}>
+              {lendo ? <Loader2 size={20} className="gira" /> : <Search size={20} />}
+            </button>
+          </span>
+        </label>
+      </form>
+      <p id="yt-erro" className={erro ? "musica-aviso" : "sr-only"} role="alert">
+        {erro}
+      </p>
+      {achados?.length ? (
+        <ul className="trilhas">
+          {achados.map((v) => (
+            <li key={v.id}>
+              <button
+                type="button"
+                className="trilha-previa"
+                onClick={() => {
+                  void liberarSom();
+                  onEscolher(v, 0);
+                }}
+              >
+                <img className="yt-capa" src={v.capa} alt="" width={96} height={54} loading="lazy" />
+                <span className="trilha-nome">
+                  <b>{v.titulo}</b>
+                  <small>{v.canal}</small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ol className="yt-passos">
+          <li>Abra a música no YouTube.</li>
+          <li>Toque em Compartilhar e depois em Copiar link.</li>
+          <li>Volte aqui e cole.</li>
+        </ol>
+      )}
+      <p className="musica-dica">
+        O vídeo aparece no topo da carta, no player do YouTube, e pode ter anúncios. Ao usar, valem os{" "}
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+          Termos do YouTube
+        </a>
+        .
+      </p>
     </div>
   );
 }
 
-const picosPorId = new Map<string, number[]>();
-function MeuAudio({ valor, repetir, onChange, ouvir, alvo }: Aba) {
+function MeuAudio({ onArquivo }: { onArquivo: (f: File) => Promise<void> }) {
   const campo = useRef<HTMLInputElement>(null);
   const [abrindo, setAbrindo] = useState(false);
   const [erro, setErro] = useState("");
-  const [, redesenha] = useState(0);
-  const id = valor?.id;
-  useEffect(() => {
-    if (!id || picosPorId.has(id)) return;
-    let vivo = true;
-    void (async () => {
-      const { urlDaMidia } = await import("@/lib/midia-local");
-      const b = await abrirAudio(await (await fetch(await urlDaMidia(id))).blob());
-      picosPorId.set(id, picosDe(b, 120));
-      if (vivo) redesenha((n) => n + 1);
-    })().catch(() => undefined);
-    return () => {
-      vivo = false;
-    };
-  }, [id]);
-  async function abre(arquivo: File | undefined) {
-    if (!arquivo) return;
-    void contextoDeSom().resume();
-    ouvir.parar();
-    setErro("");
-    setAbrindo(true);
-    try {
-      if (arquivo.size > 80 * 1024 * 1024) throw new Error("Este arquivo é grande demais. Escolha um áudio de até 7 minutos.");
-      const b = await abrirAudio(arquivo);
-      if (b.duration > MAX_AUDIO) throw new Error("Escolha um áudio de até 7 minutos.");
-      if (b.duration < LIMITES.trecho) throw new Error("Este áudio é curto demais. Escolha um de 5 segundos ou mais.");
-      // MP3 e M4A leves vão como vieram; o resto vira AAC do tamanho que cabe.
-      const serve = /audio\/(mpeg|mp3|mp4|x-m4a|aac)/.test(arquivo.type) && arquivo.size <= LIMITES.audio;
-      const blob = serve ? new Blob([arquivo], { type: /mpeg|mp3/.test(arquivo.type) ? "audio/mpeg" : "audio/mp4" }) : await gravarAac(b, Math.min(128_000, Math.floor((LIMITES.audio * 8 * 0.94) / b.duration)));
-      if (blob.size > LIMITES.audio) throw new Error("Este áudio ficou grande demais. Escolha um mais curto.");
-      const novo = await guardarLocal(blob);
-      picosPorId.set(novo, picosDe(b, 120));
-      onChange({ fonte: "audio", id: novo, titulo: arquivo.name.replace(/\.\w{2,5}$/, "").replace(/[_-]+/g, " ").slice(0, 120) || "Meu áudio", duracao: Math.round(b.duration * 100) / 100, inicio: 0, fim: 0, ...(repetir ? { repetir: true } : {}) });
-    } catch (e) {
-      setErro(e instanceof Error ? e.message : "Não deu para abrir este áudio.");
-    } finally {
-      setAbrindo(false);
-    }
-  }
-  const toca = Boolean(valor && ouvir.tocando === valor.id);
   return (
-    <div className="musica-bloco">
-      <input ref={campo} type="file" hidden accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" onChange={(e) => (void abre(e.target.files?.[0]), (e.target.value = ""))} />
-      {valor ? (
-        <>
-          <div className="musica-linha">
-            <button type="button" className="musica-capa lisa" aria-label={toca ? "Parar" : "Ouvir o trecho"} onClick={() => ouvir.alterna(valor)}>
-              <span>{toca ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}</span>
-            </button>
-            <label className="musica-campo">
-              Nome que aparece na carta
-              <input value={valor.titulo} maxLength={60} onChange={(e) => onChange({ ...valor, titulo: e.target.value })} />
-            </label>
-          </div>
-          <Trecho duracao={valor.duracao} inicio={valor.inicio} fim={valor.fim} picos={picosPorId.get(valor.id)} alvo={alvo} agulha={toca && ouvir.tempo !== undefined ? valor.inicio + ouvir.tempo : undefined} onChange={(inicio, fim) => onChange({ ...valor, inicio, fim })} />
-        </>
-      ) : null}
-      <button type="button" className={valor ? "musica-outro" : "musica-solta"} disabled={abrindo} onClick={() => campo.current?.click()}>
-        <Upload size={valor ? 18 : 26} aria-hidden="true" />
-        {abrindo ? "Abrindo o áudio…" : valor ? "Trocar o áudio" : "Escolher um áudio do aparelho"}
+    <div className="meu-audio">
+      <input
+        ref={campo}
+        type="file"
+        accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (!f) return;
+          setErro("");
+          setAbrindo(true);
+          onArquivo(f)
+            .catch((err: unknown) => setErro(err instanceof ErroAudio ? err.message : "Não deu para abrir este arquivo. Tente outro."))
+            .finally(() => setAbrindo(false));
+        }}
+      />
+      <button
+        type="button"
+        className="meu-audio-botao"
+        disabled={abrindo}
+        onClick={() => {
+          void liberarSom();
+          campo.current?.click();
+        }}
+      >
+        {abrindo ? <Loader2 size={24} className="gira" /> : <FileAudio size={24} />}
+        <b>{abrindo ? "Abrindo a música…" : "Escolher um áudio do aparelho"}</b>
+        <span>MP3, M4A, WAV e outros, até 15 minutos</span>
       </button>
       {erro ? (
-        <p role="alert" className="musica-erro">
+        <p className="musica-aviso" role="alert">
           {erro}
         </p>
       ) : null}
-      <p className="musica-dica">MP3, M4A ou gravação, com até 7 minutos. Use só o que é seu ou que você tem permissão para usar.</p>
+      <p className="musica-dica">Use uma música sua ou que você tenha direito de usar. Só o trecho escolhido vai na carta.</p>
     </div>
   );
 }

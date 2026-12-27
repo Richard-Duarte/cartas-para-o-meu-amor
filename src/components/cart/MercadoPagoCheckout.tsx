@@ -1,5 +1,6 @@
 "use client";
 
+import { Esperando, Osso } from "@/components/app/Esqueleto";
 import { useEffect, useRef, useState } from "react";
 import { formatBrl } from "@/lib/cart";
 import type { PaidResult, StartResult } from "@/lib/payments-types";
@@ -193,7 +194,13 @@ export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid
         </div>
       ) : (
         <>
-          {state === "loading" ? <p className="pay-note">Abrindo o pagamento seguro…</p> : null}
+          {state === "loading" ? (
+            <Esperando texto="Abrindo o pagamento seguro" className="mt-4">
+              <Osso alto="3.4rem" />
+              <Osso alto="3.4rem" />
+              <Osso alto="3rem" raio="99px" />
+            </Esperando>
+          ) : null}
           <div id={boxId} className="mp-brick" />
         </>
       )}

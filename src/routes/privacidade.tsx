@@ -21,7 +21,7 @@ const mailto = (assunto: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURI
 
 function PrivacyPage() {
   return (
-    <LegalPage title="Política de Privacidade" updated="25 de dezembro de 2026">
+    <LegalPage title="Política de Privacidade" updated="27 de dezembro de 2026">
       <p>
         O Carta para o meu amor ("nós") leva cartas digitais de uma pessoa para outra. Esta política explica quais dados
         usamos, por que podemos usá-los, com quem os compartilhamos e como você exerce os direitos da Lei Geral de
@@ -31,7 +31,7 @@ function PrivacyPage() {
         <strong>Em poucas linhas</strong>
         <ul>
           <li>Não vendemos seus dados.</li>
-          <li>O texto das cartas nunca vai para redes de anúncio.</li>
+          <li>O texto, as fotos e as vozes das cartas nunca vão para redes de anúncio.</li>
           <li>Pixels de anúncio só funcionam se você aceitar, e dá para voltar atrás no rodapé.</li>
           <li>Você pode pedir cópia, correção ou exclusão dos seus dados por e-mail.</li>
         </ul>
@@ -63,7 +63,7 @@ function PrivacyPage() {
               <td>Execução de contrato (V)</td>
             </tr>
             <tr>
-              <td>Carta: texto, fotos, recados de voz, áudios, música escolhida, papel, envelope, selo, efeito, mensageiro e os nomes de quem envia e de quem recebe. O microfone só liga quando você toca em gravar.</td>
+              <td>Carta: texto, fotos, carrossel, vídeo de fotos, recados de voz, música, papel, envelope, selo, efeito, mensageiro e os nomes de quem envia e de quem recebe. O microfone só liga quando você toca em gravar.</td>
               <td>Montar, entregar e mostrar a carta.</td>
               <td>Execução de contrato (V)</td>
             </tr>
@@ -108,6 +108,37 @@ function PrivacyPage() {
         cookies um a um na <Link to="/cookies">Política de Cookies</Link>.
       </p>
 
+      <h3>Fotos, vozes e músicas</h3>
+      <ul>
+        <li>
+          <strong>Fotos</strong> (na carta, no carrossel e no vídeo): são reduzidas e gravadas de novo no seu aparelho antes
+          de subir. O local e os dados da câmera que vêm na foto original não vão junto.
+        </li>
+        <li>
+          <strong>Recado de voz:</strong> o navegador só pede o microfone depois que você toca em gravar. A gravação sai do
+          aparelho já convertida.
+        </li>
+        <li>
+          <strong>Áudio seu como música:</strong> só o trecho escolhido vai, já convertido. O arquivo original fica com você.
+        </li>
+        <li>
+          <strong>Enquanto é rascunho,</strong> esses arquivos ficam neste navegador. Eles sobem para os nossos servidores
+          quando você está na sua conta e chega aos últimos passos da carta ou à tela de pagar.
+        </li>
+      </ul>
+
+      <h3>Música do YouTube</h3>
+      <p>
+        A carta com música do YouTube usa os <strong>serviços de API do YouTube</strong> (YouTube API Services), do Google. O
+        player só é carregado quando você escolhe uma música de lá e quando alguém abre a carta que a leva. Nessa hora, o
+        Google recebe o IP, dados do navegador, o endereço do nosso site e qual vídeo toca, e o player pode guardar dados no navegador.
+        Usamos o modo de privacidade do player (youtube-nocookie.com). Quando você cola um link ou procura uma música, nosso
+        servidor manda ao YouTube só o link ou as palavras da busca, sem o seu nome nem o texto da carta. Da música, guardamos
+        o código do vídeo, o título, o canal, a duração e o trecho. O que o Google faz com os dados segue a{" "}
+        <a href="http://www.google.com/policies/privacy" target="_blank" rel="noreferrer">Política de Privacidade do Google</a> e os{" "}
+        <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">Termos de Serviço do YouTube</a>.
+      </p>
+
       <h2>3. Se você recebeu uma carta</h2>
       <p>
         Quem escreveu nos informou seu nome e, às vezes, seu endereço. Seu e-mail e celular vêm da sua própria conta, se
@@ -121,9 +152,13 @@ function PrivacyPage() {
 
       <h2>4. Quem pode ler as cartas</h2>
       <p>
-        Você, quem recebe e quem tiver o link. Nossa equipe só abre uma carta quando há denúncia, suspeita de uso
-        indevido ou ordem legal, e cada leitura fica registrada. As regras estão nos{" "}
+        Você, quem recebe e quem tiver o link. Nossa equipe só abre uma carta quando há pedido de ajuda, denúncia, suspeita
+        de uso indevido ou ordem legal, e cada leitura fica registrada. As regras estão nos{" "}
         <Link to="/termos">Termos de Uso</Link>.
+      </p>
+      <p>
+        Fotos, vozes e áudios seguem a carta: antes de ela chegar, só quem enviou consegue abrir. Depois da chegada, quem tem o
+        link também. A nossa equipe pode ver esses arquivos nos mesmos casos.
       </p>
 
       <h2>5. Com quem compartilhamos</h2>
@@ -139,6 +174,9 @@ function PrivacyPage() {
         <li>
           <strong>Música do YouTube:</strong> se a carta leva uma música do YouTube, quem escolhe e quem abre a carta se
           conectam ao YouTube (Google), que recebe o IP. Usamos o modo de privacidade reforçada do player.
+        </li>
+        <li>
+          <strong>Música do YouTube:</strong> Google, só quando a carta tem uma música de lá, como explicado no item 2.
         </li>
         <li><strong>Letras do site:</strong> Google Fonts recebe seu IP para enviar as fontes.</li>
         <li><strong>Selo da plataforma:</strong> o selo "Created with Grok" é carregado do site da Grok, que recebe seu IP.</li>
@@ -156,6 +194,14 @@ function PrivacyPage() {
       <h2>7. Por quanto tempo guardamos</h2>
       <ul>
         <li><strong>Conta e cartas:</strong> enquanto a conta existir ou até você pedir a exclusão.</li>
+        <li><strong>Fotos, vozes e áudios da carta:</strong> junto com a carta.</li>
+        <li>
+          <strong>Arquivos que subiram e não viraram carta:</strong> são apagados dos nossos servidores depois de 3 dias.
+        </li>
+        <li>
+          <strong>Arquivos do rascunho neste navegador:</strong> os que não estão mais em uso são apagados depois de 30 dias,
+          quando você volta ao site.
+        </li>
         <li><strong>Pagamentos:</strong> pelo prazo que a lei fiscal e a do consumidor exigem, mesmo depois da exclusão da conta.</li>
         <li><strong>Moderação:</strong> enquanto for necessário para segurança e defesa em processos.</li>
         <li><strong>Escolha de cookies:</strong> 12 meses no seu navegador. Depois perguntamos de novo.</li>

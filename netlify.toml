@@ -1,46 +1,23 @@
-# Build for Netlify (Nitro "netlify" preset). Vercel ignores this file.
+# Publicação na Netlify (a Vercel ignora este arquivo). Guia do dono: docs/publicacao.md
 [build]
-  command = "npm run build"
+  # Depois do build, confere se o banco recebeu as migrações. Se não recebeu, para: o site antigo continua no ar.
+  command = "npm run build && node scripts/confere-banco.mjs"
   publish = "dist"
 
 [build.environment]
   NITRO_PRESET = "netlify"
   NODE_VERSION = "24"
 
-# Same cache policy as vercel.json (Vercel-only redirects stay in vercel.json).
-[[headers]]
-  for = "/assets/*"
-  [headers.values]
-    Cache-Control = "public, max-age=31536000, immutable"
-
-[[headers]]
-  for = "/models/*"
-  [headers.values]
-    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
-
-[[headers]]
-  for = "/draco/*"
-  [headers.values]
-    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
-
-[[headers]]
-  for = "/env/*"
-  [headers.values]
-    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
-
-[[headers]]
-  for = "/messengers/cutout/*"
-  [headers.values]
-    Cache-Control = "public, max-age=86400, stale-while-revalidate=604800"
-
+# Segurança e cache das pastas de arte saem do build (CABECALHOS em vite.config.ts). Aqui, só os dois arquivos que
+# nunca podem ficar velhos no aparelho. A barreira contra cópia está em netlify/edge-functions.
 [[headers]]
   for = "/sw.js"
   [headers.values]
-    Cache-Control = "no-cache, no-store, must-revalidate"
-    Service-Worker-Allowed = "/"
-    Content-Type = "application/javascript; charset=utf-8"
+    cache-control = "no-cache, no-store, must-revalidate"
+    service-worker-allowed = "/"
+    content-type = "application/javascript; charset=utf-8"
 
 [[headers]]
   for = "/offline.html"
   [headers.values]
-    Cache-Control = "no-cache"
+    cache-control = "no-cache"

@@ -1,6 +1,7 @@
 import type React from "react";
 import { ANONYMOUS_MODE } from "@/lib/anonymous-mode";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { BotaoCompartilhar } from "@/components/letters/ShareLetter";
 import { BlocoVivo } from "@/components/midia/BlocoVivo";
 import { FotoDaCarta } from "@/components/midia/FotoDaCarta";
 import type { Montagem, Som } from "@/lib/midia";
@@ -10,6 +11,7 @@ import { getDesign, type DesignId } from "@/lib/designs";
 import { downloadLetterPng } from "@/lib/download-letter";
 import { blockFontSize, fitMaxWidth, isLive, type LetterPage } from "@/lib/pages";
 import { cn } from "@/lib/utils";
+import "./folha-escrita.css";
 
 const TocadorCarta = lazy(() => import("@/components/musica/TocadorCarta"));
 const MontagemNaCarta = lazy(() => import("@/components/montagem/MontagemNaCarta"));
@@ -76,11 +78,6 @@ export function LetterDocument({
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
   const [copied, setCopied] = useState(false);
-  const [canShare, setCanShare] = useState(false);
-
-  useEffect(() => {
-    setCanShare(typeof navigator !== "undefined" && typeof navigator.share === "function");
-  }, []);
 
   async function download() {
     const node = packRef.current;
@@ -113,19 +110,6 @@ export function LetterDocument({
     }
   }
 
-  async function nativeShare() {
-    if (!shareHref || !navigator.share) return;
-    try {
-      await navigator.share({
-        title: "Carta para o meu amor",
-        text: shareText,
-        url: shareHref,
-      });
-    } catch {
-      /* cancelled */
-    }
-  }
-
   const wa = shareHref
     ? `https://wa.me/?text=${encodeURIComponent(`${shareText} ${shareHref}`)}`
     : "";
@@ -146,7 +130,7 @@ export function LetterDocument({
             key={page?.id ?? "body"}
             data-letter-page={i + 1}
             aria-label={sheets.length > 1 ? `Página ${i + 1} de ${sheets.length}` : undefined}
-            className={cn("letter-sheet", page && "is-pagina", design.ink === "light" && "is-light", fx.blank(i) && "is-blank")}
+            className={cn("letter-sheet", page && "is-escrita", design.ink === "light" && "is-light", fx.blank(i) && "is-blank")}
             style={{
               fontFamily: design.fontFamily,
               backgroundImage: `url(${design.src})`,
@@ -154,7 +138,7 @@ export function LetterDocument({
           >
             <div className="letter-sheet-inner">
               {date && !page ? <p className="letter-sheet-date">{date}</p> : null}
-              {/* De/Para ficam no envelope; sem número de página nem nome do papel na carta. */}
+              {/* A folha escrita no editor sai igual a ele: mesma proporção e nada por cima. Data só na legenda. */}
               {page ? (
                 <div className="letter-sheet-stage">
                   {page.blocks.map((b) =>
@@ -236,6 +220,7 @@ export function LetterDocument({
           </p>
         ) : null}
       </div>
+      {date && pages?.length ? <p className="letter-legenda">{date}</p> : null}
       {montage ? (
         <Suspense fallback={null}>
           <MontagemNaCarta montagem={montage} nomes={{ de: from, para: to }} podeBaixar={allowDownload} />
@@ -257,6 +242,7 @@ export function LetterDocument({
       {replyHref ? <ReplyButton href={replyHref} /> : null}
       {showActions ? (
         <div className="share-bar letter-actions">
+          <BotaoCompartilhar />
           {allowDownload ? (
             <button type="button" className="letter-download" disabled={downloading} onClick={() => void download()}>
               {downloading ? "Preparando…" : "Baixar carta"}
@@ -276,11 +262,6 @@ export function LetterDocument({
             <a href={wa} target="_blank" rel="noreferrer">
               WhatsApp
             </a>
-          ) : null}
-          {shareHref && canShare ? (
-            <button type="button" onClick={() => void nativeShare()}>
-              Compartilhar
-            </button>
           ) : null}
         </div>
       ) : null}

@@ -1,8 +1,12 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { ANONYMOUS_MODE } from "@/lib/anonymous-mode";
-import { motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, Loader2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { carregarCatalogo, catalogoNaMao } from "@/components/app/catalogo";
+import { EsqueletoPasso } from "@/components/app/Esqueleto";
+import { voltarPara, voltarTela } from "@/components/app/navegacao";
+import { FolhaPassos, PASSOS } from "@/components/app/Passos";
+import { Valor } from "@/components/app/Valor";
 import { AddressFields } from "@/components/letters/AddressFields";
 import { ArrivalEstimate, type ArrivalStatus } from "@/components/letters/ArrivalEstimate";
 import { CanvaEditor } from "@/components/letters/CanvaEditor";
@@ -27,7 +31,6 @@ import {
   type LetterDraft,
   type ReplyContext,
 } from "@/lib/cart";
-import { bootCatalog } from "@/lib/catalog";
 import { getExtra } from "@/lib/envelopes";
 import { DESIGNS, type DesignId } from "@/lib/designs";
 import { geocodeAddress, replyContext } from "@/lib/server/shop";
@@ -65,16 +68,6 @@ export const Route = createFileRoute("/escrever")({
     responder: typeof s.responder === "string" ? s.responder.slice(0, 16) : undefined,
   }),
 });
-
-const STEPS = [
-  { n: 1, label: "Nomes" },
-  { n: 2, label: "Papel" },
-  { n: 3, label: "Envelope" },
-  { n: 4, label: "Surpresas" },
-  { n: 5, label: "Entregador" },
-  { n: 6, label: "Entrega" },
-  { n: 7, label: "Pagar" },
-] as const;
 
 const FALLBACK_FROM: Geo = { lat: -23.55, lng: -46.63 };
 const FALLBACK_TO: Geo = { lat: -22.9, lng: -43.17 };
@@ -114,12 +107,13 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
 function WritePage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const [step, setStep] = useState(1);
+  const router = useRouter();
+  // O passo mora no endereço: cada um é uma tela no histórico, e o gesto de voltar do aparelho funciona.
+  const step = search.passo ?? 1;
+  const [listaPassos, setListaPassos] = useState(false);
   const [ready, setReady] = useState(false);
   const [fromName, setFromName] = useState("");
   const [toName, setToName] = useState("");
@@ -152,9 +146,6 @@ function WritePage() {
   const [paying, setPaying] = useState(false);
   const [replyTo, setReplyTo] = useState<ReplyContext | undefined>();
   const [replyError, setReplyError] = useState("");
-  const direction = useRef(1);
-  const firstStep = useRef(true);
-  const reduceMotion = useReducedMotion();
 
   // "Escolher o papel" (botão do passo 1 ou "Ajustar" do papel no carrinho) sempre abre o
   // seletor de papel, mesmo que o seletor já tenha sido visto (cartas-papel-visto).
@@ -183,31 +174,21 @@ function WritePage() {
   }
 
   function go(next: number) {
-    direction.current = next >= step ? 1 : -1;
-    setStep(next);
+    if (next === step) return;
+    const serve = (u: URL) =>
+      u.pathname === "/escrever" &&
+      Number(u.searchParams.get("passo") ?? 1) === next &&
+      (u.searchParams.get("responder") ?? undefined) === search.responder;
+    if (next < step && voltarPara(router, serve)) return;
+    void navigate({
+      to: "/escrever",
+      search: (s) => ({ ...s, passo: next > 1 ? next : undefined, ajustar: undefined, tutorial: undefined }),
+      replace: next < step,
+    });
   }
 
-  // F5 continua de onde parou: o passo vai para a URL (?passo=) sem nova entrada no histórico;
-  // o resto (texto, mensageiro, endereço, agendamento) já fica salvo no rascunho.
-  useEffect(() => {
-    if (!ready || typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (step >= 2 && step <= 6) url.searchParams.set("passo", String(step));
-    else url.searchParams.delete("passo");
-    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url.href);
-  }, [ready, step]);
-
-  // Troca de passo começa do topo, como uma tela nova de app.
-  useEffect(() => {
-    if (firstStep.current) {
-      firstStep.current = false;
-      return;
-    }
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }, [step]);
-
-  useEffect(() => {
-    void bootCatalog().then(async () => {
+  useLayoutEffect(() => {
+    const abrir = async () => {
       if (search.responder) {
         // Resposta: começa uma carta nova, com o destino protegido pelo servidor.
         try {
@@ -244,10 +225,6 @@ function WritePage() {
             setMessengerId(keep.messengerId);
             setAnonymous(Boolean(keep.anonymous || ctx.anonymous));
           }
-          if (search.passo) {
-            firstStep.current = true;
-            setStep(search.passo);
-          }
         } catch {
           setReplyError("Não deu para abrir a resposta agora. Tente de novo.");
         }
@@ -257,8 +234,9 @@ function WritePage() {
       const draft = readDraft();
       const fromUrl = DESIGNS.find((d) => d.id === search.papel);
       if (draft) {
-        setFromName(draft.fromName);
-        setToName(draft.toName);
+        // Quem já começou a digitar antes de o rascunho chegar não perde o que escreveu.
+        setFromName((v) => v || draft.fromName);
+        setToName((v) => v || draft.toName);
         setPages(draft.pages?.length ? draft.pages : emptyDraft().pages);
         setDesignId(fromUrl?.id ?? draft.designId);
         loadExtras(draft);
@@ -272,10 +250,6 @@ function WritePage() {
         // Anônima "em breve" (ANONYMOUS_MODE desligado): link ?anonimo=1 e rascunho antigo não ligam.
         setAnonymous(ANONYMOUS_MODE && (search.anonimo === "1" || (resuming && Boolean(draft.anonymous))));
         setScheduled(resuming ? Boolean(draft.scheduled) : false);
-        if (search.passo) {
-          firstStep.current = true;
-          setStep(search.passo);
-        }
         setArriveOn(draft.arriveOn ?? "");
         // Rascunho de resposta só continua pelo link da resposta.
         if (draft.replyTo && !resuming) {
@@ -293,8 +267,13 @@ function WritePage() {
       }
       if (!draft && search.anonimo === "1" && ANONYMOUS_MODE) setAnonymous(true);
       setReady(true);
-    });
-  }, [search.papel, search.ref, search.anonimo, search.passo, search.responder]);
+    };
+    // Com o catálogo na mão a tela já nasce pronta; só o primeiro carregamento espera a rede.
+    if (catalogoNaMao()) void abrir();
+    else void carregarCatalogo().then(abrir);
+    // O passo fica de fora: trocar de passo não relê o rascunho.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search.papel, search.ref, search.anonimo, search.responder]);
   const backToPay = search.voltar === "pagar";
 
   const draft: LetterDraft = {
@@ -514,15 +493,16 @@ function WritePage() {
     }
     writeDraft(next);
     try {
-      await navigate({ to: "/pagar" });
+      // "Ajustar" abriu por cima do resumo: volta para ele em vez de empilhar outro.
+      if (!(backToPay && voltarPara(router, (u) => u.pathname === "/pagar"))) await navigate({ to: "/pagar" });
     } finally {
       setPaying(false);
     }
   }
 
   const stepsNav = (
-    <ol className="write-steps" aria-label="Passos">
-      {STEPS.map((s) => (
+    <ol className="write-steps write-chips" aria-label="Passos">
+      {PASSOS.map((s) => (
         <li key={s.n}>
           <button
             type="button"
@@ -541,22 +521,34 @@ function WritePage() {
     </ol>
   );
 
-  const stageMotion = {
-    initial: reduceMotion ? { opacity: 0 } : { opacity: 0, x: 28 * direction.current },
-    animate: { opacity: 1, x: 0 },
-    transition: { duration: reduceMotion ? 0.12 : 0.34, ease: EASE },
-  };
-
   const chosen = MESSENGERS.find((m) => m.id === messengerId) ?? MESSENGERS[0];
 
   const tour = ready ? <LetterTour step={step} isNew={newHere} /> : null;
 
+  // "Ajustar" veio do resumo: voltar devolve para lá, já com a mudança.
+  const sair = () => (step === 1 ? voltarTela(router) : backToPay && (step === 2 ? canWrite : canDeliver) ? void goPay() : go(step - 1));
+  const topo = (
+    <>
+      <SiteHeader titulo={PASSOS[step - 1].label} passo={{ n: step, de: PASSOS.length, aoTocar: () => setListaPassos(true) }} aoVoltar={sair} />
+      <FolhaPassos atual={step} aberta={listaPassos} onFechar={() => setListaPassos(false)} onIr={go} />
+    </>
+  );
+
+  if (!ready && step > 1) {
+    return (
+      <div className="write-shell write-shell-flow min-h-dvh">
+        {topo}
+        <EsqueletoPasso passo={step} />
+      </div>
+    );
+  }
+
   if (step === 1) {
     return (
       <div className="write-shell min-h-dvh">
-        <SiteHeader />
+        {topo}
         {tour}
-        <motion.main key="step-1" className="write-main mx-auto max-w-lg px-5" {...stageMotion}>
+        <main className="write-main mx-auto max-w-lg px-5">
           <p className="text-xs uppercase tracking-widest text-rose">
             {replyTo ? "Resposta" : anonymous ? "Nova carta anônima" : "Nova carta"}
           </p>
@@ -581,6 +573,7 @@ function WritePage() {
                 onChange={(e) => setFromName(e.target.value)}
                 placeholder="Seu nome"
                 autoComplete="name"
+                autoCapitalize="words"
                 enterKeyHint="next"
                 required
               />
@@ -591,6 +584,8 @@ function WritePage() {
                 value={replyTo ? replyTo.toLabel : toName}
                 onChange={(e) => setToName(e.target.value)}
                 placeholder="Nome de quem recebe"
+                autoComplete="off"
+                autoCapitalize="words"
                 enterKeyHint="go"
                 readOnly={Boolean(replyTo)}
                 aria-readonly={Boolean(replyTo)}
@@ -605,7 +600,7 @@ function WritePage() {
               Escolher o papel
             </button>
           </form>
-        </motion.main>
+        </main>
       </div>
     );
   }
@@ -636,7 +631,7 @@ function WritePage() {
               // Consome o pedido: voltar ao passo 2 depois (ex.: pelos passos) não reabre sozinho.
               setForcePapers(false);
             }}
-            onBack={() => go(1)}
+            onBack={sair}
             stepLabel="Passo 2 de 7"
           />
         </div>
@@ -648,13 +643,13 @@ function WritePage() {
 
   return (
     <div className="write-shell write-shell-flow min-h-dvh">
-      <SiteHeader />
+      {topo}
       {tour}
       <main className="write-main mx-auto max-w-5xl px-5">
         {stepsNav}
 
         <div className={step === 3 || step === 5 ? "mt-6 grid gap-10" : "mt-6 grid gap-8 lg:grid-cols-[minmax(0,1fr)_280px]"}>
-          <motion.div key={`step-${step}`} className="grid min-w-0 content-start gap-6 sm:gap-8" {...stageMotion}>
+          <div key={step} className="passo-palco grid min-w-0 content-start gap-6 sm:gap-8">
             {step === 3 ? (
               <>
                 <EnvelopeStudio
@@ -851,7 +846,7 @@ function WritePage() {
                 </div>
               </>
             ) : null}
-          </motion.div>
+          </div>
 
           <div className="hidden lg:block">
             <div className="sticky top-24">
@@ -866,14 +861,16 @@ function WritePage() {
         <button
           type="button"
           className="app-actionbar-back"
-          onClick={() => go(step - 1)}
+          onClick={sair}
           aria-label="Voltar"
         >
           <ChevronLeft size={22} />
         </button>
         <div className="app-actionbar-sum">
           <span>{step <= 4 ? "Até aqui" : step === 5 ? chosen.name : canDeliver ? "Total" : faltaNumero ? "Falta o número" : canAddress ? "Falta a data" : "Falta o endereço"}</span>
-          <strong>{formatBrl(cart.total)}</strong>
+          <strong>
+            <Valor texto={formatBrl(cart.total)} />
+          </strong>
         </div>
         {step < 6 ? (
           <button
@@ -892,19 +889,10 @@ function WritePage() {
             onClick={() => void goPay()}
           >
             {paying ? <Loader2 size={18} className="animate-spin" /> : null}
-            {paying ? "Calculando rota…" : "Ir para o pagamento"}
+            {payLabel}
           </button>
         )}
       </MeasuredBar>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="grid gap-2 text-sm">
-      <span className="uppercase tracking-widest text-muted">{label}</span>
-      {children}
-    </label>
   );
 }

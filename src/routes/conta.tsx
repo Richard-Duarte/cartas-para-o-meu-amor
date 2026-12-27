@@ -1,6 +1,11 @@
 import { publicOrigin } from "@/lib/site-url";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { googleAdminStatus } from "@/lib/server/admin-auth";
+import { EsqueletoLista, Esperando, Osso } from "@/components/app/Esqueleto";
+import { useMontou } from "@/components/app/montou";
+import { Segmentado } from "@/components/app/Segmentado";
+import { openConsent } from "@/lib/consent";
+import { CONTACT_EMAIL } from "@/lib/empresa";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { RedirectToSignIn } from "@/lib/auth/gates";
@@ -20,22 +25,29 @@ import {
   requestPayout,
 } from "@/lib/server/shop";
 
+/** Já respondido nesta visita: trocar de aba não espera a rede de novo. */
+let comum = false;
+
 export const Route = createFileRoute("/conta")({
   // Admin pelo Google usa o Painel Admin, não a área comum (decidido no servidor).
   beforeLoad: async () => {
+    if (comum) return;
     const { admin } = await googleAdminStatus();
     if (admin) throw redirect({ href: "/admin" });
+    comum = typeof window !== "undefined";
   },
   component: AccountPage,
 });
 
 function AccountPage() {
+  const montou = useMontou();
   const { user, isPending } = useCurrentUserState();
   const [profile, setProfile] = useState<Awaited<ReturnType<typeof myProfile>> | null>(null);
   const [copied, setCopied] = useState(false);
   const [percent, setPercent] = useState(10);
-  const [sent, setSent] = useState<Letter[]>([]);
-  const [received, setReceived] = useState<Letter[]>([]);
+  const [sent, setSent] = useState<Letter[] | null>(null);
+  const [received, setReceived] = useState<Letter[] | null>(null);
+  const [caixa, setCaixa] = useState<"enviadas" | "recebidas">("enviadas");
   const [payouts, setPayouts] = useState<Awaited<ReturnType<typeof myPayouts>>>([]);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState("");
@@ -56,11 +68,17 @@ function AccountPage() {
     void myPayouts().then(setPayouts).catch(() => setPayouts([]));
   }, [user]);
 
-  if (isPending) {
+  if (isPending || !montou) {
     return (
       <div className="min-h-dvh">
-        <SiteHeader />
-        <main className="mx-auto max-w-lg px-5 py-16 text-muted">Abrindo sua conta…</main>
+        <SiteHeader titulo="Conta" />
+        <main className="tela-aba tela-conta mx-auto max-w-2xl px-5 py-16">
+          <Esperando texto="Abrindo a sua conta">
+            <Osso alto="2.8rem" largo="80%" />
+            <Osso alto="3rem" />
+            <Osso alto="28rem" raio="1.25rem" />
+          </Esperando>
+        </main>
       </div>
     );
   }
@@ -68,6 +86,8 @@ function AccountPage() {
 
   const origin = typeof window !== "undefined" ? publicOrigin(window.location.origin) : "";
   const link = profile?.affiliate_code ? `${origin}/escrever?ref=${profile.affiliate_code}` : "";
+
+  const cartas = caixa === "enviadas" ? sent : received;
 
   async function copy() {
     if (!link) return;
@@ -78,8 +98,8 @@ function AccountPage() {
 
   return (
     <div className="min-h-dvh">
-      <SiteHeader />
-      <main className="mx-auto max-w-2xl px-5 py-16">
+      <SiteHeader titulo="Conta" />
+      <main className="tela-aba tela-conta mx-auto max-w-2xl px-5 py-16">
         <p className="text-xs uppercase tracking-widest text-rose">Minha conta</p>
         <h1 className="mt-2 font-logo text-4xl italic sm:text-5xl">Sua caixa de cartas.</h1>
         <p className="mt-3 text-muted">
@@ -92,44 +112,30 @@ function AccountPage() {
           image={user.profileImageUrl}
         />
 
-        <button
-          type="button"
-          className="sign-out-btn"
-          disabled={signingOut}
-          onClick={() => {
-            setSigningOut(true);
-            setSignOutError("");
-            void signOut("/").catch(() => {
-              setSigningOut(false);
-              setSignOutError("Não foi possível sair. Tente de novo.");
-            });
-          }}
-        >
-          {signingOut ? "Saindo…" : "Sair"}
-        </button>
-        {signOutError ? <p className="mt-2 text-sm text-rose">{signOutError}</p> : null}
-
         <section className="mt-10">
-          <h2 className="font-display text-2xl">Enviadas</h2>
-          {sent.length === 0 ? (
-            <p className="mt-3 text-muted">Você ainda não enviou nenhuma carta.</p>
+          <h2 className="font-display text-2xl">Suas cartas</h2>
+          <Segmentado
+            className="mt-4"
+            rotulo="Qual caixa mostrar"
+            valor={caixa}
+            onMudar={setCaixa}
+            opcoes={[
+              { id: "enviadas", nome: "Enviadas" },
+              { id: "recebidas", nome: "Recebidas" },
+            ]}
+          />
+          {cartas === null ? (
+            <EsqueletoLista texto="Abrindo as cartas" linhas={2} />
+          ) : cartas.length === 0 ? (
+            <p className="caixa-vazia text-muted">
+              {caixa === "enviadas"
+                ? "Você ainda não enviou nenhuma carta."
+                : "Nenhuma carta chegou na sua conta ainda. Quem abrir o seu link deixa ela aqui."}
+            </p>
           ) : (
-            <ul className="mailbox-list mt-4">
-              {sent.map((l) => (
-                <MailCard key={l.id} letter={l} tone="sent" />
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="mt-10">
-          <h2 className="font-display text-2xl">Recebidas</h2>
-          {received.length === 0 ? (
-            <p className="mt-3 text-muted">Nenhuma carta chegou na sua conta ainda. Quem abrir o seu link deixa ela aqui.</p>
-          ) : (
-            <ul className="mailbox-list mt-4">
-              {received.map((l) => (
-                <MailCard key={l.id} letter={l} tone="received" />
+            <ul key={caixa} className="mailbox-list mt-4">
+              {cartas.map((l) => (
+                <MailCard key={l.id} letter={l} tone={caixa === "enviadas" ? "sent" : "received"} />
               ))}
             </ul>
           )}
@@ -160,9 +166,31 @@ function AccountPage() {
             {copied ? "Link copiado" : "Copiar link"}
           </button>
         </div>
-        <Link to="/escrever" className="mt-6 inline-block text-sm text-muted underline-offset-4 hover:underline">
-          Escrever uma carta
-        </Link>
+        <nav className="linhas" aria-label="Ajuda e informações">
+          <Link to="/escrever" search={{ tutorial: "1" }}>Tutorial</Link>
+          <Link to="/" hash="app" hashScrollIntoView={{ behavior: "instant" }}>Baixe o app</Link>
+          <Link to="/termos">Termos de Uso</Link>
+          <Link to="/privacidade">Privacidade</Link>
+          <Link to="/cookies">Cookies</Link>
+          <button type="button" onClick={openConsent}>Preferências de cookies</button>
+          <a href={`mailto:${CONTACT_EMAIL}`}>Contato</a>
+        </nav>
+        <button
+          type="button"
+          className="sign-out-btn"
+          disabled={signingOut}
+          onClick={() => {
+            setSigningOut(true);
+            setSignOutError("");
+            void signOut("/").catch(() => {
+              setSigningOut(false);
+              setSignOutError("Não foi possível sair. Tente de novo.");
+            });
+          }}
+        >
+          {signingOut ? "Saindo…" : "Sair"}
+        </button>
+        {signOutError ? <p className="mt-2 text-sm text-rose">{signOutError}</p> : null}
       </main>
     </div>
   );
@@ -256,7 +284,7 @@ function PayoutBox({
       </label>
       <label>
         Chave
-        <input value={pixKey} onChange={(e) => setPixKey(e.target.value)} required minLength={5} placeholder="Sua chave PIX" />
+        <input autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="send" inputMode={pixKind === "cpf" || pixKind === "cnpj" ? "numeric" : pixKind === "celular" ? "tel" : pixKind === "email" ? "email" : "text"} value={pixKey} onChange={(e) => setPixKey(e.target.value)} required minLength={5} placeholder="Sua chave PIX" />
       </label>
       {error ? <p className="text-sm text-rose">{error}</p> : null}
       <button type="submit" className="pay-submit" disabled={busy}>
@@ -369,7 +397,7 @@ function ProfileSettings({
         >
           {photo ? <img src={photo} alt="" referrerPolicy="no-referrer" /> : <span>{initial}</span>}
         </button>
-        <div>
+        <div className="profile-quem">
           <h2 className="font-display text-2xl">{name || "Sem nome"}</h2>
           <p className="text-sm text-muted">{email || "Sem e-mail"}</p>
           <button type="button" className="profile-photo-btn" onClick={() => fileRef.current?.click()} disabled={busy}>
@@ -391,7 +419,9 @@ function ProfileSettings({
 
       <PhoneField />
 
-      {hasPassword === null ? null : (
+      {hasPassword === null ? (
+        <Osso alto="21rem" raio="1rem" className="mt-6" />
+      ) : (
         <form className="profile-pass" onSubmit={(e) => void onPassword(e)}>
           <h3>{hasPassword ? "Alterar senha" : "Cadastrar uma senha"}</h3>
           <p className="text-sm text-muted">
@@ -402,16 +432,16 @@ function ProfileSettings({
           {hasPassword ? (
             <label>
               Senha atual
-              <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} required />
+              <input type="password" autoComplete="current-password" enterKeyHint="next" value={current} onChange={(e) => setCurrent(e.target.value)} required />
             </label>
           ) : null}
           <label>
             Nova senha
-            <input type="password" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required />
+            <input type="password" autoComplete="new-password" enterKeyHint="next" value={next} onChange={(e) => setNext(e.target.value)} minLength={8} required />
           </label>
           <label>
             Confirmar senha
-            <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required />
+            <input type="password" autoComplete="new-password" enterKeyHint="done" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required />
           </label>
           {error ? <p className="text-sm text-rose">{error}</p> : null}
           {msg ? <p className="text-sm">{msg}</p> : null}
@@ -462,7 +492,9 @@ function PhoneField() {
       <label>
         Celular com DDD
         <input
+          type="tel"
           inputMode="tel"
+          enterKeyHint="done"
           autoComplete="tel"
           value={phone}
           placeholder="11 98888-7777"

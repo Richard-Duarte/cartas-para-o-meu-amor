@@ -130,15 +130,19 @@ export async function criarJornada(canvas, { nivel = 'media', dpr = 1, aoCarrega
     const nl = baixo ? 40 : 90, lp = new Float32Array(nl * 4); for (let i = 0; i < nl; i++) { const z = -27.5 - q() * 11; lp.set([cx(z) + (q() - 0.5) * 7, 0.15 + q() * 1.5, z, q()], i * 4); } const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nl * 3), 3)); lg.setAttribute('aL', new THREE.BufferAttribute(lp, 4)); T.uL = { uT: ceu.U.uTempo, uK: { value: 0 }, uH: { value: 800 } };
     const lm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: T.uL, vertexShader: 'attribute vec4 aL; uniform float uT, uK, uH; varying float vB; void main(){ float s = aL.w * 50.; vec3 p = aL.xyz + vec3( sin( uT * .5 + s ) * .4 + sin( uT * 1.1 + s * 2. ) * .15, sin( uT * .7 + s * 3. ) * .2, cos( uT * .45 + s * 1.7 ) * .4 ); vB = uK * ( .25 + .75 * pow( .5 + .5 * sin( uT * ( 1.2 + aL.w ) + s ), 3. ) ); vec4 m = viewMatrix * vec4( p, 1. ); gl_PointSize = uH * .055 / -m.z; gl_Position = projectionMatrix * m; }', fragmentShader: 'varying float vB; void main(){ float d = length( gl_PointCoord - .5 ) * 2.; float a = pow( max( 0., 1. - d ), 2.4 ) + smoothstep( .3, .12, d ) * 1.6; gl_FragColor = vec4( vec3( 1.9, 1.35, .5 ) * a * vB, 1. ); }' }); T.luzes = new THREE.Points(lg, lm); T.luzes.frustumCulled = false; gTerra.add(T.luzes);
     { const s = [ceu.pal].map(() => 0); ceu.paleta(PALETAS.dia); ceu.sol(-0.5, 0.5, -0.62); ambTerra = ceu.ambiente(R, '#cdbf98'); }
-    T.pronta = true; await R.compileAsync(cena, cam).catch(() => {});
+    T.pronta = true; await R.compileAsync(cena, cam).catch(() => {}); estreia('terra');
   }
 
   // ===== animais =====
+  // O primeiro desenho de cada item manda malha, texturas e sombra para a placa e custa um tranco. Por isso ele estreia antes,
+  // com a câmera parada, num cantinho de 8 pontos que o quadro normal cobre em seguida (ver `ensaia`). Aqui, em que p cada um aparece.
+  const ESTREIA = { plane: [0.1], terra: [0.5, 0.545, 0.9, 0.97], pigeon: [0.225], stork: [0.325], swan: [0.395, 0.5], horse: [0.609], donkey: [0.6835], dog: [0.756], cat: [0.8285], turtle: [0.905] };
+  const prontos = new Set(), fila = [], estreia = (id) => ESTREIA[id].forEach((p, i, l) => fila.push([p, i === l.length - 1 ? id : null])); let ensaio = false;
   const bichos = {}, est = {}; let falhou = null;
   /** Camadas de pelo por nível; o Spitz tem o fio mais longo e pede mais. 0 = o que a tabela do animal manda. */
   const camadas0 = (id) => (leve ? (id === 'dog' ? 11 : 7) : baixo ? (id === 'dog' ? 22 : 13) : bichos[id]?.ac.pelo?.P.cam || 0);
   const pegadas = criarPegadas(4); pegadas.malha.layers.set(SO_TELA); gTerra.add(pegadas.malha);
-  async function trazer(id) { const b = await criarBicho(id, { baixo, camadas: camadas0(id) || undefined }); if (baixo) b.raiz.traverse((o) => { if (o.name === 'Pelagem') o.layers.set(SO_TELA); }); b.raiz.traverse((o) => { if (o.isMesh) o.renderOrder += 2; }); b.grupo.visible = false; cena.add(b.grupo); bichos[id] = b; est[id] = { w: 0, parado: 0, dist: 0 }; if (id === 'swan') b.grupo.scale.setScalar(1.1); await R.compileAsync(b.grupo, cam, cena).catch(() => {}); aoCarregar?.(Object.keys(bichos).length / ORDEM.length, id); return b; }
+  async function trazer(id) { const b = await criarBicho(id, { baixo, camadas: camadas0(id) || undefined }); if (baixo) b.raiz.traverse((o) => { if (o.name === 'Pelagem') o.layers.set(SO_TELA); }); b.raiz.traverse((o) => { if (o.isMesh) o.renderOrder += 2; }); b.grupo.visible = false; cena.add(b.grupo); bichos[id] = b; est[id] = { w: 0, parado: 0, dist: 0 }; if (id === 'swan') b.grupo.scale.setScalar(1.1); await R.compileAsync(b.grupo, cam, cena).catch(() => {}); estreia(id); aoCarregar?.(Object.keys(bichos).length / ORDEM.length, id); return b; }
   const carregar = (async () => { await trazer('plane'); await montarTerra(); for (const id of ORDEM.slice(1)) await folego().then(() => trazer(id)).catch((e) => { falhou = e; }); })();
 
   // ===== quadro =====
@@ -164,9 +168,13 @@ export async function criarJornada(canvas, { nivel = 'media', dpr = 1, aoCarrega
     b.pose(ps); b.vida(t, dt); }
   const junto = (b, tr, q, ox, oz) => { const v = tr(q), g = b.grupo, f = g.rotation.y, sx = Math.sin(f), sz = Math.cos(f); return { v, x: g.position.x + sx * v[0] - sz * v[1], y: g.position.y + v[2], z: g.position.z + sz * v[0] + sx * v[1], ax: g.position.x + sx * v[3], ay: g.position.y + v[4], az: g.position.z + sz * v[3], f: v[5] }; };
 
-  const S = { R, cena, cam, pos, ceu, T, carta, bichos, U: pos?.U, carregar, ceuPronto: nuvensProntas(), get falhou() { return falhou; }, get dpr() { return D; }, set dpr(x) { D = x; if (W) S.tamanho(W, H); },
-    /** Desenha uma vez cada trecho, escondido, para a placa receber texturas e programas antes da rolagem chegar lá. */
-    aquecer(p) { const g = JSON.stringify(est); S.quadro(p, 0, 0); Object.entries(JSON.parse(g)).forEach(([id, e]) => { est[id] = e; }); },
+  const S = { R, cena, cam, pos, ceu, T, carta, bichos, prontos, U: pos?.U, carregar, ceuPronto: nuvensProntas(), get falhou() { return falhou; }, get dpr() { return D; }, set dpr(x) { D = x; if (W) S.tamanho(W, H); },
+    /** Desenha fora de vista o próximo da fila; `false` = ninguém esperando. Chamar logo antes de um quadro normal. */
+    ensaia(t) {
+      const item = fila.shift(); if (!item) return false; const [p, id] = item, l = canvas.width, a = canvas.height; ensaio = true; R.setScissorTest(true); R.setScissor(0, 0, 8, 8); R.setViewport(0, 0, 8, 8);
+      try { S.quadro(p, t, 0); } finally { ensaio = false; R.setScissorTest(false); R.setViewport(0, 0, l, a); }
+      for (const k in est) est[k].z = undefined; nQ = 1; if (id) prontos.add(id); return true; // o próximo quadro refaz a sombra
+    },
     /** 1 = tudo; menos que isso poupa pelo e relva em máquina apertada. */
     detalhe(k) { fio = k; T.ter?.detalhe(k); },
     tamanho(w, h, d) { if (d) D = d; W = w; H = h; R.setSize(Math.round(w * D), Math.round(h * D), false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; pos?.tamanho(Math.round(w * D), Math.round(h * D)); cam.aspect = w / h; if (T.uL) T.uL.uH.value = h * D; T.agua?.lado(...(baixo ? [320, 320] : [Math.min(1024, Math.round(w * D * 0.5)), Math.min(768, Math.round(h * D * 0.5))])); },

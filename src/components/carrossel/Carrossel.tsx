@@ -1,135 +1,146 @@
 import { Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { urlDaMidia } from "@/lib/midia-local";
 import type { Carrossel as Dados } from "@/lib/pages";
-import { abreFoto, desenhaCarrossel, type Foto } from "./desenho";
+import { cn } from "@/lib/utils";
 import { getLayout } from "./layouts";
+import { Motor } from "./motor";
 import "./carrossel.css";
 
-type Props = { carrossel: Dados; /** No editor: anda, mas o toque é da caixa. */ editando?: boolean };
+const TelaCheia = lazy(() => import("./TelaCheia"));
 
-export default function Carrossel({ carrossel, editando = false }: Props) {
-  const tela = useRef<HTMLCanvasElement>(null);
-  const vai = useRef<(d: number) => void>(() => {});
-  const [parado, setParado] = useState(() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const [agora, setAgora] = useState(0);
-  const segue = useRef(!parado);
-  const dedo = useRef<{ x: number; y: number } | null>(null);
-  const { fotos: lista, layout, segundos } = carrossel;
-  const n = lista.length;
-  const chave = `${layout}|${segundos}|${lista.map((f) => f.id).join()}`;
+type Props = {
+  carrossel: Dados;
+  /** No editor: anda, mas o toque é da caixa. */
+  editando?: boolean;
+  /** Miniatura do estúdio: anda sozinha, sem botões nem dedo. */
+  mini?: boolean;
+  /** Endereços prontos por id (miniaturas e fotos de exemplo). */
+  fontes?: Record<string, string>;
+  /** Tempo entre as trocas e até a primeira, em ms, quando não é o da carta. */
+  intervalo?: number;
+  primeira?: number;
+  /** Mostra esta foto agora. */
+  foto?: string;
+};
 
+export default function Carrossel({ carrossel, editando = false, mini = false, fontes, intervalo, primeira, foto }: Props) {
+  const corpo = useRef<HTMLDivElement>(null);
+  const dedo = useRef<HTMLButtonElement>(null);
+  const motor = useRef<Motor | null>(null);
+  const ultima = useRef(0);
+  const [i, setI] = useState(0);
+  const [pausado, setPausado] = useState(false);
+  const [foco, setFoco] = useState(false);
+  const [mostra, setMostra] = useState<"" | "segura" | "soltou">("");
+  const [fala, setFala] = useState("");
+  const [ruins, setRuins] = useState<string[]>([]);
+  const [aberta, setAberta] = useState<{ i: number; de: DOMRect | null } | null>(null);
+  const fotos = carrossel.fotos.filter((f) => !ruins.includes(f.id));
+  const n = fotos.length;
+  const layout = getLayout(carrossel.layout).id;
+  const ms = intervalo ?? ([3, 5, 10].includes(carrossel.segundos) ? carrossel.segundos : 5) * 1000;
+  const solto = !editando && !mini;
+  const opcoes = useRef({ fontes, ms, primeira });
+  opcoes.current = { fontes, ms, primeira };
+
+  const chave = [layout, solto, ...fotos.map((f) => f.id)].join();
   useEffect(() => {
-    segue.current = !parado;
-  }, [parado]);
-
-  useEffect(() => {
-    const c = tela.current;
-    const g = c?.getContext("2d");
-    if (!c || !g || !n) return;
-    const calmo = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const { id, vizinhas } = getLayout(layout);
-    const fotos: Foto[] = Array.from({ length: n }, () => null);
-    let vivo = true;
-    let pos = 0;
-    let quadro = 0;
-    let visivel = false;
-    let ultima = performance.now();
-    const pinta = () => desenhaCarrossel(g, c.width, c.height, fotos, id, pos);
-    const traz = (i: number) => {
-      for (let d = -vizinhas; d <= Math.max(1, vizinhas) + 1; d++) {
-        const j = (((i + d) % n) + n) % n;
-        if (fotos[j] === null)
-          abreFoto(lista[j].id).then(
-            (f) => {
-              if (!vivo) return;
-              fotos[j] = f;
-              if (!quadro) pinta();
-            },
-            () => undefined,
-          );
-      }
-    };
-    const anda = (d: number) => {
-      if (quadro) return;
-      const de = Math.round(pos);
-      const ate = de + d;
-      traz(ate);
-      const fim = () => {
-        pos = ((ate % n) + n) % n;
-        ultima = performance.now();
-        setAgora(pos);
-        pinta();
-      };
-      if (calmo) return fim();
-      const t0 = performance.now();
-      const passo = (t: number) => {
-        const k = Math.min(1, (t - t0) / 900);
-        pos = d > 0 ? de + k : de - k;
-        if (k < 1) {
-          pinta();
-          quadro = requestAnimationFrame(passo);
-        } else {
-          quadro = 0;
-          fim();
-        }
-      };
-      quadro = requestAnimationFrame(passo);
-    };
-    vai.current = anda;
-    const mede = () => {
-      const k = Math.min(2.5, window.devicePixelRatio || 1);
-      c.width = Math.max(8, Math.round(c.clientWidth * k));
-      c.height = Math.max(8, Math.round(c.clientHeight * k));
-      if (!quadro) pinta();
-    };
-    const olho = new ResizeObserver(mede);
-    olho.observe(c);
-    const vista = new IntersectionObserver(([e]) => {
-      visivel = e.isIntersecting;
-      ultima = performance.now();
+    if (!corpo.current || !fotos.length) return;
+    const m = new Motor(corpo.current, {
+      layout,
+      fotos,
+      inicio: Math.min(ultima.current, fotos.length - 1),
+      intervalo: opcoes.current.ms,
+      primeira: opcoes.current.primeira,
+      toque: solto ? dedo.current : null,
+      url: async (id) => opcoes.current.fontes?.[id] ?? urlDaMidia(id),
+      aoMudar: (qual, mao) => {
+        ultima.current = qual;
+        if (!solto) return;
+        setI(qual);
+        if (mao) setFala(`Foto ${qual + 1} de ${fotos.length}`);
+      },
+      aoFalhar: (id) => setRuins((r) => (r.includes(id) ? r : [...r, id])),
+      aoSegurar: (sim) => setMostra((x) => (sim ? "segura" : x && "soltou")),
     });
-    vista.observe(c);
-    traz(0);
-    mede();
-    const relogio = window.setInterval(() => {
-      if (segue.current && visivel && !document.hidden && n > 1 && performance.now() - ultima > segundos * 1000) anda(1);
-    }, 200);
-    return () => {
-      vivo = false;
-      cancelAnimationFrame(quadro);
-      window.clearInterval(relogio);
-      olho.disconnect();
-      vista.disconnect();
-    };
+    motor.current = m;
+    setI(Math.min(ultima.current, fotos.length - 1));
+    return () => m.fim();
+    // As fotos entram pela chave: outra lista com os mesmos ids é o mesmo carrossel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chave]);
+  useEffect(() => motor.current?.ritmo(ms), [ms, chave]);
+  const parado = pausado || foco || Boolean(aberta);
+  useEffect(() => motor.current?.pausa(parado), [parado, chave]);
+  useEffect(() => {
+    const qual = fotos.findIndex((f) => f.id === foto);
+    if (qual >= 0) motor.current?.vaPara(qual);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [foto]);
+  // Depois de segurar, o botão de pausar fica à mão por um instante.
+  useEffect(() => {
+    if (mostra !== "soltou") return;
+    const t = window.setTimeout(() => setMostra(""), 4000);
+    return () => window.clearTimeout(t);
+  }, [mostra]);
 
+  if (!n) return carrossel.fotos.length ? <p className="carr-vazio">As fotos não abriram.</p> : null;
   return (
-    <div
-      className="carrossel"
-      role="group"
-      aria-roledescription="carrossel"
-      aria-label={`Fotos, ${agora + 1} de ${n}`}
-      style={editando ? { pointerEvents: "none" } : undefined}
-      onPointerDown={(e) => (dedo.current = { x: e.clientX, y: e.clientY })}
-      onClickCapture={(e) => {
-        const d = dedo.current ? e.clientX - dedo.current.x : 0;
-        dedo.current = null;
-        if (e.detail && Math.abs(d) > 24) {
-          e.stopPropagation();
-          vai.current(d < 0 ? 1 : -1);
-        }
-      }}
-    >
-      <canvas ref={tela} aria-hidden="true" />
-      {!editando && n > 1 ? (
+    <div className={cn("carrossel", (mostra || pausado) && "is-mostra")} role={mini ? undefined : "group"} aria-roledescription={mini ? undefined : "carrossel"} aria-label={mini ? undefined : `Carrossel com ${n} ${n === 1 ? "foto" : "fotos"}`}>
+      {solto && n > 1 ? (
+        <button
+          type="button"
+          className="carr-pausa"
+          aria-label={pausado ? "Continuar as fotos" : "Pausar as fotos"}
+          onClick={() => setPausado((x) => !x)}
+        >
+          <span>{pausado ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}</span>
+        </button>
+      ) : null}
+      <div ref={corpo} className="carr-corpo" aria-hidden="true" />
+      {solto ? (
         <>
-          <button type="button" className="carrossel-lado" aria-label="Foto anterior" onClick={() => vai.current(-1)} />
-          <button type="button" className="carrossel-lado proxima" aria-label="Próxima foto" onClick={() => vai.current(1)} />
-          <button type="button" className="carrossel-pausa" aria-label={parado ? "Passar as fotos sozinho" : "Parar as fotos"} onClick={() => setParado((v) => !v)}>
-            <span>{parado ? <Play size={14} fill="currentColor" /> : <Pause size={14} fill="currentColor" />}</span>
-          </button>
+          <button
+            ref={dedo}
+            type="button"
+            className="carr-dedo"
+            aria-label={`Foto ${i + 1} de ${n}. Ver em tela cheia`}
+            // Pelo teclado a troca espera: o nome do botão não muda enquanto é lido.
+            onFocus={(e) => setFoco(e.currentTarget.matches(":focus-visible"))}
+            onBlur={() => setFoco(false)}
+            onContextMenu={(e) => e.preventDefault()}
+            onKeyDown={(e) => {
+              const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+              if (!d || n < 2) return;
+              e.preventDefault();
+              motor.current?.passa(d);
+            }}
+            onClick={(e) => {
+              const m = motor.current;
+              if (!m || (e.detail && m.gesto)) return;
+              const alvo = e.detail ? m.fotoEm(e.clientX, e.clientY) : m.fotoEm(-1, -1);
+              setAberta({ i: alvo.i, de: alvo.r });
+            }}
+          />
+          <span className="sr-only" aria-live="polite">
+            {fala}
+          </span>
         </>
+      ) : null}
+      {aberta ? (
+        <Suspense fallback={null}>
+          <TelaCheia
+            fotos={fotos}
+            inicio={aberta.i}
+            de={aberta.de}
+            fontes={fontes}
+            onFechar={(qual) => {
+              if (qual !== i) motor.current?.vaPara(qual);
+              setAberta(null);
+            }}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

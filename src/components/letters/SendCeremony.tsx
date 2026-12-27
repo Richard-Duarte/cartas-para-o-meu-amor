@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { EnvelopeLetter } from "@/components/delivery/EnvelopeLetter";
 import { letterOverlay } from "@/components/delivery/journey";
+import { BotaoCompartilhar, CompartilharCarta } from "@/components/letters/ShareLetter";
 import { shareUrl, shownFromName, type Letter } from "@/lib/letters";
 import { pagesPlainText } from "@/lib/pages";
 
@@ -27,20 +28,6 @@ export function SendCeremony({ letter, extra }: Props) {
       window.setTimeout(() => setCopied(false), 1600);
     } catch {
       setCopied(false);
-    }
-  }
-
-  async function nativeShare() {
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: "Carta para o meu amor",
-          text: "Uma carta está a caminho.",
-          url,
-        });
-      } catch {
-        /* cancelled */
-      }
     }
   }
 
@@ -84,17 +71,15 @@ export function SendCeremony({ letter, extra }: Props) {
           ) : null}
           <code className="send-link">{url}</code>
           <div className="share-bar">
+            <CompartilharCarta carta={letter} chegou={false}>
+              <BotaoCompartilhar />
+            </CompartilharCarta>
             <button type="button" onClick={() => void copy()}>
               {copied ? "Link copiado" : "Copiar link"}
             </button>
             <a href={wa} target="_blank" rel="noreferrer">
               WhatsApp
             </a>
-            {typeof navigator !== "undefined" && "share" in navigator ? (
-              <button type="button" onClick={() => void nativeShare()}>
-                Compartilhar
-              </button>
-            ) : null}
           </div>
           <Link to="/acompanhar/$letterId" params={{ letterId: letter.id }} className="send-track">
             Acompanhar no mapa

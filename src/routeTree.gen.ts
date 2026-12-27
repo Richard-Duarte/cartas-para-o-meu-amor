@@ -12,8 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AcompanharRouteImport } from './routes/acompanhar'
 import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AvisosRouteImport } from './routes/avisos'
 import { Route as ContaRouteImport } from './routes/conta'
 import { Route as CookiesRouteImport } from './routes/cookies'
+import { Route as CreditosRouteImport } from './routes/creditos'
 import { Route as EntrandoRouteImport } from './routes/entrando'
 import { Route as EscreverRouteImport } from './routes/escrever'
 import { Route as LoginRouteImport } from './routes/login'
@@ -43,6 +45,11 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AvisosRoute = AvisosRouteImport.update({
+  id: '/avisos',
+  path: '/avisos',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ContaRoute = ContaRouteImport.update({
   id: '/conta',
   path: '/conta',
@@ -51,6 +58,11 @@ const ContaRoute = ContaRouteImport.update({
 const CookiesRoute = CookiesRouteImport.update({
   id: '/cookies',
   path: '/cookies',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CreditosRoute = CreditosRouteImport.update({
+  id: '/creditos',
+  path: '/creditos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrandoRoute = EntrandoRouteImport.update({
@@ -123,8 +135,10 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/acompanhar': typeof AcompanharRouteWithChildren
   '/admin': typeof AdminRoute
+  '/avisos': typeof AvisosRoute
   '/conta': typeof ContaRoute
   '/cookies': typeof CookiesRoute
+  '/creditos': typeof CreditosRoute
   '/entrando': typeof EntrandoRoute
   '/escrever': typeof EscreverRoute
   '/login': typeof LoginRoute
@@ -142,8 +156,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
+  '/avisos': typeof AvisosRoute
   '/conta': typeof ContaRoute
   '/cookies': typeof CookiesRoute
+  '/creditos': typeof CreditosRoute
   '/entrando': typeof EntrandoRoute
   '/escrever': typeof EscreverRoute
   '/login': typeof LoginRoute
@@ -163,8 +179,10 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/acompanhar': typeof AcompanharRouteWithChildren
   '/admin': typeof AdminRoute
+  '/avisos': typeof AvisosRoute
   '/conta': typeof ContaRoute
   '/cookies': typeof CookiesRoute
+  '/creditos': typeof CreditosRoute
   '/entrando': typeof EntrandoRoute
   '/escrever': typeof EscreverRoute
   '/login': typeof LoginRoute
@@ -185,8 +203,10 @@ export interface FileRouteTypes {
     | '/'
     | '/acompanhar'
     | '/admin'
+    | '/avisos'
     | '/conta'
     | '/cookies'
+    | '/creditos'
     | '/entrando'
     | '/escrever'
     | '/login'
@@ -204,8 +224,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/admin'
+    | '/avisos'
     | '/conta'
     | '/cookies'
+    | '/creditos'
     | '/entrando'
     | '/escrever'
     | '/login'
@@ -224,8 +246,10 @@ export interface FileRouteTypes {
     | '/'
     | '/acompanhar'
     | '/admin'
+    | '/avisos'
     | '/conta'
     | '/cookies'
+    | '/creditos'
     | '/entrando'
     | '/escrever'
     | '/login'
@@ -245,8 +269,10 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AcompanharRoute: typeof AcompanharRouteWithChildren
   AdminRoute: typeof AdminRoute
+  AvisosRoute: typeof AvisosRoute
   ContaRoute: typeof ContaRoute
   CookiesRoute: typeof CookiesRoute
+  CreditosRoute: typeof CreditosRoute
   EntrandoRoute: typeof EntrandoRoute
   EscreverRoute: typeof EscreverRoute
   LoginRoute: typeof LoginRoute
@@ -283,6 +309,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/avisos': {
+      id: '/avisos'
+      path: '/avisos'
+      fullPath: '/avisos'
+      preLoaderRoute: typeof AvisosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/conta': {
       id: '/conta'
       path: '/conta'
@@ -295,6 +328,13 @@ declare module '@tanstack/react-router' {
       path: '/cookies'
       fullPath: '/cookies'
       preLoaderRoute: typeof CookiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/creditos': {
+      id: '/creditos'
+      path: '/creditos'
+      fullPath: '/creditos'
+      preLoaderRoute: typeof CreditosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entrando': {
@@ -409,8 +449,10 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AcompanharRoute: AcompanharRouteWithChildren,
   AdminRoute: AdminRoute,
+  AvisosRoute: AvisosRoute,
   ContaRoute: ContaRoute,
   CookiesRoute: CookiesRoute,
+  CreditosRoute: CreditosRoute,
   EntrandoRoute: EntrandoRoute,
   EscreverRoute: EscreverRoute,
   LoginRoute: LoginRoute,
