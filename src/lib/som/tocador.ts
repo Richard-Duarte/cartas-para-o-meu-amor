@@ -71,6 +71,9 @@ export function avisos() {
   };
 }
 
+/** Com volume 0 o Safari deixa começar sem toque e pausa logo que o som sobe: assim ele responde na hora. */
+const BAIXINHO = 0.02;
+
 type Pista = Canal & { /** ponto pedido antes de a música carregar */ espera?: number; sai: () => void };
 
 /**
@@ -143,7 +146,7 @@ export function tocadorDeArquivo(som: Pick<Som, "inicio" | "fim" | "duracao" | "
     virando = true;
     const nova = proxima ?? prepara();
     proxima = null;
-    nova.volume(cruza ? 0 : 1);
+    nova.volume(cruza ? BAIXINHO : 1);
     nova.el.play().then(
       () => {
         virando = false;
@@ -205,7 +208,7 @@ export function tocadorDeArquivo(som: Pick<Som, "inicio" | "fim" | "duracao" | "
       quer = true;
       caindo = false;
       if (atual.el.paused || atual.el.readyState < 3) av.muda("carregando");
-      if (suave && atual.el.paused) atual.volume(0);
+      if (suave && atual.el.paused) atual.volume(BAIXINHO);
       const p = atual;
       try {
         acordarSeUsa();

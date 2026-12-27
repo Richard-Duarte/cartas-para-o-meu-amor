@@ -35,7 +35,7 @@ O [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2013/
 - **Endereços:** o Nominatim público do OpenStreetMap tem limite de uso e não serve para volume alto.
 - **Letras:** Google Fonts, com licença aberta.
 - **Trilhas da casa:** créditos obrigatórios em `/creditos`; origem e licenças em `docs/trilhas.md`.
-- **YouTube:** a música usa o player oficial, à vista, com links para os [Termos do YouTube](https://www.youtube.com/t/terms) e a política do Google. Confira se o preço cobrado pela música do YouTube (R$ 2) cabe nas [políticas para desenvolvedores](https://developers.google.com/youtube/terms/developer-policies): elas limitam cobrar pelo acesso ao player.
+- **YouTube:** a música usa o player oficial, à vista, com links para os [Termos do YouTube](https://www.youtube.com/t/terms) e a política do Google. **Risco aberto:** as [políticas para desenvolvedores](https://developers.google.com/youtube/terms/developer-policies) proíbem cobrar para assistir a um vídeo no player incorporado. Os R$ 2 da música, quando ela é do YouTube, podem cair aí: decida com o advogado, ou deixe essa opção grátis.
 - **Modelos 3D e sons:** guarde os comprovantes de origem e licença.
 
 ## 5. Consentimento de cookies
