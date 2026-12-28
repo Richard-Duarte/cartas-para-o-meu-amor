@@ -20,6 +20,7 @@ import {
   buildCart,
   clearDraft,
   draftAddressless,
+  faltaNaCarta,
   formatBrl,
   readDraft,
   writeDraft,
@@ -147,7 +148,9 @@ function PayPage() {
   function checkoutData(method: string) {
     if (!draft || !cart) throw new Error("Carrinho vazio");
     const addressless = draftAddressless(draft);
-    sendKey.current ||= crypto.randomUUID();
+    // Guardada na aba: recarregar no meio do pagamento não vira outra tentativa (nem outra cobrança).
+    sendKey.current ||= sessionStorage.getItem("cartas:tentativa") || crypto.randomUUID();
+    sessionStorage.setItem("cartas:tentativa", sendKey.current);
     return {
       sendKey: sendKey.current,
       fromName: draft.fromName,
@@ -260,6 +263,7 @@ function PayPage() {
       notice: r.notice,
     });
     clearDraft();
+    sessionStorage.removeItem("cartas:tentativa");
     setBusy(false);
     setSent(letter);
     afterSend();
@@ -324,7 +328,7 @@ function PayPage() {
         document.querySelector(".coupon-row")?.scrollIntoView({ block: "center" });
         return;
       }
-      if (message === "checkout-timeout" || message.includes("crédito")) {
+      if (message === "checkout-timeout" || message.includes("crédito") || message.includes("em branco") || message.includes("Falta o endereço")) {
         setBusy(false);
         setError(message === "checkout-timeout" ? "A confirmação demorou. Tente de novo: se a carta já saiu, ela não vai em dobro." : message);
         return;
@@ -385,6 +389,7 @@ function PayPage() {
       notice: notice ?? (plan.instant ? "instant" : "queued"),
     });
     clearDraft();
+    sessionStorage.removeItem("cartas:tentativa");
     setBusy(false);
     setSent(letter);
     afterSend();
@@ -443,6 +448,21 @@ function PayPage() {
     );
   }
 
+  const falta = faltaNaCarta(draft);
+  if (falta)
+    return (
+      <div className="min-h-dvh">
+        <SiteHeader />
+        <main className="mx-auto max-w-lg px-5 py-16">
+          <h1 className="font-display text-3xl">{falta.titulo}</h1>
+          <p className="mt-3 text-muted">{falta.texto}</p>
+          <Link to="/escrever" search={{ passo: falta.passo, responder: draft.replyTo?.letterId }} className="mt-6 inline-flex min-h-11 items-center rounded-full bg-rosa-botao px-6 text-paper">
+            {falta.passo === 2 ? "Escrever a carta" : "Preencher o endereço"}
+          </Link>
+        </main>
+      </div>
+    );
+
   const addressless = draftAddressless(draft);
   const arrival = planArrival({
     messengerId: draft.messengerId,
@@ -459,7 +479,7 @@ function PayPage() {
       <main className="checkout">
         <div>
           <p className="text-xs uppercase tracking-widest text-rose max-md:hidden">Passo 7</p>
-          <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">O lacre antes da viagem.</h1>
+          <h1 className="mt-2 font-logo text-4xl italic leading-tight sm:text-5xl">Confira e envie.</h1>
           {addressless ? (
             <p className="checkout-anon max-w-xl">
               Carta anônima{draft.replyTo ? ` para ${draft.replyTo.toLabel}` : ""} · chega em 2h · pela conta e pelo link
@@ -482,9 +502,9 @@ function PayPage() {
           )}
           <p className="mt-2 max-w-xl">
             {getMessenger(draft.messengerId).name} {arrivalText}.{" "}
-            {draft.anonymous ? "O nome não vai na carta." : "O nome vai na carta."}{" "}
+            {draft.anonymous ? "A carta não leva o seu nome." : "A carta leva o seu nome."}{" "}
             {arrival.instant
-              ? "Viagem curta: sem aviso de chegada."
+              ? "A viagem é curta: a carta chega logo."
               : "Quando estiver perto, avisamos você. Quem recebe é avisado depois de abrir o link e entrar na conta."}
           </p>
           <div className="mt-8 checkout-letter">
@@ -610,7 +630,14 @@ function PayPage() {
                   const m = getMessenger(draft.messengerId);
                   track("AddPaymentInfo", { id: m.id, name: m.name, value: cart.total }, { extra: { payment_type: p.method } });
                   await envio.garantir();
-                  return startPayment({ data: { checkout: checkoutData(p.method), payment: p } });
+                  return startPayment({ data: { checkout: checkoutData(p.method), payment: p } }).catch((err: unknown) => {
+                    // A carta anterior já saiu: o próximo toque é um envio novo, com outra chave.
+                    if (err instanceof Error && err.message.includes("já tinha sido aprovado")) {
+                      sendKey.current = "";
+                      sessionStorage.removeItem("cartas:tentativa");
+                    }
+                    throw err;
+                  });
                 }}
                 onPoll={(intentId) => paymentStatus({ data: { intentId } })}
                 onPaid={finishPaid}

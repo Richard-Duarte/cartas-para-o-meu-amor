@@ -2765,6 +2765,7 @@ body.env-locked {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0.7rem;
   min-width: 0;
+  align-items: start;
 }
 
 .pay-row label {
@@ -4494,6 +4495,11 @@ body.env-locked {
   transform: none;
   pointer-events: auto;
 }
+
+.send-copy .send-hora { color: var(--color-ink); font-weight: 600; }
+/* Depois de fechado o envelope, o link vem primeiro. */
+.send-ceremony.is-pronta { display: flex; flex-direction: column; padding-top: 0.75rem; }
+.send-ceremony.is-pronta .send-copy { order: -1; margin: 0 auto 1.6rem; }
 
 .send-copy h1 {
   margin: 0.4rem 0 0;
@@ -7690,9 +7696,10 @@ img.messenger-picker-live-media {
 }
 
 /* Anônima "Em breve" (até a Evolution/WhatsApp estar configurada) */
-.soon-badge {
+.soon-badge,
+.choice-card .soon-badge {
   display: inline-block;
-  margin-left: 0.4rem;
+  margin: 0 0 0 0.4rem;
   padding: 0.1rem 0.5rem;
   border-radius: 999px;
   background: #f6dfe6;
@@ -7759,9 +7766,12 @@ body > a[href*="netlify.com"] {
   bottom: 0.75rem;
   z-index: 3;
   display: flex;
-  justify-content: center;
+  justify-content: flex-end; /* de lado: no meio cobria o desenho da folha */
+  padding-inline: 0.75rem;
   pointer-events: none;
 }
+/* Depois do efeito o botão descansa no fim da carta: não cobre o que foi escrito. */
+.letter-effect-bar.is-fim { position: static; justify-content: center; }
 .letter-effect-bar button {
   min-height: 44px;
   padding: 0 1.15rem;

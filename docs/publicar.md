@@ -40,7 +40,7 @@ Confira antes de abrir. Os que entraram nesta versão são **sugestões**: gato 
 
 ## 5. Contratos de terceiros
 
-- **Mapa:** relevo e ruas vêm da Esri e os endereços, do Nominatim (OpenStreetMap). Os dois têm regras para uso comercial e de volume. Confirme um plano ou troque o fornecedor em `src/components/delivery/liveMap.js`, `src/components/delivery/StaticRouteMap.tsx`, `src/components/delivery/MapOnlyFallback.tsx` e `src/lib/address.ts`.
+- **Mapa:** no mapa da viagem, as ruas vêm do OpenFreeMap (dados do OpenStreetMap) e o relevo, do Terrain Tiles. A Esri fica de reserva quando eles falham e ainda desenha o mapa do pino e os mapas simples. Os endereços vêm do Nominatim (OpenStreetMap). Esri e Nominatim têm regras para uso comercial e de volume. Confirme um plano ou troque o fornecedor em `src/components/delivery/liveMap.js`, `src/components/delivery/StaticRouteMap.tsx`, `src/components/delivery/MapOnlyFallback.tsx` e `src/lib/address.ts`.
 - **CEP:** ViaCEP, gratuito e sem garantia de disponibilidade.
 - **Jurídico:** a lista para o advogado está em [juridico.md](juridico.md).
 
@@ -48,5 +48,9 @@ Confira antes de abrir. Os que entraram nesta versão são **sugestões**: gato 
 
 1. Faça uma compra de verdade, de valor baixo, com PIX e outra com cartão, e estorne no painel do Mercado Pago.
 2. Abra o link da carta em um iPhone e em um Android que não sejam seus.
-3. Escute as sete trilhas e os sons do gato e do Spitz: foram sintetizados e conferidos só por medição.
+3. Escute as trilhas da casa e os sons do gato e do Valentino: foram sintetizados e conferidos só por medição.
 4. Grave um recado de voz pelo celular, com o microfone de verdade.
+
+## Testar neste Mac
+
+`sh scripts/servidor-mac.sh` liga o site em `http://localhost:8080`. O banco de teste fica em `~/.cartas-local/banco`, fora do projeto e do GitHub, e continua lá quando o Mac reinicia. Na primeira vez que o site liga em cada dia, uma cópia vai para `~/.cartas-local/copias/auto` (ficam as sete últimas). Só um servidor pode usar esse banco por vez.

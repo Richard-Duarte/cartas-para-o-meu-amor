@@ -36,13 +36,21 @@ export type OpcoesTocador = {
   lugar?: HTMLElement;
   /** Segundos para o som entrar e sair macio. Sem isto, começa e para seco. */
   suave?: number;
+  /** `false`: outro player já foi pedido para o mesmo lugar, e este não pode mais mexer nele. */
+  vale?: () => boolean;
 };
+
+/** O último pedido de player de cada lugar da página: o que carregar atrasado não toma o lugar do novo. */
+const donos = new WeakMap<HTMLElement, symbol>();
 
 /** YouTube nunca lança erro aqui: volta um tocador em "erro", com o `motivo()`. */
 export async function criarTocador(som: Som, op: OpcoesTocador = {}): Promise<TocadorDeMusica> {
   if (som.fonte === "youtube") {
+    const { lugar } = op;
+    const vez = Symbol();
+    if (lugar) donos.set(lugar, vez);
     const { tocadorYouTube } = await import("./youtube");
-    return tocadorYouTube(som, op);
+    return tocadorYouTube(som, { ...op, vale: () => !lugar || donos.get(lugar) === vez });
   }
   let url = arquivoDaTrilha(som.id);
   if (som.fonte === "audio") {

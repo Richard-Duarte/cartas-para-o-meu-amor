@@ -712,10 +712,11 @@ function deliverEnvelope(D) {
   }
 }
 // Quem usa teclado ou leitor de tela recebe a carta por um botão de verdade; ele e a dica seguem o estado do palco.
+const QUEM = `${AN.n.startsWith('A ') ? 'na' : 'no'} ${AID === 'dog' ? 'Valentino' : AN.n.slice(2).toLowerCase()}`;
 let estadoVisto = null;
 function mostraEstado() {
   if (estadoVisto === stageState) return; const antes = estadoVisto; estadoVisto = stageState; const b = $('receber'), pronto = stageState === 'waiting' && stageReady;
-  if (pronto) $('hint').textContent = 'Toque no animal para receber a carta · arraste para girar';
+  if (pronto) $('hint').textContent = `Toque ${QUEM} para receber a carta`;
   if (antes === 'waiting' && document.activeElement === b) { $('envc').focus({ preventScroll: true }); }
   const entregue = stageState === 'delivered' && stageReady; b.hidden = !pronto && !entregue; b.classList.toggle('so-teclado', entregue); b.textContent = entregue ? 'Fazer carinho' : 'Receber a carta';
 }
@@ -798,7 +799,7 @@ function flyEnvelopeNow() {
   camMove(C0.clone(), T0.clone(), 1400);
   const T = (x, y, k, a) => ({ transform: `translate(${x}px,${y}px) scale(${k}) rotate(${a}deg)` });
   const anim = f.animate([T(x0, y0, 0.16, -8), { ...T((x0 + x1) / 2, Math.min(y0, y1) - 90, 0.62, 9), offset: 0.52 }, T(x1, y1, 1, 0)], { duration: reduced ? 1 : 1250, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' });
-  anim.onfinish = () => { env.visible = true; showEnvelope(true); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.display = 'none'; })); $('hint').textContent = `Carta entregue ♥ Toque ${AN.n.startsWith('A ') ? 'na' : 'no'} ${AID === 'dog' ? 'Valentino' : AN.n.slice(2).toLowerCase()} para fazer carinho`; };
+  anim.onfinish = () => { env.visible = true; showEnvelope(true); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.display = 'none'; })); $('hint').textContent = `Carta entregue ♥ Toque ${QUEM} para fazer carinho`; };
 }
 // camera collision: keep the camera outside prop volumes (vertical cylinders) and above the ground
 function keepCamClear() {
@@ -818,7 +819,7 @@ function medePes() {
 function pisaChao(dt) {
   if (!PES.length) return; const r = perch.root; r.position.y -= pesDy; r.updateMatrixWorld(true); const ys = PES.map((o) => o.getWorldPosition(_v).y);
   if (stageState !== 'arriving') { pesDy *= Math.exp(-dt * 6); r.position.y += pesDy; return; }
-  if (!pesBase) return; const alvo = -Math.min(...ys.map((y, i) => y - pesBase[i])); pesDy += (THREE.MathUtils.clamp(alvo, -0.03, 0.03) - pesDy) * (1 - Math.exp(-dt * 18)); r.position.y += pesDy;
+  if (!pesBase) return; const alt = ys.map((y, i) => y - pesBase[i]).sort((a, b) => a - b), alvo = -(alt[0] + alt[1]) / 2; /* as duas patas mais baixas dividem o apoio */ pesDy += (THREE.MathUtils.clamp(alvo, -0.05, 0.05) - pesDy) * (1 - Math.exp(-dt * 18)); r.position.y += pesDy;
 }
 let idleFx = 0;
 function stageTick(dt, t) {

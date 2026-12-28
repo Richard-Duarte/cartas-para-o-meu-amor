@@ -184,7 +184,9 @@ export async function requestContext() {
     const { getRequest } = await import("@tanstack/react-start/server");
     const req = getRequest();
     const h = req?.headers;
-    const ip = (h?.get("x-forwarded-for") || h?.get("x-real-ip") || "").split(",")[0].trim() || undefined;
+    // O endereço que a própria hospedagem escreve vem antes: o começo do x-forwarded-for pode ser inventado.
+    const daCasa = h?.get(process.env.VERCEL ? "x-vercel-forwarded-for" : "x-nf-client-connection-ip");
+    const ip = (daCasa || h?.get("x-forwarded-for") || h?.get("x-real-ip") || "").split(",")[0].trim() || undefined;
     return { ip, userAgent: h?.get("user-agent") || undefined, referer: h?.get("referer") || undefined };
   } catch {
     return {};

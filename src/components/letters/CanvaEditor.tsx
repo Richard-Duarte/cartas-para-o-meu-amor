@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
 import {
   ALargeSmall,
@@ -55,6 +55,7 @@ import {
   fitMaxWidth,
   keepTextOnPage,
   headingBlock,
+  isLive,
   isText,
   newPage,
   pagesPlainText,
@@ -741,6 +742,95 @@ export function CanvaEditor({
     if (prev) onChange(prev);
   }
 
+  // Texto que passou do fim da folha ou entrou por cima de uma foto ou de um recado: avisa e oferece outra página.
+  const [cheias, setCheias] = useState<Record<string, { bloco: string; ate: number; passou: boolean }>>({});
+  const confereFolhas = useCallback(() => {
+    const novas: Record<string, { bloco: string; ate: number; passou: boolean }> = {};
+    for (const p of pages) {
+      const folha = sheetRefs.current[p.id]?.querySelector<HTMLElement>(".canva-page");
+      if (!folha?.clientHeight) continue;
+      for (const b of p.blocks) {
+        const el = isText(b) && !b.rotate && b.text.trim() ? folha.querySelector<HTMLElement>(`[data-bloco="${b.id}"]`) : null;
+        if (!el) continue;
+        const fim = b.y + (el.offsetHeight / folha.clientHeight) * 100;
+        const largura = (el.offsetWidth / folha.clientWidth) * 100;
+        const objeto = p.blocks
+          .filter((o) => (isLive(o) || (o.src ?? "").includes("midia")) && o.y > b.y + 6 && o.y < fim - 3 && o.x < b.x + largura - 4 && o.x + o.w > b.x + 4)
+          .sort((m, n) => m.y - n.y)[0];
+        const passou = fim > 101;
+        if (passou || objeto) {
+          novas[p.id] = { bloco: b.id, ate: Math.min(94, objeto ? objeto.y - 1 : 94), passou };
+          break;
+        }
+      }
+    }
+    setCheias((antes) => (JSON.stringify(antes) === JSON.stringify(novas) ? antes : novas));
+    return novas;
+  }, [pages]);
+  useEffect(() => {
+    const t = window.setTimeout(confereFolhas, 350);
+    return () => window.clearTimeout(t);
+  }, [confereFolhas]);
+
+  /** Corta o texto no fim de uma palavra e leva o resto para uma ou mais páginas novas, com a mesma letra. */
+  function passaAdiante(index: number) {
+    const p = pages[index];
+    const cheia = p && cheias[p.id];
+    const b = p?.blocks.find((x) => x.id === cheia?.bloco);
+    const folha = p && sheetRefs.current[p.id]?.querySelector<HTMLElement>(".canva-page");
+    const caixa = b && folha?.querySelector<HTMLElement>(`[data-bloco="${b.id}"]`);
+    const modelo = caixa?.querySelector<HTMLElement>(".canva-box-text");
+    if (!p || !b || !cheia || !folha || !caixa || !modelo) return;
+    const prova = modelo.cloneNode(false) as HTMLElement;
+    prova.removeAttribute("contenteditable");
+    prova.style.cssText += `;position:absolute;visibility:hidden;left:0;top:0;height:auto;min-height:0;width:${modelo.offsetWidth}px;white-space:pre-wrap`;
+    folha.appendChild(prova);
+    const cabe = (texto: string, alto: number) => {
+      prova.textContent = texto;
+      return (prova.offsetHeight / folha.clientHeight) * 100 <= alto;
+    };
+    const corta = (texto: string, alto: number) => {
+      if (cabe(texto, alto)) return texto.length;
+      let de = 0;
+      let ate = texto.length;
+      while (ate - de > 1) {
+        const meio = (de + ate) >> 1;
+        if (cabe(texto.slice(0, meio), alto)) de = meio;
+        else ate = meio;
+      }
+      const espaco = Math.max(texto.lastIndexOf(" ", de), texto.lastIndexOf("\n", de));
+      return espaco > 0 ? espaco : de;
+    };
+    let n = corta(b.text, cheia.ate - b.y);
+    // Não cabe nem uma linha aqui (ou a caixa é que passa do fim): vai o texto inteiro.
+    if (n < 24 || n >= b.text.length) n = 0;
+    const novas: LetterPage[] = [];
+    let resto = b.text.slice(n).trim();
+    while (resto && novas.length < 30) {
+      const k = Math.max(1, corta(resto, 84));
+      novas.push({ ...newPage(), blocks: [{ ...b, id: crypto.randomUUID().slice(0, 8), y: 8, h: Math.min(b.h, 80), text: resto.slice(0, k).trimEnd() }] });
+      resto = resto.slice(k).trim();
+    }
+    prova.remove();
+    if (resto) setAviso("Esse texto é longo demais para uma carta só. Tire um pedaço.");
+    if (!novas.length || resto) return;
+    const primeira = { ...p, blocks: !n ? p.blocks.filter((x) => x.id !== b.id) : p.blocks.map((x) => (x.id === b.id ? { ...x, text: b.text.slice(0, n).trimEnd() } : x)) };
+    setEditing(false);
+    setActive(null);
+    commit([...pages.slice(0, index), primeira, ...novas, ...pages.slice(index + 1)]);
+    setAviso(novas.length > 1 ? `O resto foi para ${novas.length} páginas novas.` : "O resto foi para uma página nova.");
+  }
+
+  const avisoCheia = (p: LetterPage, i: number) =>
+    cheias[p.id] ? (
+      <div className="canva-cheia" role="status">
+        <p>{cheias[p.id].passou ? "O texto passou do fim da folha." : "O texto está por cima do que você colou."}</p>
+        <button type="button" onClick={() => passaAdiante(i)}>
+          Passar o resto para outra página
+        </button>
+      </div>
+    ) : null;
+
   function goPage(i: number) {
     setPageI(i);
     setActive(null);
@@ -855,7 +945,12 @@ export function CanvaEditor({
   }
 
   function segue() {
-    if (canContinue) onContinue();
+    const passou = canContinue ? pages.findIndex((p) => confereFolhas()[p.id]?.passou) : -1;
+    if (passou >= 0) {
+      closeFull();
+      setPageI(passou);
+      window.setTimeout(() => sheetRefs.current[pages[passou].id]?.querySelector(".canva-cheia")?.scrollIntoView({ behavior: "smooth", block: "center" }), 120);
+    } else if (canContinue) onContinue();
     else setAviso("Escreva pelo menos uma linha para continuar.");
   }
 
@@ -1387,6 +1482,7 @@ export function CanvaEditor({
                     ))
                   : null}
               </div>
+              {avisoCheia(p, i)}
               <div className="canva-sheet-actions">
                 <button type="button" className="canva-add-page" onClick={() => addPageAfter(i)}>
                   <Plus size={14} /> Nova página
@@ -1622,6 +1718,7 @@ export function CanvaEditor({
                           ))
                         : null}
                     </div>
+                    {avisoCheia(p, i)}
                     {pages.length > 1 ? (
                       <div className="canva-sheet-actions">
                         <button
@@ -3199,6 +3296,7 @@ function CanvasItem({
   return (
     <div
       ref={box}
+      data-bloco={block.id}
       className={cn(
         "canva-box",
         active && "is-active",

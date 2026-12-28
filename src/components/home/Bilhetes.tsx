@@ -161,7 +161,7 @@ export function bilhete(id: IdCapitulo, irPara: (id: IdCapitulo) => void): Bilhe
         selo: id,
         titulo: "Cada chegada é uma cena",
         texto: "O cavalo empina. O gato salta. A tartaruga estica o pescoço. Quem estiver com o link aberto vê a entrega acontecer.",
-        extra: <a className="bilhete-link" href="/acompanhar/demo?mensageiro=horse&chegou=1">Assistir a uma chegada</a>,
+        extra: <a className="bilhete-link" href="/acompanhar/demo?mensageiro=horse&chegou=1&assistir=1">Assistir a uma chegada</a>,
       };
     case "donkey":
       return { selo: id, titulo: "A resposta também viaja", texto: "Quem recebeu pode escrever de volta e escolher o próprio mensageiro. Aí é a sua vez de esperar." };

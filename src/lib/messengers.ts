@@ -231,7 +231,7 @@ export function estimateDelivery(opts: {
 }) {
   const m = getMessenger(opts.messengerId);
   const km = Math.max(1, haversineKm(opts.from, opts.to));
-  const hours = m.id === "plane" && km < 80 ? 0.35 : km / m.speedKmh;
+  const hours = km / m.speedKmh;
   return { km, hours, durationMs: hours * 60 * 60 * 1000 };
 }
 
@@ -243,11 +243,13 @@ export function demoDurationMs(speedKmh: number) {
   return Math.round((12 + t * 68) * 1000);
 }
 
+/** "25 min", "4 h 30", "3 dias": curto, como se fala. */
 export function formatEta(hours: number) {
-  if (hours < 1) return `${Math.max(5, Math.round(hours * 60))} min`;
-  if (hours < 24) return `${hours.toFixed(1).replace(".", ",")} h`;
-  const d = hours / 24;
-  return `${d.toFixed(1).replace(".", ",")} dias`;
+  const min = Math.max(1, Math.round(hours * 60));
+  if (min < 60) return `${min} min`;
+  if (min < 24 * 60) return `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`;
+  const d = Math.round(hours / 24);
+  return `${d} ${d === 1 ? "dia" : "dias"}`;
 }
 
 export const MESSENGER_CYCLE: MessengerId[] = MESSENGERS.map((m) => m.id);

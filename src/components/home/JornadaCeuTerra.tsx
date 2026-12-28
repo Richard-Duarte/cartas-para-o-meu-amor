@@ -5,7 +5,8 @@ import { MagneticButton } from "@/components/ui/MagneticButton";
 import { bilhete, Selo, type IdCapitulo } from "@/components/home/Bilhetes";
 import { CAPS, conduzJornada } from "@/components/home/conduz-jornada";
 import { CAUDA, TELAS } from "@/components/mundo/compasso.js";
-import { getMessenger } from "@/lib/messengers";
+import { formatMoney } from "@/lib/cart";
+import { getMessenger, MESSENGERS } from "@/lib/messengers";
 
 const foto = (id: string, em: "d" | "m") => `/jornada/${id}-${em}.webp`;
 const nomeParada = (id: IdCapitulo) => (id === "inicio" ? "Começo" : id === "fim" ? "Chegada" : getMessenger(id).name);
@@ -84,6 +85,7 @@ export function JornadaCeuTerra() {
                 <div className="abertura">
                   <h1>Carta para o meu amor</h1>
                   <p>Você escreve uma carta. Um bicho leva. Quem você ama acompanha no mapa até ela chegar.</p>
+                  <p className="abertura-preco">A partir de {formatMoney(Math.min(...MESSENGERS.map((m) => m.basePriceBrl)))}</p>
                   <div className="abertura-acoes">
                     <MagneticButton to="/escrever">Escrever minha carta</MagneticButton>
                     <a className="abertura-demo" href="/acompanhar/demo">Ver uma carta a caminho</a>

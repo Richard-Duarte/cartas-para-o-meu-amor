@@ -36,7 +36,9 @@ import {
   safeOrigin,
   type NoticeState,
 } from "@/lib/server/notices";
-import type { Geo } from "@/lib/messengers";
+import { haversineKm, type Geo } from "@/lib/messengers";
+import { essencia } from "@/lib/mesmo-pedido";
+import { enderecoCompleto, temConteudo, type LetterPage } from "@/lib/pages";
 import {
   COUPON_MESSAGES,
   normalizeCouponCode,
@@ -344,8 +346,24 @@ function anonymousAllowedOnServer() {
   return ANONYMOUS_MODE && has("EVOLUTION_API_URL") && has("EVOLUTION_API_KEY") && has("EVOLUTION_INSTANCE");
 }
 
+/** Nunca se cobra nem se envia folha em branco ou viagem sem endereço, venha de onde vier o pedido. */
+function exigeCartaCompleta(data: CheckoutInput) {
+  const le = <T,>(raw: string | undefined): T | null => {
+    try {
+      return JSON.parse(raw || "null") as T;
+    } catch {
+      return null;
+    }
+  };
+  const pages = le<LetterPage[]>(data.pagesJson);
+  if (!Array.isArray(pages) || !temConteudo(pages)) throw new Error("A carta está em branco. Escreva antes de enviar.");
+  if (data.anonymous || data.replyToLetterId) return;
+  if (!enderecoCompleto(le(data.fromAddressJson)) || !enderecoCompleto(le(data.toAddressJson))) throw new Error("Falta o endereço de saída ou de entrega.");
+}
+
 /** Confere, ANTES de cobrar, o que faria a carta ser recusada depois (resposta e data marcada). */
 export async function precheckLetter(sql: Awaited<ReturnType<typeof getSql>>, userId: string, data: CheckoutInput) {
+  exigeCartaCompleta(data);
   await ensureReplyColumns(sql);
   const anonymous = Boolean(data.anonymous);
   if (anonymous && !data.replyToLetterId && !anonymousAllowedOnServer()) {
@@ -555,7 +573,8 @@ export async function placeLetter(
   if (couponCode) {
     await sql`update coupons set uses = uses + 1 where upper(code) = ${couponCode}`;
   }
-  if (affiliateCode) {
+  // Comissão só de venda cobrada de verdade: teste e carta que saiu de graça não geram saldo para sacar.
+  if (affiliateCode && data.paidBrl > 0 && paymentsMode() === "mercadopago") {
     const ref = await sql<{ user_id: string }>`
       select user_id from profiles where affiliate_code = ${affiliateCode} limit 1
     `;
@@ -626,13 +645,14 @@ export const checkoutLetter = createServerFn({ method: "POST" })
     // Mesma pessoa, mesma tentativa, mesma carta = mesmo id: conexão que cai não vira carta em dobro.
     let letterId: string | undefined;
     if (data.sendKey) {
-      const bytes = new TextEncoder().encode([context.userId, data.sendKey, data.pagesJson, data.messengerId, data.toName].join("\n"));
+      const bytes = new TextEncoder().encode([context.userId, data.sendKey, essencia(data)].join("\n"));
       letterId = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].slice(0, 6).map((b) => b.toString(16).padStart(2, "0")).join("");
       const done = await sql<{ id: string }>`select id from letters where id = ${letterId} and user_id = ${context.userId} limit 1`;
       if (done.length) return placeLetter(sql, context.userId, data, { letterId });
     }
+    exigeCartaCompleta(data);
     await (await import("@/lib/server/midia.server")).conferirMidias(sql, context.userId, data);
-    if (paymentsMode() === "mercadopago") {
+    if (paymentsMode() !== "test") {
       // Pagamento real ligado: este atalho só serve para carrinho que sai grátis (cupom/crédito).
       const { serverCartTotal } = await import("@/lib/server/payments.server");
       const { total, creditBrl } = await serverCartTotal(sql, context.userId, data);
@@ -942,15 +962,20 @@ export const requestPayout = createServerFn({ method: "POST" })
     if (amount < MIN_PAYOUT_BRL) {
       return { ok: false as const, error: `O saque fica disponível a partir de R$ ${MIN_PAYOUT_BRL}.` };
     }
-    const id = crypto.randomUUID();
-    await sql`
-      update profiles set payable_brl = 0 where user_id = ${context.userId}
-    `;
-    await sql`
+    // Um comando só: dois pedidos juntos não sacam o mesmo saldo.
+    const saque = await sql<{ amount_brl: number }>`
+      with saldo as (
+        select user_id, payable_brl from profiles
+        where user_id = ${context.userId} and payable_brl >= ${MIN_PAYOUT_BRL} for update
+      ), zerado as (
+        update profiles p set payable_brl = 0 from saldo where p.user_id = saldo.user_id returning saldo.payable_brl
+      )
       insert into affiliate_payouts (id, user_id, amount_brl, pix_key, pix_kind, status)
-      values (${id}, ${context.userId}, ${amount}, ${data.pixKey}, ${data.pixKind}, 'pending')
+      select ${crypto.randomUUID()}, ${context.userId}, payable_brl, ${data.pixKey}, ${data.pixKind}, 'pending' from zerado
+      returning amount_brl
     `;
-    return { ok: true as const, amount };
+    if (!saque.length) return { ok: false as const, error: "Você já tem um saque em andamento." };
+    return { ok: true as const, amount: saque[0].amount_brl };
   });
 
 export const listPayouts = createServerFn({ method: "GET" }).handler(async () => {
@@ -1046,13 +1071,15 @@ type ParentRow = {
 
 /** A carta a responder, só se quem pede é quem recebeu. Fica no servidor. */
 async function replyParent(sql: Awaited<ReturnType<typeof getSql>>, letterId: string, userId: string) {
-  const rows = await sql<ParentRow & { recipient_user_id: string | null }>`
+  const rows = await sql<ParentRow & { recipient_user_id: string | null; arrive_at: string | null }>`
     select id, user_id, recipient_user_id, from_name, anonymous, from_address_json, from_geo_json,
-      to_address_json, to_geo_json, sender_email, sender_phone, thread_id
+      to_address_json, to_geo_json, sender_email, sender_phone, thread_id, arrive_at
     from letters where id = ${letterId} limit 1
   `;
   const row = rows[0];
   if (!row || row.recipient_user_id !== userId || row.user_id === userId) return null;
+  // Ainda lacrada: responder revelaria a rua e o número antes da hora.
+  if (letterSealed(row.arrive_at)) return null;
   // Carta de conta bloqueada está fora do ar: não dá para responder.
   if (await senderBlocked(sql, row.user_id)) return null;
   return row;
@@ -1082,6 +1109,23 @@ function coarseGeoJson(raw: string) {
   const g = parseGeo(raw);
   if (!g) return "";
   return JSON.stringify({ lat: Math.round(g.lat * 10) / 10, lng: Math.round(g.lng * 10) / 10 });
+}
+
+/**
+ * Perto (mesma cidade), os dois pontos arredondados caem juntos e a viagem viraria "0 m". Aí o destino vai
+ * para a distância verdadeira, numa direção sorteada pelo id: o mapa anda certo e o endereço segue protegido.
+ */
+function destinoAproximado(row: { id: string; from_geo_json: string; to_geo_json: string }) {
+  const a = parseGeo(row.from_geo_json);
+  const b = parseGeo(row.to_geo_json);
+  const perto = coarseGeoJson(row.to_geo_json);
+  if (!a || !b) return perto;
+  const km = Math.max(0.5, Math.round(haversineKm(a, b) * 2) / 2); // de meio em meio km: não serve para achar a casa
+  if (km > 60) return perto;
+  const o = JSON.parse(coarseGeoJson(row.from_geo_json)) as Geo;
+  const ang = ([...row.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7) * Math.PI) / 180;
+  const lat = o.lat + (Math.cos(ang) * km) / 111.2;
+  return JSON.stringify({ lat: +lat.toFixed(4), lng: +(o.lng + (Math.sin(ang) * km) / (111.2 * Math.cos((o.lat * Math.PI) / 180))).toFixed(4) });
 }
 
 function cityOnlyJson(raw: string) {
@@ -1151,8 +1195,11 @@ export function publicLetterRow(row: LetterRow, role: LetterRole, opts: { peek?:
     out.recipient_user_id = row.recipient_user_id ? "recipient" : null;
     out.recipient_phone = null;
     out.recipient_email = null;
+  }
+  // Quem abre o link primeiro vira destinatário: até a chegada, nem essa pessoa vê a rua e o número.
+  if (role === "viewer" || letterSealed(row.arrive_at)) {
     out.to_address_json = addressless ? "{}" : cityOnlyJson(row.to_address_json);
-    if (!addressless) out.to_geo_json = coarseGeoJson(row.to_geo_json);
+    if (!addressless) out.to_geo_json = destinoAproximado(row);
   }
   return out;
 }

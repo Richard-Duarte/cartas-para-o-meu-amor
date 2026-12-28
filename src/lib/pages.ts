@@ -145,6 +145,15 @@ export function lugarLivre(b: Pick<TextBlock, "x" | "y" | "w" | "h">, outros: Te
   return melhor;
 }
 
+/** Tem o que ler, ver ou ouvir? Um recado de voz, uma foto ou um carrossel já é carta. */
+export function temConteudo(pages: LetterPage[] | undefined) {
+  return Boolean(pages?.some((p) => p.blocks?.some((b) => (isText(b) ? b.text?.trim().length > 0 : isLive(b) || String(b.src ?? "").includes("midia")))));
+}
+
+export function enderecoCompleto(a: { pin?: unknown; cep?: string; city?: string; number?: string } | null | undefined) {
+  return Boolean(a && (a.pin || (a.cep?.trim() && a.city?.trim() && a.number?.trim())));
+}
+
 export function pagesPlainText(pages: LetterPage[]) {
   return pages
     .flatMap((p) => p.blocks.filter(isText).map((b) => b.text.trim()))

@@ -24,12 +24,17 @@ const avisos = [
   ["BETTER_AUTH_URL", 1, "sem ela ninguém entra na conta"],
   ["BETTER_AUTH_SECRET", 1, "sem ela as pessoas saem da conta sozinhas"],
   ["ADMIN_PASSWORD", 10, "com menos de 10 letras não vale, e o /admin pode abrir só com o Google de ADMIN_EMAILS"],
-  ["MERCADOPAGO_ACCESS_TOKEN", 1, "sem ela (e PAYMENTS_MODE=mercadopago) as cartas saem sem cobrar"],
+  ["MERCADOPAGO_ACCESS_TOKEN", 1, "com PAYMENTS_MODE=mercadopago e sem ela, ninguém consegue pagar"],
   ["VITE_MERCADOPAGO_PUBLIC_KEY", 1, "sem ela o pagamento com cartão não abre"],
 ];
 for (const [nome, letras, motivo] of avisos) {
   if (!tem(nome, letras)) console.warn(`[confere] aviso: o build não viu ${nome}: ${motivo}.`);
 }
+
+const modo = (process.env.PAYMENTS_MODE || "").trim().toLowerCase();
+if (!modo && (process.env.MERCADOPAGO_ACCESS_TOKEN || "").trim()) para(`Há chave do Mercado Pago, mas falta PAYMENTS_MODE. Use "mercadopago" (cobra) ou "test" (não cobra).`);
+else if (!modo) console.warn("[confere] ATENÇÃO: o build não viu PAYMENTS_MODE. Se ela não existir na Netlify, as cartas saem SEM COBRAR.");
+else if (modo !== "mercadopago" && modo !== "test") para(`PAYMENTS_MODE tem um valor desconhecido. Use "mercadopago" (cobra) ou "test" (não cobra).`);
 
 if (!tem("DATABASE_URL")) para("falta DATABASE_URL no build (na Netlify, a variável precisa valer também para Builds).");
 

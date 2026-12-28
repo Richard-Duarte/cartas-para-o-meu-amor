@@ -39,7 +39,7 @@ import { ensureDbReady, getPglite } from "../db";
 import { emailAndPasswordEnabled } from "./email-password";
 import { GATE_PROVIDER_ID, gateIdentitySessions } from "./gate-session.server";
 import { GROK_PROVIDERS } from "./providers";
-import { directSocialProviders, syncGooglePhoto } from "./direct-providers.server";
+import { directSocialProviders, soltaSenhaSemDono, syncGooglePhoto } from "./direct-providers.server";
 import { pgliteDialect } from "./pglite-dialect";
 import {
   GROK_ISSUER_DEFAULT,
@@ -222,6 +222,13 @@ export const auth = betterAuth({
 
   // Foto herdada do Google (não sobrescreve foto enviada em /conta). Nunca bloqueia o login.
   databaseHooks: {
+    account: {
+      create: {
+        before: async (conta) => {
+          if (conta.providerId !== "credential") await soltaSenhaSemDono(conta.userId);
+        },
+      },
+    },
     session: {
       create: {
         after: async (session) => {

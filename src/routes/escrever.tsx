@@ -46,16 +46,17 @@ import { limparMontagem, limparSom, midiasDaCarta, type Montagem, type Som } fro
 import { limparLocal } from "@/lib/midia-local";
 import { useEnvioDeMidias } from "@/lib/enviar-midia";
 import { useCurrentUserState } from "@/lib/auth/use-current-user";
-import { isLive, pagesPlainText } from "@/lib/pages";
+import { temConteudo } from "@/lib/pages";
 import { trackViewMessenger } from "@/lib/tracking";
 import { scrollToSection } from "@/lib/scroll-to-section";
 
-type WriteSearch = { papel?: string; ref?: string; anonimo?: string; passo?: number; ajustar?: string; voltar?: string; responder?: string; tutorial?: string };
+type WriteSearch = { papel?: string; bicho?: string; ref?: string; anonimo?: string; passo?: number; ajustar?: string; voltar?: string; responder?: string; tutorial?: string };
 
 export const Route = createFileRoute("/escrever")({
   component: WritePage,
   validateSearch: (s: Record<string, unknown>): WriteSearch => ({
     papel: typeof s.papel === "string" ? s.papel : undefined,
+    bicho: typeof s.bicho === "string" ? s.bicho : undefined,
     ref: typeof s.ref === "string" ? s.ref : undefined,
     anonimo: s.anonimo === "1" ? "1" : undefined,
     // "Ajustar" no carrinho: volta direto ao passo, com tudo preservado, e o
@@ -266,6 +267,8 @@ function WritePage() {
         setAffiliateCode(search.ref);
       }
       if (!draft && search.anonimo === "1" && ANONYMOUS_MODE) setAnonymous(true);
+      const bicho = MESSENGERS.find((m) => m.id === search.bicho);
+      if (bicho) setMessengerId(bicho.id);
       setReady(true);
     };
     // Com o catálogo na mão a tela já nasce pronta; só o primeiro carregamento espera a rede.
@@ -342,7 +345,7 @@ function WritePage() {
   const fromRef = useRef<HTMLDivElement>(null);
   const envioRef = useRef<HTMLDivElement>(null);
   // Um recado de voz ou um carrossel já é carta, mesmo sem texto.
-  const canWrite = pagesPlainText(pages).length > 1 || pages.some((p) => p.blocks.some(isLive));
+  const canWrite = temConteudo(pages);
   const canNames = fromName.trim().length > 1 && toName.trim().length > 1;
   // Resposta com endereço: só "De onde sai" é digitado; o destino fica no servidor.
   const canAddress = addressless
@@ -715,7 +718,7 @@ function WritePage() {
               <>
                 <div>
                   <p className="text-sm uppercase tracking-widest text-muted">Mensageiro</p>
-                  <h2 className="mt-1 font-display text-3xl">Quem atravessa a cidade.</h2>
+                  <h2 className="mt-1 font-display text-3xl">Quem leva a sua carta.</h2>
                 </div>
                 {/* Aqui aparece só mensageiro, preço e ritmo: o tempo de chegada aparece
                     apenas no passo do endereço (depende da rota, do pino e do horário marcado). */}
@@ -867,7 +870,7 @@ function WritePage() {
           <ChevronLeft size={22} />
         </button>
         <div className="app-actionbar-sum">
-          <span>{step <= 4 ? "Até aqui" : step === 5 ? chosen.name : canDeliver ? "Total" : faltaNumero ? "Falta o número" : canAddress ? "Falta a data" : "Falta o endereço"}</span>
+          <span>{step <= 5 ? `Com ${chosen.name}` : canDeliver ? "Total" : faltaNumero ? "Falta o número" : canAddress ? "Falta a data" : "Falta o endereço"}</span>
           <strong>
             <Valor texto={formatBrl(cart.total)} />
           </strong>

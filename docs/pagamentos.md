@@ -3,8 +3,10 @@
 **Por que Payment Brick:** o PIX e o cartão ficam dentro do `/pagar`, sem redirecionamento, com cara de app no celular. O Brick só tokeniza o cartão (a parte PCI fica com o MP); quem cria o pagamento, com o valor **calculado no servidor**, é o nosso backend.
 
 ## Modo
-- `PAYMENTS_MODE=test` (ou vazio): o fluxo antigo, sem cobrança.
+- `PAYMENTS_MODE=test` (ou vazio e sem a chave do Mercado Pago): o fluxo antigo, sem cobrança.
 - `PAYMENTS_MODE=mercadopago` + `MERCADOPAGO_ACCESS_TOKEN`: PIX e cartão reais para todo mundo.
+- `PAYMENTS_MODE=mercadopago` sem a chave, com outro nome, ou a chave sem `PAYMENTS_MODE`: ninguém consegue pagar e nenhuma carta sai de graça.
+- Resposta do Mercado Pago perdida: o pedido fica como `desconhecido`, e a próxima tentativa procura a cobrança antes de criar outra.
 - `PAYMENT_BYPASS_EMAILS=voce@exemplo.com`: só essas contas veem "Avançar sem pagamento (teste)".
   - O servidor confere o e-mail do usuário logado e só libera se o e-mail for verificado ou vier de login Google/X, para ninguém criar uma conta com e-mail/senha usando o e-mail do dono.
   - O `checkoutLetter` confere o e-mail da sessão **no servidor**. Os demais recebem "Pagamento necessário".

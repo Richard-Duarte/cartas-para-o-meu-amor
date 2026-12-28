@@ -63,3 +63,9 @@
 @media (max-width: 860px) {
   .canva-search, .canva-picker .canva-search, .canva-chips button { min-height: 2.75rem; }
 }
+
+/* folha cheia: aviso com a saída ao lado */
+.canva-cheia, .canva-cheia + .canva-sheet-actions { position: relative; z-index: 6; }
+.canva-cheia { display: grid; gap: 0.5rem; justify-items: center; margin: 0.75rem auto 0; padding: 0.75rem 1rem; max-width: 24rem; border-radius: 0.9rem; background: #fff; color: var(--color-ink); text-align: center; font: 0.92rem/1.4 var(--font-sans); box-shadow: 0 6px 20px rgb(74 42 38 / 0.14); }
+.canva-cheia p { margin: 0; }
+.canva-cheia button { min-height: 2.75rem; padding: 0 1.1rem; border-radius: 999px; background: #b8324f; color: #fff; font-weight: 600; }

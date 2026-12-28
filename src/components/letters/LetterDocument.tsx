@@ -9,7 +9,7 @@ import { realEffect } from "@/lib/envelopes";
 import { ensureLetterFonts } from "@/lib/letter-fonts";
 import { getDesign, type DesignId } from "@/lib/designs";
 import { downloadLetterPng } from "@/lib/download-letter";
-import { blockFontSize, fitMaxWidth, isLive, type LetterPage } from "@/lib/pages";
+import { blockFontSize, fitMaxWidth, isLive, pagesPlainText, type LetterPage } from "@/lib/pages";
 import { cn } from "@/lib/utils";
 import "./folha-escrita.css";
 
@@ -212,22 +212,19 @@ export function LetterDocument({
             </div>
           </article>
         ))}
-        {pages?.length ? (
+        {pages?.length && !jaAssinada(pages, from) ? (
           <p className="letter-assina">
-            Com todo o carinho,
-            <br />
             <em>{from}</em>
           </p>
         ) : null}
       </div>
-      {date && pages?.length ? <p className="letter-legenda">{date}</p> : null}
       {montage ? (
         <Suspense fallback={null}>
           <MontagemNaCarta montagem={montage} nomes={{ de: from, para: to }} podeBaixar={allowDownload} />
         </Suspense>
       ) : null}
       {effect && effectOn ? (
-        <div className="letter-effect-bar" data-letter-ui="effect">
+        <div className={fx.done ? "letter-effect-bar is-fim" : "letter-effect-bar"} data-letter-ui="effect">
           {fx.done ? (
             <button type="button" onClick={fx.replay}>
               Ver a abertura de novo
@@ -274,6 +271,13 @@ export function LetterDocument({
  * Efeito de abertura, página por página, quando cada uma entra na tela. Quem pede menos
  * movimento vê a carta direto. Se algo falhar, a carta aparece inteira.
  */
+/** Quem já assinou no fim do texto não ganha uma segunda assinatura. */
+function jaAssinada(pages: LetterPage[], nome: string) {
+  const fim = pagesPlainText(pages).trim().slice(-80).toLocaleLowerCase("pt-BR");
+  const primeiro = nome.trim().split(/\s+/)[0]?.toLocaleLowerCase("pt-BR") ?? "";
+  return primeiro.length > 1 && fim.split(/[^\p{L}]+/u).slice(-6).includes(primeiro);
+}
+
 type Run = { pular: () => unknown };
 function useLetterEffect(
   pack: React.RefObject<HTMLDivElement | null>,

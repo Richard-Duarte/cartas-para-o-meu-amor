@@ -85,13 +85,13 @@ async function cacheFirst(request) {
 
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(STATIC);
-  const hit = await cache.match(request);
+  const hit = (await cache.match(request)) || (await caches.match(request)); // o ícone da tela sem conexão fica em SHELL
   const network = fetch(request)
     .then((res) => {
       if (res.ok && res.type === "basic") cache.put(request, res.clone());
       return res;
     })
-    .catch(() => hit);
+    .catch(() => hit || Response.error());
   return hit || network;
 }
 

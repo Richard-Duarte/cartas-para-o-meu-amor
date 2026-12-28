@@ -9,7 +9,6 @@
 <style>
   html,body{margin:0;min-height:100%;background:#F6EDE4;color:#1A1410;font-family:Figtree,system-ui,-apple-system,sans-serif}
   main{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem 1.4rem;box-sizing:border-box}
-  img{width:96px;height:96px;border-radius:22px}
   h1{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:500;font-size:2.2rem;line-height:1.1;margin:1.2rem 0 .6rem}
   p{color:#6B5B52;max-width:22rem;line-height:1.55;margin:0 auto}
   button{margin-top:1.6rem;min-height:3rem;border:0;border-radius:999px;background:#E85A7A;color:#FBF6F0;padding:0 1.6rem;font:inherit;font-weight:600;box-shadow:0 14px 30px rgb(232 90 122/.28)}
@@ -17,11 +16,18 @@
 </head>
 <body>
 <main>
-  <img src="/icons/icon-192-v2.png" alt="">
+  <svg viewBox="0 0 96 96" width="96" height="96" aria-hidden="true"><rect x="8" y="20" width="80" height="58" rx="7" fill="#fffaf3" stroke="#1a1410" stroke-width="3.5"/><path d="M10 24l31 27a11 11 0 0 0 14 0l31-27M11 75l25-24M85 75L60 51" fill="none" stroke="#1a1410" stroke-width="3" stroke-linecap="round"/><circle cx="48" cy="50" r="15" fill="#fffaf3" stroke="#c9a59a" stroke-width="2"/><path d="M48 59c-7-5-10-8.500-10-12.500a5.300 5.300 0 0 1 10-2.600 5.300 5.300 0 0 1 10 2.600c0 4-3 7.500-10 12.500z" fill="#E85A7A" stroke="#1a1410" stroke-width="2" stroke-linejoin="round"/></svg>
   <h1>Sem conexão por aqui.</h1>
-  <p>O mensageiro espera o sinal voltar. Assim que a internet voltar, a sua carta continua de onde parou.</p>
+  <p>Não conseguimos falar com o site. Confira a sua internet: assim que o sinal voltar, esta página abre sozinha.</p>
   <button type="button" onclick="location.reload()">Tentar de novo</button>
 </main>
-<script>addEventListener("online",()=>location.reload())</script>
+<script>
+  // O sinal pode voltar sem aviso do aparelho (ou era o site que estava fora): pergunta de tempos em tempos.
+  var tenta = function () {
+    fetch("/robots.txt", { cache: "no-store" }).then(function (r) { if (r.ok) location.reload(); }).catch(function () {});
+  };
+  addEventListener("online", tenta);
+  if (location.pathname !== "/offline.html") setInterval(tenta, 5000);
+</script>
 </body>
 </html>

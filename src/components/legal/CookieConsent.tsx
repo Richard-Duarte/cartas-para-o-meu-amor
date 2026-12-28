@@ -24,7 +24,15 @@ export function CookieConsent() {
   }, [view]);
   useEffect(() => {
     document.body.classList.toggle("has-consent", shown);
-    return () => document.body.classList.remove("has-consent");
+    const el = boxRef.current;
+    const mede = () => el && document.body.style.setProperty("--consent-space", `${Math.round(window.innerHeight - el.getBoundingClientRect().top)}px`);
+    const ro = shown && el ? new ResizeObserver(mede) : null;
+    if (el) ro?.observe(el);
+    return () => {
+      ro?.disconnect();
+      document.body.classList.remove("has-consent");
+      document.body.style.removeProperty("--consent-space");
+    };
   }, [shown]);
 
   if (!shown) return null;

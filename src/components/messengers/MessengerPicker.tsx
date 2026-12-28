@@ -4,6 +4,8 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useRef, useState } from "react";
 import { getScheduleFee } from "@/lib/delivery";
 import {
+  formatEta,
+  haversineKm,
   MESSENGERS,
   maxSpeedLabel,
   messengerPhoto,
@@ -13,6 +15,8 @@ import {
 } from "@/lib/messengers";
 import { cn } from "@/lib/utils";
 
+const SAO_PAULO = { lat: -23.55, lng: -46.63 };
+const RIO = { lat: -22.91, lng: -43.2 };
 const ease = [0.22, 1, 0.36, 1] as const;
 
 type Props = {
@@ -215,6 +219,7 @@ export function MessengerPicker({
                   {scheduled ? ` + ${fee}` : ""}
                   {` · ${maxSpeedLabel(m.id)}`}
                 </span>
+                {!hasEta ? <span className="messenger-picker-eta">São Paulo–Rio em {formatEta(haversineKm(SAO_PAULO, RIO) / m.speedKmh)}</span> : null}
                 {eta ? (
                   <span className={cn("messenger-picker-eta", !fits && "is-off")}>
                     {fits && etaApproximate ? `≈ ${eta}` : eta}

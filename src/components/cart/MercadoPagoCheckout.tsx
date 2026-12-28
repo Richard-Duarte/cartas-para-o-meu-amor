@@ -151,7 +151,7 @@ export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid
         if (r.status === "approved") return handlers.current.onPaid(r);
         if (r.status === "rejected") {
           setPix(null);
-          setError("O PIX expirou ou foi cancelado. Gere outro.");
+          setError(pix.qrCode ? "O PIX expirou ou foi cancelado. Gere outro." : "O pagamento não foi aprovado. Tente outro cartão ou PIX.");
           return;
         }
       } catch {
@@ -190,7 +190,7 @@ export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid
           <button type="button" className="pay-ghost" onClick={() => void copy()}>
             {copied ? "Código copiado" : "Copiar código PIX"}
           </button>
-          <p className="pay-note">Aguardando o pagamento… a carta sai assim que o banco confirmar.</p>
+          <p className="pay-note">{pix.qrCode ? "Aguardando o pagamento…" : "O banco está analisando o cartão. Não precisa pagar de novo:"} a carta sai assim que o banco confirmar.</p>
         </div>
       ) : (
         <>

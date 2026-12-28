@@ -2,7 +2,7 @@ import { emptyAddress, type Address } from "./address";
 import { extraPrice, getExtra, type ExtrasChoice } from "./envelopes";
 import { getDesign, type DesignId } from "./designs";
 import { duracaoDoTrecho, extrasDaCarta, type Montagem, type Som } from "./midia";
-import { newPage, type LetterPage } from "./pages";
+import { enderecoCompleto, newPage, temConteudo, type LetterPage } from "./pages";
 import { capaDaTrilha } from "./trilhas";
 import { couponCut, roundBrl, SECOND_SEND_RULE } from "./coupon-rules";
 import { getAnonymousFee, getScheduleFee } from "./delivery";
@@ -67,6 +67,14 @@ export type ReplyContext = {
 export function draftAddressless(d: Pick<LetterDraft, "anonymous" | "replyTo">) {
   // Anônima ⇔ sem endereço. Não existe "sem endereço com nome".
   return Boolean(d.anonymous || d.replyTo?.anonymous);
+}
+
+/** O que ainda falta para a carta poder ser paga: nunca se cobra por folha em branco ou viagem sem endereço. */
+export function faltaNaCarta(d: Pick<LetterDraft, "pages" | "anonymous" | "replyTo" | "fromAddress" | "toAddress">): { passo: number; titulo: string; texto: string } | null {
+  if (!temConteudo(d.pages)) return { passo: 2, titulo: "A folha está em branco", texto: "Escreva a carta para poder enviar." };
+  if (draftAddressless(d) || d.replyTo) return null;
+  if (!enderecoCompleto(d.fromAddress) || !enderecoCompleto(d.toAddress)) return { passo: 6, titulo: "Falta o endereço", texto: "Diga de onde a carta sai e onde ela chega para calcular a viagem." };
+  return null;
 }
 
 const DRAFT_KEY = "cartas-para-o-meu-amor:draft:v2";
@@ -183,7 +191,7 @@ export function buildCart(
     }
     const vozes = (pages ?? []).reduce((n, p) => n + p.blocks.filter((b) => b.kind === "voz" && b.voz).length, 0);
     if (vozes) {
-      lines.push({ id: "voz", kind: "paper", title: "Recado de voz", detail: vozes > 1 ? `${vozes} recados gravados na folha.` : "A sua voz, num toque no lacre.", priceBrl: 0, image: "/surpresas/voz.webp" });
+      lines.push({ id: "voz", kind: "paper", title: "Recado de voz", detail: vozes > 1 ? `${vozes} recados gravados na folha.` : "A sua voz, gravada na folha.", priceBrl: 0, image: "/surpresas/voz.webp" });
     }
     if (music) {
       const x = getExtra("musica", has.musicId);

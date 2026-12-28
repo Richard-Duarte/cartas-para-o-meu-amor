@@ -1,11 +1,14 @@
 /**
  * Modo de pagamento (só no servidor). `PAYMENTS_MODE=mercadopago` + `MERCADOPAGO_ACCESS_TOKEN` liga o
- * Mercado Pago; qualquer outra coisa (inclusive vazio) = modo de teste atual. Merge sem credenciais = nada muda.
+ * Mercado Pago. `test`, ou vazio e sem chave = modo de teste (nada é cobrado). Qualquer outro caso (chave faltando, nome errado,
+ * chave presente sem o modo)
+ * é "off": ninguém paga e nenhuma carta sai de graça por engano.
  */
-export function paymentsMode(): "test" | "mercadopago" {
+export function paymentsMode(): "test" | "mercadopago" | "off" {
   const mode = (process.env.PAYMENTS_MODE || "").trim().toLowerCase();
   const token = (process.env.MERCADOPAGO_ACCESS_TOKEN || "").trim();
-  return mode === "mercadopago" && token ? "mercadopago" : "test";
+  if (mode === "test" || (!mode && !token)) return "test";
+  return mode === "mercadopago" && token ? "mercadopago" : "off";
 }
 
 /** Contas que podem enviar sem pagar (teste do dono). `PAYMENT_BYPASS_EMAILS=a@x.com,b@y.com`. */

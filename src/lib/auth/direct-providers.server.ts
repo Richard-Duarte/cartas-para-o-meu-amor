@@ -37,6 +37,21 @@ function googlePicture(idToken: string | null | undefined): string | null {
 }
 
 /**
+ * O cadastro com senha não confere o e-mail: alguém pode criar a conta com o e-mail de outra pessoa e esperar. Quando
+ * a dona do e-mail entra com o Google (que confere), a senha antiga e as sessões abertas com ela deixam de valer.
+ * Quem criou a própria senha pode fazer outra em "esqueci a senha".
+ */
+export async function soltaSenhaSemDono(userId: string) {
+  const { getSql } = await import("../db");
+  const sql = await getSql();
+  const tirada = await sql<{ id: string }>`
+    delete from "account" where "userId" = ${userId} and "providerId" = 'credential'
+      and exists (select 1 from "user" u where u.id = ${userId} and not coalesce(u."emailVerified", false))
+    returning id`;
+  if (tirada.length) await sql`delete from "session" where "userId" = ${userId}`;
+}
+
+/**
  * Depois de cada login: se o usuário tem conta Google, usa a foto do Google como `user.image`,
  * a menos que ele tenha subido uma foto própria (data: URL, salva em /conta).
  */

@@ -6,6 +6,7 @@ import { formatMoney } from "@/lib/cart";
 import { MESSENGERS, maxSpeedLabel, messengerPortrait } from "@/lib/messengers";
 
 function TiltCard({
+  id,
   name,
   tagline,
   flavor,
@@ -13,6 +14,7 @@ function TiltCard({
   speed,
   src,
 }: {
+  id: string;
   name: string;
   tagline: string;
   flavor: string;
@@ -41,6 +43,7 @@ function TiltCard({
     <Link
       ref={ref}
       to="/escrever"
+      search={{ bicho: id }}
       draggable={false}
       onMouseMove={onMove}
       onMouseLeave={onLeave}
@@ -286,6 +289,7 @@ export function MessengerShowcase() {
               inert={clone || undefined}
             >
               <TiltCard
+                id={m.id}
                 name={m.name}
                 tagline={m.tagline}
                 flavor={m.flavor}

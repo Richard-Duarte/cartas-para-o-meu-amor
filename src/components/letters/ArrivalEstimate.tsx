@@ -61,7 +61,7 @@ export function ArrivalEstimate({ status, from, to, messengerId, onMessenger, sc
             ? "Calculando a rota entre os dois endereços…"
             : status === "error"
               ? "Não deu para calcular a rota agora. Confira o endereço ou tente de novo em instantes."
-              : "Preencha origem e destino (CEP e cidade) para ver quando a carta chega."}
+              : "Complete os dois endereços, com o número, para ver quando a carta chega."}
         </p>
       </section>
     );

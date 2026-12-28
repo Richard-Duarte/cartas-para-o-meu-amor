@@ -6,8 +6,9 @@
  * resposta imediata (cartão), pela consulta de status (PIX) ou pelo webhook. Tudo idempotente: o id
  * da carta é reservado no intent e `placeLetter` usa `on conflict do nothing`.
  *
- * Desligado (modo teste) sem `PAYMENTS_MODE=mercadopago` + `MERCADOPAGO_ACCESS_TOKEN`.
+ * Só liga com `PAYMENTS_MODE=mercadopago` + `MERCADOPAGO_ACCESS_TOKEN` (ver payments-mode.ts).
  */
+import { pedidoIgual } from "@/lib/mesmo-pedido";
 import { getSql } from "@/lib/db";
 import { env } from "@/lib/env.server";
 import { canBypassPayment, paymentsMode } from "@/lib/payments-mode";
@@ -19,7 +20,7 @@ import { couponCut } from "@/lib/coupon-rules";
 import { ANONYMOUS_FEE_BRL, SCHEDULE_FEE_BRL } from "@/lib/delivery";
 import { extrasTotal, parseExtraPrices, type ExtraPrices } from "@/lib/envelopes";
 import { builtInPaper } from "@/lib/designs";
-import type { PaidResult } from "@/lib/payments-types";
+import type { PaidResult, StartResult } from "@/lib/payments-types";
 
 type Sql = Awaited<ReturnType<typeof getSql>>;
 
@@ -96,7 +97,7 @@ async function heldCredit(sql: Sql, userId: string) {
   const r = await sql<{ held: number }>`
     select coalesce(sum(ceil(credit_brl)), 0)::int as held from payment_intents
     where user_id = ${userId} and credit_brl > 0 and placed_at is null
-      and status in ('created', 'pending', 'in_process', 'authorized') and created_at > now() - interval '35 minutes'
+      and status in ('created', 'desconhecido', 'pending', 'in_process', 'authorized') and created_at > now() - interval '35 minutes'
   `;
   return Number(r[0]?.held ?? 0);
 }
@@ -147,6 +148,7 @@ export async function mp<T>(path: string, init: RequestInit & { idempotencyKey?:
   const token = env("MERCADOPAGO_ACCESS_TOKEN");
   if (!token) throw new Error("Mercado Pago sem credencial.");
   const res = await fetch(`${MP_API}${path}`, {
+    signal: AbortSignal.timeout(20_000),
     ...init,
     headers: {
       Authorization: `Bearer ${token}`,
@@ -161,6 +163,103 @@ export async function mp<T>(path: string, init: RequestInit & { idempotencyKey?:
     throw new Error(`mp-${res.status}${/Payer email forbidden|"code":\s*4390/.test(text) ? ":payer-email" : ""}`);
   }
   return JSON.parse(text) as T;
+}
+
+/** Sem resposta, prazo estourado ou erro do lado de lá: a cobrança pode ter acontecido. Só um 4xx garante que não. */
+export const respostaIncerta = (err: unknown) => !(err instanceof Error && /^mp-4(?!08)\d\d/.test(err.message));
+
+export const ESPERE_CONFIRMAR =
+  "Ainda não sabemos se o pagamento passou. Espere um minuto e toque em pagar de novo: vamos conferir antes, para não cobrar em dobro.";
+
+/** Procura no Mercado Pago a cobrança de um pedido cuja resposta se perdeu. */
+export async function procuraPagamento(intentId: string): Promise<MpPayment | null> {
+  const r = await mp<{ results?: MpPayment[] }>(
+    `/v1/payments/search?external_reference=${encodeURIComponent(intentId)}&sort=date_created&criteria=desc`,
+  );
+  const deste = (r.results ?? []).filter((p) => p.external_reference === intentId);
+  return deste.find((p) => p.status === "approved") ?? deste[0] ?? null;
+}
+
+type Pedido = Pick<CheckoutInput, "sendKey" | "pagesJson" | "messengerId" | "toName" | "paidBrl">;
+/** Pode ser a mesma carta (mesma tentativa ou mesmo texto). Se é igual em tudo, quem diz é `pedidoIgual`. */
+const mesmaCarta = (a: Pedido, b: Pedido) =>
+  Boolean(a.sendKey && a.sendKey === b.sendKey) || (a.pagesJson === b.pagesJson && a.messengerId === b.messengerId && a.toName === b.toName);
+export const JA_PAGA =
+  "O pagamento já tinha sido aprovado, e a carta saiu com os dados de antes da mudança. Ela está em Acompanhar. Para mandar outra, toque em pagar de novo.";
+
+export function pendente(intentId: string, pay: MpPayment): Extract<StartResult, { status: "pending" }> {
+  const tx = pay.point_of_interaction?.transaction_data;
+  return {
+    status: "pending",
+    intentId,
+    qrCode: tx?.qr_code,
+    qrCodeBase64: tx?.qr_code_base64,
+    ticketUrl: tx?.ticket_url,
+    expiresAt: pay.date_of_expiration,
+  };
+}
+export const emAberto = (status: string) => ["pending", "in_process", "authorized"].includes(status);
+
+/**
+ * Antes de cobrar: esta mesma carta já tem uma cobrança paga, em aberto ou sem resposta? Devolve a que já existe
+ * em vez de criar outra. Sem certeza, pede para esperar.
+ */
+export async function pedidoAnterior(sql: Sql, userId: string, checkout: Pedido, method: "pix" | "card"): Promise<StartResult | null> {
+  const recentes = await sql<IntentRow & { idade: number }>`
+    select *, extract(epoch from now() - created_at)::float as idade from payment_intents
+    where user_id = ${userId} and created_at > now() - interval '35 minutes'
+      and status in ('created', 'desconhecido', 'pending', 'in_process', 'authorized', 'approved')
+    order by created_at desc limit 12
+  `;
+  for (const i of recentes) {
+    const pedido = JSON.parse(i.payload_json) as Pedido;
+    if (!mesmaCarta(pedido, checkout)) continue;
+    // Já saiu: só é a mesma tentativa com a mesma chave (mandar duas cartas iguais de propósito pode).
+    if (i.placed_at && (!checkout.sendKey || pedido.sendKey !== checkout.sendKey)) continue;
+    let pay: MpPayment | null;
+    try {
+      pay = i.mp_payment_id ? await mp<MpPayment>(`/v1/payments/${encodeURIComponent(i.mp_payment_id)}`) : await procuraPagamento(i.id);
+    } catch {
+      throw new Error(ESPERE_CONFIRMAR);
+    }
+    if (!pay) {
+      if (Number(i.idade) < 60) throw new Error(ESPERE_CONFIRMAR);
+      await sql`update payment_intents set status = 'error', updated_at = now() where id = ${i.id} and mp_payment_id is null`;
+      continue;
+    }
+    const pago = await applyPayment(sql, i, pay);
+    const igual = pedidoIgual(pedido, checkout);
+    if (pago && !igual) throw new Error(JA_PAGA);
+    if (pago) return pago;
+    if (!emAberto(pay.status)) continue;
+    if (i.method !== "pix") {
+      // cartão em análise: não dá para cobrar de novo nem trocar os dados no meio
+      if (!igual) throw new Error("O cartão ainda está em análise com os dados de antes da mudança. Espere a resposta do pagamento.");
+      return pendente(i.id, pay);
+    }
+    if (igual && method === "pix" && Math.abs(Number(i.amount_brl) - checkout.paidBrl) < 0.01) return pendente(i.id, pay);
+    // Trocou o PIX pelo cartão, ou mudou o valor, o endereço ou a carta: o código antigo deixa de valer.
+    try {
+      const fim = await mp<MpPayment>(`/v1/payments/${encodeURIComponent(String(pay.id))}`, { method: "PUT", body: JSON.stringify({ status: "cancelled" }), idempotencyKey: `cancel-${i.id}` });
+      const pagoAgora = await applyPayment(sql, i, fim);
+      if (pagoAgora && !igual) throw new Error(JA_PAGA);
+      if (pagoAgora) return pagoAgora;
+    } catch (err) {
+      if (err instanceof Error && err.message === JA_PAGA) throw err;
+      throw new Error(ESPERE_CONFIRMAR); // pode ter acabado de ser pago
+    }
+  }
+  return null;
+}
+
+/** Dois toques ao mesmo tempo: só o pedido que entrou primeiro segue. */
+export async function temPedidoGemeo(sql: Sql, userId: string, intentId: string, checkout: Pedido) {
+  const outros = await sql<{ payload_json: string }>`
+    select o.payload_json from payment_intents o join payment_intents eu on eu.id = ${intentId}
+    where o.user_id = ${userId} and o.id <> eu.id and o.status in ('created', 'desconhecido')
+      and o.created_at > now() - interval '60 seconds' and (o.created_at, o.id) < (eu.created_at, eu.id)
+  `;
+  return outros.some((o) => mesmaCarta(JSON.parse(o.payload_json) as Pedido, checkout));
 }
 
 export type IntentRow = {

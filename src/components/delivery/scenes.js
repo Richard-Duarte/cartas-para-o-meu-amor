@@ -579,6 +579,7 @@ export function buildScene(id, _kit, hgt) {
     S.sky = ['#79b7de', '#f3f0d8', '#d8dfc6']; S.fog = [0xe9ecd6, 7, 34]; const P = enquadra([1.04, 0.56, 1.8], [0, 0.15, 0]), focos = [P(-0.62, -0.5), P(-0.85, 0.3), P(-0.5, 0.95)];
     add(groundMesh(-0.035, 40, grassTex(), 3.5)); add(water(1.13, -0.02, { ceu: S.sky, beira: true }), 1.15, 0, -0.55); S.praias = [[1.15, -0.55, 1.1]];
     const lg = lathe([[0.001, 0], [0.36, 0], [0.4, -0.006], [0.425, -0.022], [0.43, -0.05]].reverse(), 56), lp = lg.attributes.position; for (let i = 0; i < lp.count; i++) { const k = 1 + 0.09 * vnoise(lp.getX(i) * 5, 3, lp.getZ(i) * 5); lp.setX(i, lp.getX(i) * k); lp.setZ(i, lp.getZ(i) * k); } lg.computeVertexNormals(); const stone = shade(new THREE.Mesh(paint(lg, '#cfc4b0', { dark: 0.8, jitter: 0.08, noise: 9 }), clay(0xffffff, { vc: true, rough: 0.9, side: THREE.DoubleSide }))); add(stone); S.stone = stone; S.stoneTop = 0.0;
+    { const l = stone.clone(); l.scale.set(0.95, 1, 0.92); l.rotation.y = 2.1; add(l, 0.03, -0.002, -0.74); } // a laje de trás: a tartaruga já entra pisando em pedra
     for (let i = 0; i < 16; i++) { const a = (i / 16) * 6.3; add(rock(R(0.07, 0.13)), 1.15 + Math.cos(a) * 1.12, -0.04, -0.55 + Math.sin(a) * 1.12); }
     add(lily(0.09), 1.3, -0.012, -0.4); add(lily(0.12), 0.9, -0.012, -0.9); add(lotus(), 0.9, -0.012, -0.9);
     add(reeds(18, 4.6, 5.6, 1.0, 1.2, -0.03), 1.15, 0, -0.55);

@@ -60,7 +60,7 @@ export function criarPalcoEnvelope({ $, renderer, tween, reduced, vivo, options,
   function abreFolha(doEnvelope) { const o = camada(); if (!o) return; sobe(o); if (doEnvelope) alvo(); requestAnimationFrame(() => { o.classList.add('open'); o.setAttribute('aria-hidden', 'false'); options.onOpened && options.onOpened(); }); $('envHint').textContent = 'Toque na carta para ler de novo'; }
   const dica = () => options.hint || 'Toque no selo para abrir';
 
-  /** Com a folha para fora o conjunto fica mais alto: encolhe e desce para caber inteiro no cartão. */
+  /** Com a aba aberta e a folha para fora o conjunto fica mais alto: encolhe e desce para caber inteiro no cartão. */
   const recua = (k) => { const s = 1 - 0.28 * k; env.scale.setScalar(s); env.position.y = -0.42 * k; };
   function abre() {
     // Tocou antes de a folha ficar pronta: espera um instante, para nunca sair um papel errado.
@@ -68,15 +68,15 @@ export function criarPalcoEnvelope({ $, renderer, tween, reduced, vivo, options,
     if (estado !== 'closed') return; estado = 'opening'; $('envHint').textContent = 'Abrindo…'; const y0 = FOLHA_Y();
     tween(220, (k, u) => (flutua = 1 - u));
     tween(280, (k, u) => E.selo(easeOutBack(u)), () => tween(520, (k, u) => E.selo(1 + easeOutCubic(u)), () => { E.selo(2);
-      tween(1000, (k, u) => E.aba(easeInOut(u)), () => tween(1050, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * easeInOut(u); recua(easeInOut(u)); }, () =>
+      tween(1000, (k, u) => { E.aba(easeInOut(u)); recua(0.7 * easeInOut(u)); }, () => tween(1050, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * easeInOut(u); recua(0.7 + 0.3 * easeInOut(u)); }, () =>
         tween(480, (k, u) => { const e = easeOutCubic(u); folha.position.z = FOLHA_Z + e * 0.9; folha.rotation.x = -0.15 * e; }, () => { estado = 'open'; if (options.semCamada) { options.onOpened && options.onOpened(); } else abreFolha(true); }))); }));
   }
   function guarda() {
     if (estado !== 'open') return; estado = 'closing'; $('envHint').textContent = 'Guardando…'; if (options.paintSheet) pintaFolha(); // depois do efeito, a folha guardada já é a escrita
    
     tween(450, (k, u) => { const e = 1 - easeInOut(u); folha.position.z = FOLHA_Z + e * 0.9; folha.rotation.x = -0.15 * e; }, () =>
-      tween(950, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * (1 - easeInOut(u)); recua(1 - easeInOut(u)); }, () =>
-        tween(1000, (k, u) => E.aba(1 - easeInOut(u)), () => { E.aba(0);
+      tween(950, (k, u) => { folha.position.y = FOLHA_Y() + SOBE() * (1 - easeInOut(u)); recua(1 - 0.3 * easeInOut(u)); }, () =>
+        tween(1000, (k, u) => { E.aba(1 - easeInOut(u)); recua(0.7 * (1 - easeInOut(u))); }, () => { E.aba(0); recua(0);
           tween(460, (k, u) => E.carimba(easeOutBack(u) * (1 + 0.12 * Math.sin(Math.PI * u))), () => { E.carimba(1); tween(400, (k, u) => (flutua = u)); estado = 'closed'; $('envHint').textContent = dica(); aoFechar && aoFechar(); }); })));
   }
   function fechaFolha() { const o = camada(); if (!o || !o.classList.contains('open')) return false; alvo(); o.classList.remove('open'); desce(o); o.setAttribute('aria-hidden', 'true'); options.onSheetClosed && options.onSheetClosed(); tween(reduced ? 1 : 620, () => {}, guarda); return true; }

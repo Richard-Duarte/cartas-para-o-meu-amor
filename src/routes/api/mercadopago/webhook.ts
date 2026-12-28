@@ -12,7 +12,9 @@ export const Route = createFileRoute("/api/mercadopago/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        if (paymentsMode() !== "mercadopago") return Response.json({ ok: true, ignored: "test-mode" });
+        if (paymentsMode() === "test") return Response.json({ ok: true, ignored: "test-mode" });
+        // Falta a chave: 503 faz o Mercado Pago mandar de novo, em vez de o aviso se perder.
+        if (paymentsMode() === "off") return Response.json({ ok: false }, { status: 503 });
         const url = new URL(request.url);
         let body: { type?: string; action?: string; data?: { id?: string | number } } = {};
         try {

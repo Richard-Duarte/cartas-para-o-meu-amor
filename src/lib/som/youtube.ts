@@ -25,7 +25,7 @@ type Evento = { data: number; target: Player };
 type ApiYouTube = { Player: new (el: HTMLElement, op: { events: Record<string, (e: Evento) => void> }) => Player };
 type JanelaYT = Window & { YT?: ApiYouTube; onYouTubeIframeAPIReady?: () => void };
 
-const PRAZO = 12_000;
+const PRAZO = 20_000; // internet de celular fraca leva mais de 12 s para trazer o player
 let api: Promise<ApiYouTube> | null = null;
 
 /** O programa do YouTube só entra na página quando há mesmo uma música dele para tocar. */
@@ -57,7 +57,7 @@ function carregarApi(): Promise<ApiYouTube> {
   return api;
 }
 
-export async function tocadorYouTube(som: Som, { lugar, suave = 0 }: OpcoesTocador): Promise<TocadorDeMusica> {
+export async function tocadorYouTube(som: Som, { lugar, suave = 0, vale = () => true }: OpcoesTocador): Promise<TocadorDeMusica> {
   if (!lugar) throw new Error("O player do YouTube precisa de um lugar à vista na página.");
   let { inicio, fim: fimPedido } = som;
   let motivo: RecusaYouTube | null = null;
@@ -169,9 +169,11 @@ export async function tocadorYouTube(som: Som, { lugar, suave = 0 }: OpcoesTocad
   };
 
   try {
+    const comecoDoPrazo = performance.now();
     const YT = await carregarApi();
+    if (!vale()) throw new Error("outro player tomou o lugar");
     await new Promise<void>((ok, erro) => {
-      const prazo = window.setTimeout(() => erro(new Error("prazo")), PRAZO);
+      const prazo = window.setTimeout(() => erro(new Error("prazo")), Math.max(4000, PRAZO - (performance.now() - comecoDoPrazo)));
       const pronto = () => {
         window.clearTimeout(prazo);
         ok();

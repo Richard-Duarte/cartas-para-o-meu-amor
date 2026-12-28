@@ -1,6 +1,6 @@
 /**
  * Server functions do Mercado Pago (chamadas pelo navegador). A lógica fica em payments.server.ts.
- * Desligado (modo teste) sem `PAYMENTS_MODE=mercadopago` + `MERCADOPAGO_ACCESS_TOKEN`.
+ * Só liga com `PAYMENTS_MODE=mercadopago` + `MERCADOPAGO_ACCESS_TOKEN` (ver payments-mode.ts).
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -12,6 +12,13 @@ import type { StartResult } from "@/lib/payments-types";
 import { checkoutSchema } from "@/lib/server/shop";
 import {
   applyPayment,
+  emAberto,
+  ESPERE_CONFIRMAR,
+  pedidoAnterior,
+  pendente,
+  procuraPagamento,
+  respostaIncerta,
+  temPedidoGemeo,
   ensurePaymentTables,
   mp,
   paymentEnv,
@@ -34,10 +41,11 @@ export const paymentsConfig = createServerFn({ method: "GET" })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const mode = paymentsMode();
-    if (mode !== "mercadopago") return { mode, bypass: true };
+    if (mode === "test") return { mode, bypass: true };
     const sql = await getSql();
     const { bypassAllowed } = await import("@/lib/server/payments.server");
-    return { mode, bypass: await bypassAllowed(sql, context.userId) };
+    // Cobrança mal configurada ("off") aparece como pagamento real: ninguém passa sem pagar.
+    return { mode: "mercadopago" as const, bypass: await bypassAllowed(sql, context.userId) };
   });
 
 const paymentInput = z.object({
@@ -61,12 +69,14 @@ export const startPayment = createServerFn({ method: "POST" })
   .middleware([authMiddleware])
   .validator(z.object({ checkout: checkoutSchema, payment: paymentInput }))
   .handler(async ({ context, data }): Promise<StartResult> => {
-    if (paymentsMode() !== "mercadopago") throw new Error("Pagamento real desligado.");
+    if (paymentsMode() !== "mercadopago") throw new Error("O pagamento está fora do ar agora. A sua carta continua guardada.");
     const sql = await getSql();
     const { assertNotBlocked } = await import("@/lib/server/moderation.server");
     await assertNotBlocked(sql, context.userId);
     await ensurePaymentTables(sql);
     const { checkout, payment } = data;
+    const antes = await pedidoAnterior(sql, context.userId, checkout, payment.method);
+    if (antes) return antes;
     if (checkout.useCredit) await releaseHeldCredit(sql, context.userId);
     const { total, creditBrl } = await serverCartTotal(sql, context.userId, checkout);
     if (total <= 0) throw new Error("Carrinho grátis: use o envio sem pagamento.");
@@ -74,13 +84,17 @@ export const startPayment = createServerFn({ method: "POST" })
     await precheck(sql, context.userId, checkout);
 
     const intentId = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
-    const letterId = crypto.randomUUID().slice(0, 8);
+    const letterId = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
     const rc = await (await import("@/lib/server/attribution")).requestContext();
     await sql`
       insert into payment_intents (id, user_id, letter_id, method, amount_brl, credit_brl, payload_json, client_ip, client_ua)
       values (${intentId}, ${context.userId}, ${letterId}, ${payment.method}, ${total}, ${creditBrl},
         ${JSON.stringify({ ...checkout, paidBrl: total, method: payment.method })}, ${rc.ip ?? null}, ${rc.userAgent?.slice(0, 300) ?? null})
     `;
+    if (await temPedidoGemeo(sql, context.userId, intentId, checkout)) {
+      await sql`update payment_intents set status = 'error', updated_at = now() where id = ${intentId}`;
+      throw new Error(ESPERE_CONFIRMAR);
+    }
     const authUser = await sql<{ email: string }>`select email from "user" where id = ${context.userId} limit 1`;
     const email = (payment.payer?.email || authUser[0]?.email || "").trim();
     // URL fixa de produção (o webhook sempre reconsulta o pagamento na API, então é seguro).
@@ -116,25 +130,19 @@ export const startPayment = createServerFn({ method: "POST" })
     try {
       pay = await mp<MpPayment>("/v1/payments", { method: "POST", body: JSON.stringify(body), idempotencyKey: intentId });
     } catch (err) {
-      await sql`update payment_intents set status = 'error', updated_at = now() where id = ${intentId}`;
+      const incerto = respostaIncerta(err);
+      await sql`update payment_intents set status = ${incerto ? "desconhecido" : "error"}, updated_at = now() where id = ${intentId} and mp_payment_id is null`;
       if (err instanceof Error && err.message.endsWith(":payer-email"))
         throw new Error("O Mercado Pago não aceitou esse e-mail. Use outro e-mail (por exemplo, Gmail ou Outlook).");
-      throw new Error("Não deu para falar com o Mercado Pago agora. Tente de novo.");
+      if (!incerto) throw new Error("O Mercado Pago não aceitou esse pagamento. Confira os dados e tente de novo.");
+      const achado = await procuraPagamento(intentId).catch(() => null);
+      if (!achado) throw new Error(ESPERE_CONFIRMAR);
+      pay = achado;
     }
     const intent = (await sql<IntentRow>`select * from payment_intents where id = ${intentId} limit 1`)[0];
     const paid = await applyPayment(sql, intent, pay);
     if (paid) return paid;
-    if (pay.status === "pending" || pay.status === "in_process" || pay.status === "authorized") {
-      const tx = pay.point_of_interaction?.transaction_data;
-      return {
-        status: "pending",
-        intentId,
-        qrCode: tx?.qr_code,
-        qrCodeBase64: tx?.qr_code_base64,
-        ticketUrl: tx?.ticket_url,
-        expiresAt: pay.date_of_expiration,
-      };
-    }
+    if (emAberto(pay.status)) return pendente(intentId, pay);
     return { status: "rejected", intentId, detail: pay.status_detail };
   });
 

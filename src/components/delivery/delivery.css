@@ -241,7 +241,7 @@
     max(8px, env(safe-area-inset-right))
     max(8px, env(safe-area-inset-bottom))
     max(8px, env(safe-area-inset-left));
-  background: rgb(246 237 228 / 0.78);
+  background: rgb(246 237 228 / 0.95);
   backdrop-filter: blur(28px) saturate(1.05);
   -webkit-backdrop-filter: blur(28px) saturate(1.05);
   opacity: 0;
@@ -927,6 +927,9 @@
 /* enquanto o palco abre em coração por cima do mapa, só ele aparece */
 .delivery-preview .stage-card.is-abrindo { z-index: 700; border-color: transparent; background: none; box-shadow: none; overflow: visible; }
 .delivery-preview .stage-card.is-abrindo > :not(.stage) { opacity: 0; }
+/* O quadro da chegada atravessa a página: o cartão da carta só aparece quando ele chega ao lugar. */
+.delivery-preview .stage-card ~ .card { transition: opacity 0.5s; }
+.delivery-preview .stage-card.is-abrindo ~ .card { opacity: 0; transition: none; }
 .delivery-preview .stage-card > * { transition: opacity 0.35s; }
 .delivery-preview .stage-card > .mute { top: 12px; right: 12px; bottom: auto; left: auto; }
 .delivery-preview .receber { min-height: 44px; margin: 10px auto 0; padding: 10px 22px; }

@@ -25,7 +25,7 @@ type SummaryProps = Props & {
 export function CartSummary({ lines, total, onAdjust, onBack }: SummaryProps) {
   return (
     <aside className="cart-card">
-      <p className="cart-kicker">Seu lacre</p>
+      <p className="cart-kicker">Seu pedido</p>
       <h2>Carrinho</h2>
       <ul className="cart-lines">
         {lines.map((line) => (

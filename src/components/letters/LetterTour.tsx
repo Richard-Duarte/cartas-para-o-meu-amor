@@ -74,6 +74,8 @@ export function LetterTour({ step, isNew }: { step: number; isNew: boolean }) {
   /** Fecha e devolve o foco a quem estava com ele antes das dicas. */
   const close = useCallback(() => {
     setI(-1);
+    // As dicas rolam a tela: no fim, a pessoa volta ao começo do passo.
+    window.scrollTo({ top: 0, behavior: "auto" });
     const el = back.current;
     back.current = null;
     if (el?.isConnected) el.focus({ preventScroll: true });

@@ -99,7 +99,7 @@ function Login() {
         <p className="text-xs uppercase tracking-widest text-rose">Conta</p>
         <h1 className="font-logo text-4xl italic sm:text-5xl">Entre para lacrar a carta.</h1>
         <p className="text-muted">
-          Quem recebe também entra para acompanhar. O histórico fica na sua conta.
+          As cartas que você envia e recebe ficam guardadas na sua conta.
         </p>
         {authEnabled ? (
           <>
@@ -132,7 +132,7 @@ function Login() {
                 />
               </label>
               <label>
-                Senha
+                Senha (8 caracteres ou mais)
                 <input
                   type="password"
                   name="password"

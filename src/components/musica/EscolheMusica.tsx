@@ -43,6 +43,8 @@ export default function EscolheMusica({ valor, onChange, contexto, duracaoAlvo, 
   /** Escolhida agora: o YouTube ainda por confirmar, ou o áudio aberto com o trecho sobre o original. */
   const [novo, setNovo] = useState<Candidato | null>(null);
   const [aviso, setAviso] = useState("");
+  /** O link que o player não abriu volta para o campo: tentar de novo é um toque só. */
+  const [linkFalho, setLinkFalho] = useState("");
   const [guardando, setGuardando] = useState<number | null>(null);
   const fila = useRef<{ timer: number; fio: AbortController | null; feito: string }>({ timer: 0, fio: null, feito: "" });
   const fora = useRef({ onChange, aoOcupar });
@@ -182,6 +184,7 @@ export default function EscolheMusica({ valor, onChange, contexto, duracaoAlvo, 
             fora.current.aoOcupar?.(false);
             if (som.fonte === "youtube") {
               setAviso(AVISO_YOUTUBE[m]);
+              setLinkFalho(`https://youtu.be/${som.id}${som.inicio >= 1 ? `?t=${Math.floor(som.inicio)}` : ""}`);
               // Sem internet não é culpa da música: o que já estava escolhido fica.
               if (m !== "rede" && valor?.id === som.id) onChange(null);
               setNovo(null);
@@ -274,7 +277,7 @@ export default function EscolheMusica({ valor, onChange, contexto, duracaoAlvo, 
       </div>
       <div role="tabpanel" id="musica-painel" aria-labelledby={`musica-aba-${aba}`}>
         {aba === "trilha" ? <Trilhas atual={valor?.id} onEscolher={escolheTrilha} /> : null}
-        {aba === "youtube" ? <YouTube aviso={aviso} onEscolher={escolheVideo} /> : null}
+        {aba === "youtube" ? <YouTube aviso={aviso} link={aviso ? linkFalho : ""} onEscolher={escolheVideo} /> : null}
         {aba === "audio" ? <MeuAudio onArquivo={escolheArquivo} /> : null}
       </div>
       {valor ? (
@@ -373,8 +376,8 @@ function Trilhas({ atual, onEscolher }: { atual?: string; onEscolher: (t: Trilha
 
 let temBusca: Promise<boolean> | null = null;
 
-function YouTube({ aviso, onEscolher }: { aviso: string; onEscolher: (v: VideoAchado, inicio: number) => void }) {
-  const [texto, setTexto] = useState("");
+function YouTube({ aviso, link: linkAntes, onEscolher }: { aviso: string; link: string; onEscolher: (v: VideoAchado, inicio: number) => void }) {
+  const [texto, setTexto] = useState(linkAntes);
   const [busca, setBusca] = useState(false);
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState(aviso);

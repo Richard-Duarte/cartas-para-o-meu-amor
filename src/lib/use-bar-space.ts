@@ -45,6 +45,21 @@ export function useBarSpace(
       if (!frame) frame = window.requestAnimationFrame(measure);
     };
 
+    // No Android o "voltar" fecha o teclado e deixa o campo em foco: a barra, escondida enquanto se digita, não voltava.
+    // Zoom e giro da tela também mudam a altura: aí não é o teclado.
+    let alto = window.visualViewport?.height ?? 0;
+    let largo = window.innerWidth;
+    let zoom = window.visualViewport?.scale ?? 1;
+    const fechouTeclado = () => {
+      const novo = window.visualViewport?.height ?? 0;
+      const campo = document.activeElement;
+      if (novo - alto > 140 && largo === window.innerWidth && zoom < 1.02 && (window.visualViewport?.scale ?? 1) < 1.02 && window.matchMedia("(pointer: coarse)").matches && campo instanceof HTMLElement && campo.matches("input, textarea")) campo.blur();
+      alto = novo;
+      largo = window.innerWidth;
+      zoom = window.visualViewport?.scale ?? 1;
+    };
+    window.visualViewport?.addEventListener("resize", fechouTeclado);
+
     measure();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
     ro?.observe(el);
@@ -56,6 +71,7 @@ export function useBarSpace(
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       ro?.disconnect();
+      window.visualViewport?.removeEventListener("resize", fechouTeclado);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("orientationchange", schedule);
       window.removeEventListener("scroll", schedule);

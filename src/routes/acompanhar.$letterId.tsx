@@ -210,7 +210,8 @@ function localArrivalSeen(id: string) {
 function useFirstArrival(letter: Letter, role: "sender" | "recipient" | "viewer", signedIn: boolean, resolved: boolean) {
   const [first, setFirst] = useState<boolean | undefined>(undefined);
   useEffect(() => {
-    if (letter.id === "demo") return setFirst(false);
+    // "Assistir a uma chegada" (?assistir=1) mostra na demonstração a mesma chegada completa de quem recebe.
+    if (letter.id === "demo") return setFirst(new URLSearchParams(window.location.search).get("assistir") === "1");
     if (!resolved) return;
     if (!signedIn) return setFirst(!localArrivalSeen(letter.id));
     if (role !== "recipient") return setFirst(false);
@@ -271,7 +272,7 @@ function TrackView({
   // Baixar/Imprimir antes de chegar: SÓ logins de teste (isTestLogin no servidor:
   // PAYMENT_BYPASS_EMAILS verificado/social ou ADMIN_EMAILS via Google). Quem enviou e quem
   // aguarda pelo link só baixam depois que a carta chega.
-  const canDownload = delivered || tester;
+  const canDownload = delivered || (tester && letter?.id !== "demo");
   const url = shareUrl(letter.id);
   const wa = `https://wa.me/?text=${encodeURIComponent(`Uma carta está a caminho. Acompanhe: ${url}`)}`;
   const fromLabel = shownFromName(letter, role === "sender" ? "sender" : "public");
@@ -429,7 +430,7 @@ function TrackView({
             {copied ? "Quem tiver o link consegue abrir a carta quando ela chegar. Mande só para quem você quiser." : ""}
           </p>
           {downloadError ? <p className="track-note track-note-error">{downloadError}</p> : null}
-          {!canDownload ? (
+          {!canDownload && letter.id !== "demo" ? (
             <p className="track-note">O download destrava quando a carta chegar.</p>
           ) : null}
         </section>

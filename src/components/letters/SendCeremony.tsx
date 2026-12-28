@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { EnvelopeLetter } from "@/components/delivery/EnvelopeLetter";
 import { letterOverlay } from "@/components/delivery/journey";
 import { BotaoCompartilhar, CompartilharCarta } from "@/components/letters/ShareLetter";
+import { formatArrival } from "@/lib/delivery";
 import { shareUrl, shownFromName, type Letter } from "@/lib/letters";
 import { pagesPlainText } from "@/lib/pages";
 
@@ -32,7 +33,7 @@ export function SendCeremony({ letter, extra }: Props) {
   }
 
   return (
-    <div className="send-ceremony">
+    <div className={revealed ? "send-ceremony is-pronta" : "send-ceremony"}>
       <EnvelopeLetter
         mode="close"
         designId={letter.designId ?? "classico"}
@@ -52,6 +53,7 @@ export function SendCeremony({ letter, extra }: Props) {
 
       <div className={revealed ? "send-copy is-in" : "send-copy"}>
         <h1 id="send-title">A carta para {letter.toName} saiu.</h1>
+        {letter.arriveAt ? <p className="send-hora">Chega {formatArrival(new Date(letter.arriveAt))}.</p> : null}
         <p>Agora mande este link. É por ele que a carta chega e fica guardada na conta de quem recebe.</p>
         <div className="send-modal-card">
           {letter.anonymous ? (

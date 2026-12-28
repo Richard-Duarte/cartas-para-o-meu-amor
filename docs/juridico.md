@@ -33,7 +33,7 @@ O [Decreto 7.962/2013](https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2013/
 
 ## 4. Licenças para conferir antes de vender
 
-- **Mapa:** as ruas vêm da Esri. Uso comercial costuma pedir conta ArcGIS. O relevo (Terrain Tiles, na AWS) é aberto e pede crédito, que já aparece no mapa.
+- **Mapa:** as ruas da viagem vêm do OpenFreeMap (OpenStreetMap, com crédito no mapa). A Esri é a reserva e desenha o mapa do pino. O uso comercial dela costuma pedir conta ArcGIS. O relevo (Terrain Tiles, na AWS) é aberto e pede crédito, que já aparece no mapa.
 - **Endereços:** o Nominatim público do OpenStreetMap tem limite de uso e não serve para volume alto.
 - **Letras:** Google Fonts, com licença aberta.
 - **Trilhas da casa:** créditos obrigatórios em `/creditos`; origem e licenças em `docs/trilhas.md`.

@@ -4,7 +4,7 @@
     {
       "name": "cartas",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "ADMIN_PASSWORD=\"$(cat \"$HOME/.cartas-local/senha-admin.txt\" 2>/dev/null)\" exec npm run dev"],
+      "runtimeArgs": ["scripts/servidor-mac.sh"],
       "port": 8080
     }
   ]

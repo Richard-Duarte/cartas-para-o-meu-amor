@@ -184,7 +184,7 @@ export function DeliveryChoices(props: Props) {
 
       <p className="arrival-note">
         {plan.instant
-          ? "Quem abrir o link entra na conta. E-mail e WhatsApp saem desse login."
+          ? "A viagem é curta: a carta chega logo, sem aviso de chegada."
           : "Quando estiver perto, o aviso usa o e-mail e o WhatsApp da conta de quem enviou e de quem abriu o link."}
       </p>
 
