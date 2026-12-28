@@ -199,14 +199,14 @@ async function blocoSeguidos() {
     const quero = Array.from({ length: 6 }, (_, i) => de - lado * i);
     anota("seguidos", nome, ordem.map((i) => NOMES[i]).join(" "), String(ordem) === String(quero), "6 cartões, em ordem");
   }
-  // Arrastar e soltar parado, sem impulso: vai à cena mais próxima, não fica no meio.
+  // Arrastar devagar e soltar sem impulso: vai à cena seguinte. Voltar à mesma cena parecia site travado.
   await vaiPara(o, 4);
   await desliza(o, -240, 900, { segura: true });
   await dorme(260);
   await toca(o, "touchEnd", 0, Date.now() / 1000);
   await assenta(o, await quantos(o), { limite: 6000 });
   const solta = await cena(o);
-  anota("seguidos", "arrastou 240 px, esperou e soltou", `${NOMES[solta.i]}, ${solta.erro.toFixed(1)} px fora`, solta.i === 4 && solta.erro < 2 && solta.abertas.length === 1, `${NOMES[4]}, < 2 px`);
+  anota("seguidos", "arrastou 240 px, esperou e soltou", `${NOMES[solta.i]}, ${solta.erro.toFixed(1)} px fora`, solta.i === 5 && solta.erro < 2 && solta.abertas.length === 1, `${NOMES[5]}, < 2 px`);
   // Desistir no meio da animação: a página obedece ao dedo na hora e volta de onde saiu.
   const esperas = [];
   let volta;

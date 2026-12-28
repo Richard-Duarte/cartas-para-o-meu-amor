@@ -90,6 +90,10 @@ export function conduzJornada(raiz: HTMLElement) {
   let correndo = 0; // sentido em que a página ainda ia quando o dedo pousou (0 = parada)
   let pousou = 0; // passo em que ela estava
   let dispensada = -1;
+  let inicioX = 0;
+  let inicioY = 0;
+  /** Lugar que o último arrasto pediu, enquanto a página não chega lá (null = nada pedido). */
+  let pedido: { y: number; sentido: number } | null = null;
   // quadro
   let raf = 0;
   let antes = 0;
@@ -182,8 +186,26 @@ export function conduzJornada(raiz: HTMLElement) {
     const k = correndo > 0 ? Math.ceil(pousou) : Math.floor(pousou);
     dispensa(sentido === correndo && k > 0 && k < ULTIMA && Math.abs(k - pousou) < 0.7 ? k : -1);
   };
+  // Arrasto lento: sem embalo, o encaixe do navegador devolve a página à cena de onde ela saiu, e o site parece travado.
+  // Todo arrasto claro pede a cena vizinha. Se o navegador já vai para lá, nada muda; se ele recua, a página é levada.
+  const pede = (x: number, y: number) => {
+    const andou = inicioY - y;
+    const sentido = Math.sign(andou);
+    if (Math.abs(andou) < 36 || Math.abs(andou) < Math.abs(inicioX - x) || subindo !== sentido < 0) return;
+    const k = Math.round(pousou) + sentido;
+    // Só vale para quem partiu de uma cena parada: deslizes em sequência já são resolvidos por `emSequencia`.
+    if (correndo || Math.abs(pousou - Math.round(pousou)) > 0.1 || k < 0 || k > ULTIMA + 1) return;
+    pedido = { y: k > ULTIMA ? raiz.offsetHeight : lugar(k), sentido };
+  };
+  const cumpre = () => {
+    if (!pedido) return;
+    const { y, sentido } = pedido;
+    pedido = null;
+    if ((topo + y - window.scrollY) * sentido > 4) rolaAte(y, "smooth");
+  };
   const parou = () => {
     if (dedos) return;
+    if (pedido) return cumpre();
     subindo = false;
     dispensa(-1);
     encaixa();
@@ -371,6 +393,7 @@ export function conduzJornada(raiz: HTMLElement) {
     if (y !== ultimoY) correndoAgora = Math.sign(y - ultimoY);
     ultimoY = y;
     rolouEm = performance.now();
+    if (pedido && !dedos && correndoAgora === -pedido.sentido) cumpre();
     if (naTela) acorda();
     encaixa();
     window.clearTimeout(fimDaRolagem);
@@ -389,9 +412,14 @@ export function conduzJornada(raiz: HTMLElement) {
       mexeu = true;
       subindo = false;
       dedoY = e.touches[0].clientY;
+      inicioX = e.touches[0].clientX;
+      inicioY = dedoY;
+      pedido = null;
       correndo = performance.now() - rolouEm < 70 ? correndoAgora : 0;
       pousou = (window.scrollY - topo) / passo;
       encaixa();
+    } else if (e.type === "touchend" && toque && !dedos && !pulando) {
+      pede(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
     }
     if (naTela) acorda();
   };
