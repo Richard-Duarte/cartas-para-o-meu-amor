@@ -8,21 +8,17 @@ import * as THREE from 'three';
 import { softTex } from './scenes.js';
 import { formaCoracao } from '../mundo/carta.js';
 import { pedeRuas } from './ruas.js';
+import { alturaNa, pedeChao } from './relevo.js';
 
 const PI = Math.PI, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), preso = (x, a, b) => Math.min(b, Math.max(a, x)), suave = (k) => k * k * (3 - 2 * k);
 const merc = (lat, lng) => { const s = Math.sin(preso(lat, -85, 85) * PI / 180); return [lng / 360 + 0.5, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * PI)]; };
 export function distanciaKm(a, b) { const r = PI / 180, d1 = (b[0] - a[0]) * r, d2 = (b[1] - a[1]) * r, h = Math.sin(d1 / 2) ** 2 + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.sin(d2 / 2) ** 2; return 12742 * Math.asin(Math.sqrt(h)); }
-const RELEVO = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const RUAS = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/${z}/${y}/${x}`;
 const NEVOA = new THREE.Color('#fbe3d8');
-// cores por altitude: papel tingido à mão
-const TERRA = [[0, [222, 226, 200]], [60, [214, 222, 192]], [350, [222, 221, 194]], [800, [231, 217, 190]], [1500, [226, 200, 172]], [2600, [236, 222, 208]], [4200, [252, 248, 244]]];
-const MAR = [[0, [174, 209, 214]], [200, [170, 206, 213]], [6000, [146, 191, 206]]];
-function cor(T, h, o) { let i = 1; while (i < T.length - 1 && h > T[i][0]) i++; const [a, A] = T[i - 1], [b, B] = T[i], k = preso((h - a) / (b - a), 0, 1); o[0] = A[0] + (B[0] - A[0]) * k; o[1] = A[1] + (B[1] - A[1]) * k; o[2] = A[2] + (B[2] - A[2]) * k; }
 
 /**
  * @param {{ cena: THREE.Scene, bez: (t:number)=>number[], de: number[], para: number[], voa: boolean, inventado?: boolean, U: number, leve: boolean, reduzido: boolean,
- *           cartao: HTMLElement, tela: HTMLCanvasElement, rotulos: string[], aoFalhar: () => void }} o  U = escala do animal na cena
+ *           sobe?: (t: THREE.Texture) => void, cartao: HTMLElement, tela: HTMLCanvasElement, rotulos: string[], aoFalhar: () => void }} o  U = escala do animal na cena
  */
 export function criarMapaVivo(o) {
   const { U } = o, G = new THREE.Group(); G.scale.setScalar(U); o.cena.add(G); let vivo = true;
@@ -36,7 +32,6 @@ export function criarMapaVivo(o) {
   // ---- pedaços do mapa (árvore de detalhe)
   const N = 24, pecas = new Map(), fila = [], LADO = 512, MAXIMO = o.leve ? 90 : 150, fontes = new Set(); let agora = 0; let baixando = 0, bons = 0, ruins = 0, ruas = 0, quadroN = 0;
   const lerPng = async (url, cru) => { const r = await fetch(url, { mode: 'cors' }); if (!r.ok) throw new Error(r.status); return createImageBitmap(await r.blob(), cru ? { premultiplyAlpha: 'none', colorSpaceConversion: 'none' } : undefined); };
-  const alturas = new Map(); // relevo cru, no máximo zoom 15
   // Carta anônima: um lugar que não existe, para o mapa não entregar de onde ela veio. Mesmo relevo, sem rede.
   const acasoXY = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); }, liso = (x, y) => { const a = Math.floor(x), b = Math.floor(y), u = suave(x - a), v = suave(y - b); return (acasoXY(a, b) * (1 - u) + acasoXY(a + 1, b) * u) * (1 - v) + (acasoXY(a, b + 1) * (1 - u) + acasoXY(a + 1, b + 1) * u) * v; };
   function inventa(z, x, y) {
@@ -48,41 +43,31 @@ export function criarMapaVivo(o) {
     for (let Y = 0; Y < 256; Y++) for (let X = 0; X < 256; X++) { const i = X >> 2, j = Y >> 2, u = (X & 3) / 4, v = (Y & 3) / 4, k = j * 65 + i; h[Y * 256 + X] = (G0[k] * (1 - u) + G0[k + 1] * u) * (1 - v) + (G0[k + 65] * (1 - u) + G0[k + 66] * u) * v; }
     return new Promise((ok) => setTimeout(() => ok(h), 0));
   }
-  const obras = [], vez = () => new Promise((r) => obras.push(r)); // no máximo dois pedaços montados por quadro: o mapa não engasga
-  function relevo(z, x, y) {
-    const k = `${z}/${x}/${y}`; let p = alturas.get(k); if (p) return p;
-    p = o.inventado ? inventa(z, x, y) : lerPng(RELEVO(z, x, y), true).then((im) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); im.close && im.close(); const d = g.getImageData(0, 0, 256, 256).data, h = new Float32Array(65536); for (let i = 0; i < 65536; i++) h[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return h; });
-    p.catch(() => alturas.delete(k)); alturas.set(k, p); if (alturas.size > 90) alturas.delete(alturas.keys().next().value); return p;
-  }
+  const obras = [], vez = () => new Promise((r) => obras.push(r)); // poucos por quadro (aqui só sobe a imagem pronta): o mapa não engasga e o chão não fica para trás
   // o relevo vem de um pedaço maior, dividido entre vizinhos: o servidor dele é lento
   // sem relevo na segunda tentativa: chão plano, desde que as ruas cheguem
+  const indice = (() => { const W = N + 3, ix = [], uv = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) uv.push(preso((i - 1) / N, 0, 1), preso((j - 1) / N, 0, 1)); for (let j = 0; j < W - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; ix.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); } return { ix: new Uint16Array(ix), uv: new Float32Array(uv) }; })();
+  const fecha = (im) => { im && im.close && im.close(); };
   async function monta(p) {
-    const dz = Math.max(p.z - 15, o.inventado ? 0 : p.z > 10 ? 2 : p.z > 5 ? 1 : 0), f = 1 << dz; let pronto = null; const H = await relevo(p.z - dz, p.x >> dz, p.y >> dz).catch(async (e) => { if (!p.erros || o.inventado) throw e; pronto = await pedeRuas(p.z, p.x, p.y, LADO); return new Float32Array(65536).fill(120); }); await vez(); if (!vivo) return; const ox = (p.x % f) * 256 / f, oy = (p.y % f) * 256 / f;
-    const h = (u, v) => { const X = preso(ox + u / f, 0, 255), Y = preso(oy + v / f, 0, 255), x0 = X | 0, y0 = Y | 0, x1 = Math.min(255, x0 + 1), y1 = Math.min(255, y0 + 1), a = X - x0, b = Y - y0; return (H[y0 * 256 + x0] * (1 - a) + H[y0 * 256 + x1] * a) * (1 - b) + (H[y1 * 256 + x0] * (1 - a) + H[y1 * 256 + x1] * a) * b; };
-    p.h = (u, v) => h(u * 256, v * 256);
-    // pintura: cor por altitude + luz da tarde nas encostas + fibra de papel
-    const papel = document.createElement('canvas'), c = document.createElement('canvas'); papel.width = papel.height = 256; c.width = c.height = LADO; const gp = papel.getContext('2d'), g = c.getContext('2d'), im = gp.createImageData(256, 256), D = im.data, q = [0, 0, 0], mpp = 40075016 * Math.cos(o.de[0] * PI / 180) / 2 ** p.z / 256, forca = p.z < 8 ? 4 : p.z < 10 ? 2.4 : p.z < 12 ? 1.5 : p.z < 14 ? 1.1 : 0.55;
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      const e = h(x, y), i = (y * 256 + x) * 4, sx = (h(x + 1, y) - h(x - 1, y)) / (2 * mpp) * forca, sy = (h(x, y + 1) - h(x, y - 1)) / (2 * mpp) * forca; let l;
-      if (e <= 0) { cor(MAR, -e, q); l = 1; } else { cor(TERRA, e, q); const n = 1 / Math.hypot(sx, sy, 1); l = 0.62 + 0.52 * preso((-sx * -0.55 - sy * -0.5 + 0.67) * n, 0, 1) / 0.72; l = preso(l, 0.64, 1.07); }
-      const gr = 1 + (((x * 73856093) ^ (y * 19349663) ^ (p.x * 83492791)) & 15) / 15 * 0.022 - 0.011; D[i] = q[0] * l * gr; D[i + 1] = q[1] * (l < 1 ? 0.06 + 0.94 * l : l) * gr - (l < 1 ? (1 - l) * 14 : 0); D[i + 2] = q[2] * (0.1 + 0.9 * l) * gr; D[i + 3] = 255;
-    }
-    gp.putImageData(im, 0, 0); g.imageSmoothingQuality = 'high'; g.drawImage(papel, 0, 0, LADO, LADO);
-    const lado = K / 2 ** p.z, pos = [], uv = [], ix = [], W = N + 3; // moldura abaixada em volta: esconde a emenda entre níveis
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const u = preso((i - 1) / N, 0, 1), v = preso((j - 1) / N, 0, 1), fora = i === 0 || j === 0 || i === W - 1 || j === W - 1; pos.push(u * lado, Math.max(0, h(u * 256, v * 256)) * rel - (fora ? lado * 0.05 : 0), v * lado); uv.push(u, 1 - v); }
-    for (let j = 0; j < W - 1; j++) for (let i = 0; i < W - 1; i++) { const a = j * W + i; ix.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(ix);
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    const dz = Math.max(p.z - 15, o.inventado ? 0 : p.z > 10 ? 2 : p.z > 5 ? 1 : 0), q = { z: p.z, x: p.x, y: p.y, dz, S: LADO, N, rel, lado: K / 2 ** p.z, mpp: 40075016 * Math.cos(o.de[0] * PI / 180) / 2 ** p.z / 256 }; let pronto = null;
+    if (o.inventado) q.H = await inventa(p.z, p.x, p.y);
+    const r = await pedeChao(q).catch(async (e) => { if (!p.erros || o.inventado) throw e; pronto = await pedeRuas(p.z, p.x, p.y, LADO); return pedeChao({ ...q, H: new Float32Array(65536).fill(120) }); }); await vez(); if (!vivo) return fecha(r.imagem);
+    p.h = (u, v) => alturaNa(r.alturas, u, v);
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(indice.uv, 2)); geo.setIndex(new THREE.BufferAttribute(indice.ix, 1));
+    const t = new THREE.Texture(r.imagem); t.flipY = false; t.needsUpdate = true; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     p.malha = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); p.malha.position.copy(mundo([p.x / 2 ** p.z, p.y / 2 ** p.z])); p.malha.visible = false; p.malha.renderOrder = -3; p.malha.matrixAutoUpdate = false; p.malha.updateMatrix(); G.add(p.malha); p.pronta = true; bons++;
-    p.feitaEm = agora; p.falhasRua = 0; p.ruasEm = o.inventado ? Infinity : 0; p.poeRuas = (r, esri) => { if (!vivo || !p.malha) return; if (esri) { g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.85; } g.drawImage(r.imagem, 0, 0, LADO, LADO); r.imagem.close && r.imagem.close(); p.nomes = r.nomes; p.ruasEm = Infinity; t.needsUpdate = true; ruas++; const f = esri ? 'Esri' : 'OpenFreeMap, © OpenMapTiles, © OpenStreetMap'; if (!fontes.has(f)) { fontes.add(f); creditos(); } };
+    // as ruas chegam já coladas no chão (ruasWorker.js): uma imagem só para a placa de vídeo, mandada fora da hora de mostrar
+    p.chao = r.imagem; p.feitaEm = agora; p.falhasRua = 0; p.ruasEm = o.inventado ? Infinity : 0;
+    p.poeRuas = (r, esri) => { if (!vivo || !p.malha) return fecha(r.imagem); let im = r.imagem; if (!r.colada) { const c = document.createElement('canvas'); c.width = c.height = LADO; const g = c.getContext('2d'); g.drawImage(p.chao, 0, 0, LADO, LADO); if (esri) { g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.85; } g.drawImage(im, 0, 0, LADO, LADO); fecha(im); im = c; }
+      const velha = p.chao; p.chao = null; t.image = im; t.needsUpdate = true; o.sobe && o.sobe(t); fecha(velha); p.nomes = r.nomes; p.ruasEm = Infinity; ruas++; const f = esri ? 'Esri' : 'OpenFreeMap, © OpenMapTiles, © OpenStreetMap'; if (!fontes.has(f)) { fontes.add(f); creditos(); } };
     if (pronto) p.poeRuas(pronto);
-    refazFita = true;
+    refazFita = refazFita || 1;
   }
   // ruas do pedaço que está na tela; se a rede falhar, tenta de novo com calma, e na terceira usa as da Esri
   let ruasIndo = 0, semVetor = 0; // muitas falhas seguidas: a fonte principal caiu, vai direto às da Esri
   function buscaRuas(p) {
     if (!p.pronta || agora < p.ruasEm || ruasIndo >= 10) return; p.ruasEm = Infinity; ruasIndo++;
-    (p.z >= 4 && (semVetor > 5 ? p.falhasRua % 4 !== 3 : p.falhasRua % 3 === 2) ? lerPng(RUAS(p.z, p.x, p.y)).then((imagem) => p.poeRuas({ imagem, nomes: [] }, true)) : pedeRuas(p.z, p.x, p.y, LADO).then((r) => { semVetor = 0; return vez().then(() => p.poeRuas(r)); }, (e) => { semVetor++; throw e; })).catch(() => { p.falhasRua++; p.ruasEm = agora + (semVetor === 6 ? 0.2 : Math.min(20, 1.5 * 2 ** p.falhasRua)); }).finally(() => { ruasIndo--; });
+    (p.z >= 4 && (semVetor > 5 ? p.falhasRua % 4 !== 3 : p.falhasRua % 3 === 2) ? lerPng(RUAS(p.z, p.x, p.y)).then((imagem) => p.poeRuas({ imagem, nomes: [] }, true)) : pedeRuas(p.z, p.x, p.y, LADO, p.chao).then((r) => { semVetor = 0; return vez().then(() => p.poeRuas(r)); }, (e) => { semVetor++; throw e; })).catch(() => { p.falhasRua++; p.ruasEm = agora + (semVetor === 6 ? 0.2 : Math.min(20, 1.5 * 2 ** p.falhasRua)); }).finally(() => { ruasIndo--; });
   }
   function peca(z, x, y) { const n = 2 ** z; if (y < 0 || y >= n) return null; x = ((x % n) + n) % n; const k = `${z}/${x}/${y}`; let p = pecas.get(k); if (!p) { p = { k, z, x, y, lado: K / n, centro: mundo([(x + 0.5) / n, (y + 0.5) / n]), pronta: false, pedida: false, erros: 0, uso: 0 }; pecas.set(k, p); } p.uso = quadroN; return p; }
   function pede(p, prio) { if (p.pedida || p.pronta || agora < (p.volta || 0)) return; p.pedida = true; p.prio = prio; fila.push(p); }
@@ -103,7 +88,7 @@ export function criarMapaVivo(o) {
     zRaiz = preso(Math.floor(Math.log2(K / (alcance * 0.6))), 0, zGrosso); const z = zRaiz, n = 2 ** z, lado = K / n, i0 = Math.floor(((olho.x - alcance) / K + M0[0]) * n), i1 = Math.floor(((olho.x + alcance) / K + M0[0]) * n), j0 = Math.floor(((olho.z - alcance) / K + M0[1]) * n), j1 = Math.floor(((olho.z + alcance) / K + M0[1]) * n), L = [];
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const p = peca(z, i, j); p && escolhe(p, L); }
     for (const p of mostradas) if (p.malha) p.malha.visible = false; for (const p of L) if (p.malha) p.malha.visible = true; mostradas = L.filter((p) => p.malha); { let n = 0; for (const p of fila) if (p.uso === quadroN) fila[n++] = p; else p.pedida = false; fila.length = n; } puxa(); for (const p of mostradas) buscaRuas(p); // o que saiu da vista sai da fila
-    let feitas = 0; for (const p of pecas.values()) if (p.malha) feitas++; if (feitas > MAXIMO || pecas.size > 420) for (const [k, p] of pecas) if (quadroN - p.uso > 240 && (p.pronta || !p.pedida)) { if (p.malha) { G.remove(p.malha); p.malha.geometry.dispose(); p.malha.material.map.dispose(); p.malha.material.dispose(); } pecas.delete(k); }
+    let feitas = 0; for (const p of pecas.values()) if (p.malha) feitas++; if (feitas > MAXIMO || pecas.size > 420) for (const [k, p] of pecas) if (quadroN - p.uso > 240 && (p.pronta || !p.pedida)) { if (p.malha) { const im = p.malha.material.map.image; G.remove(p.malha); p.malha.geometry.dispose(); p.malha.material.map.dispose(); p.malha.material.dispose(); fecha(im); p.malha = null; } pecas.delete(k); }
   }
   /** Altura do chão desenhado num ponto (o pedaço mais fino que já chegou). */
   function chao(m) { for (let z = zFino; z >= zRaiz; z--) { const n = 2 ** z, X = m[0] * n, Y = m[1] * n, p = pecas.get(`${z}/${Math.floor(X)}/${Math.floor(Y)}`); if (p && p.h) return Math.max(0, p.h(X - Math.floor(X), Y - Math.floor(Y))) * rel; } return 0; }
@@ -214,7 +199,7 @@ export function criarMapaVivo(o) {
     ponto: (t) => { const p = mundo(merc(...o.bez(t))); return { x: p.x * 100, y: p.z * 100 }; },
     /** Coloca animal e câmera. `passo` = velocidade da passada (unidades por segundo) para o chão correr junto. */
     quadro(t, tempo, dt, { animal, passo = 0.6, largura, altura }) {
-      t = preso(t, 0.5 / total, 1 - 0.85 / total); quadroN++; agora += Math.min(dt, 0.25); for (const r of obras.splice(0, 2)) r(); const m = merc(...o.bez(t)), d = 0.004, a = mundo(merc(...o.bez(Math.max(0, t - d)))), b = mundo(merc(...o.bez(Math.min(1, t + d)))), alvoRumo = Math.atan2(b.x - a.x, b.z - a.z);
+      t = preso(t, 0.5 / total, 1 - 0.85 / total); quadroN++; agora += Math.min(dt, 0.25); for (const r of obras.splice(0, o.leve ? 3 : 4)) r(); const m = merc(...o.bez(t)), d = 0.004, a = mundo(merc(...o.bez(Math.max(0, t - d)))), b = mundo(merc(...o.bez(Math.min(1, t + d)))), alvoRumo = Math.atan2(b.x - a.x, b.z - a.z);
       if (rumo === null) rumo = alvoRumo; rumo += Math.atan2(Math.sin(alvoRumo - rumo), Math.cos(alvoRumo - rumo)) * (1 - Math.exp(-dt * 2));
       geral += (alvoGeral - geral) * (o.reduzido ? 1 : 1 - Math.exp(-dt * 2.6)); if (Math.abs(alvoGeral - geral) < 0.002) geral = alvoGeral; const gk = suave(geral);
       const asp = largura / Math.max(1, altura), beira = Math.min(1, t / 0.06, (1 - t) / 0.06), voo = o.voa ? 0.16 + 0.72 * suave(preso(beira, 0, 1)) : 0;
@@ -229,7 +214,7 @@ export function criarMapaVivo(o) {
       if (gk > 0) { const inc = 0.5; const zc = meio.z - dG * (asp < 1.15 ? 0.09 : 0.045); tmp2.set(meio.x, Math.cos(inc) * dG, zc + Math.sin(inc) * dG); tmp.lerp(tmp2, gk); pan.set(meio.x, 0, zc); alvoP.lerp(pan, gk); }
       cam.position.copy(tmp).multiplyScalar(U); cam.aspect = asp; cam.near = (0.1 + gk * dG * 0.02) * U; cam.far = (160 + gk * dG * 3.2) * U; cam.lookAt(alvoP.x * U, alvoP.y * U, alvoP.z * U); cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] -= desvio.x * gk; cam.projectionMatrix.elements[9] -= desvio.y * gk; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); olho.copy(tmp); alcance = 27 + gk * (dG * 1.6); fog.near = (9 + gk * dG * 1.4) * U; fog.far = (25 + gk * dG * 2.4) * U; fitaU.fogD.value.set(fog.near, fog.far); // distância na cena já vem com a escala U
       const L = 0.17 * (1 + gk * Math.max(preso(dG / 16, 0, 2.4), dG * 0.042)); if (Math.abs(L - larg) > 0.01) { larg = L; refazFita = true; }
-      if (quadroN % 6 === 1) atualizaPecas(); if (refazFita && quadroN % 4 === 0) pintaFita();
+      if (quadroN % 6 === 1) atualizaPecas(); if (refazFita && quadroN % (refazFita === true ? 4 : 20) === 0) pintaFita();
       const i = preso(t, 0, 1) * FN, i0 = Math.floor(i), i1 = Math.min(FN, i0 + 1); fitaU.feito.value = pts[i0].s + (pts[i1].s - pts[i0].s) * (i - i0); const v = o.reduzido ? 0 : passo * (1 - gk); fitaU.corre.value += v * dt;
       base.position.x = pos.x; base.position.z = pos.z; base.scale.setScalar(1 + gk * dG * 0.03); sombra.position.set(pos.x, pos.y + 0.02, pos.z); sombra.scale.setScalar((0.62 + voo * 0.35) * cresce); sombra.material.opacity = 0.42 - voo * 0.22;
       perto.position.set(pos.x, pos.y, pos.z); perto.rotation.y = alvoRumo; perto.visible = gk < 0.6;
@@ -239,6 +224,8 @@ export function criarMapaVivo(o) {
       return { rumo: alvoRumo, cresce };
     },
     estado: () => ({ bons, ruins, ruas, pecas: pecas.size, na_tela: mostradas.length, baixando, zFino, compr, km }),
-    dispose() { vivo = false; off.forEach((f) => f()); for (const p of pinos) p.el.remove(); for (const a of placas.values()) a.el.remove(); placas.clear(); removeEventListener('online', volta); cred.remove(); tl.style.pointerEvents = tl.style.touchAction = tl.style.cursor = ''; o.cena.remove(G); G.traverse((x) => { x.geometry && x.geometry.dispose(); const m = x.material; m && [m].flat().forEach((k) => { k.map && k.map !== softTex('soft') && k.map.dispose(); k.dispose(); }); }); pecas.clear(); alturas.clear(); },
+    /** Ainda chegando pedaços do mapa. */
+    get carregando() { return Boolean(baixando || fila.length || obras.length || ruasIndo); },
+    dispose() { vivo = false; for (const r of obras.splice(0)) r(); for (const p of pecas.values()) if (p.malha) fecha(p.malha.material.map.image); off.forEach((f) => f()); for (const p of pinos) p.el.remove(); for (const a of placas.values()) a.el.remove(); placas.clear(); removeEventListener('online', volta); cred.remove(); tl.style.pointerEvents = tl.style.touchAction = tl.style.cursor = ''; o.cena.remove(G); G.traverse((x) => { x.geometry && x.geometry.dispose(); const m = x.material; m && [m].flat().forEach((k) => { k.map && k.map !== softTex('soft') && k.map.dispose(); k.dispose(); }); }); pecas.clear(); alturas.clear(); },
   };
 }

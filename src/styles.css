@@ -7260,7 +7260,12 @@ img.messenger-picker-live-media {
 
 /* Mercado Pago (Payment Brick) */
 .mp-pay .mp-brick { min-height: 120px; margin-top: 0.75rem; }
-.mp-pix { align-items: center; text-align: center; }
+.mp-pix { justify-items: center; text-align: center; }
+/* Pagar: o código do Pix é uma palavra só, de mais de cem letras. Ele quebra dentro da caixa e nada aqui estica a página. */
+.checkout > *, .checkout > div:first-child > *, .checkout-pay > *, .pay-pix > * { min-width: 0; max-width: 100%; }
+.pay-pix { grid-template-columns: minmax(0, 1fr); }
+.mp-pix code { width: 100%; padding: 0.75rem 0.9rem; border: 1px solid var(--color-line); border-radius: 0.8rem; background: #fff; font-size: 0.75rem; line-height: 1.5; text-align: left; overflow-wrap: anywhere; word-break: break-all; user-select: all; -webkit-user-select: all; }
+.mp-pix .pay-ghost { min-height: 2.75rem; }
 .mp-pix-qr { width: min(220px, 70vw); height: auto; border-radius: 14px; background: #fff; padding: 8px; }
 
 .legal-page {

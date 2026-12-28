@@ -1,13 +1,14 @@
 import type { IdCapitulo } from "@/components/home/Bilhetes";
 import { avanco, CAUDA, criarMola, rolagemDe, TELAS } from "@/components/mundo/compasso.js";
 import { CAPITULOS } from "@/components/mundo/capitulos.js";
-import { avancoDoPasso, cenaAberta, cenaPerto, criarCamera, PARADAS, RITMO, ULTIMA } from "@/components/mundo/viagem.js";
+import { PARADAS } from "@/components/mundo/viagem.js";
 import { criarRitmo, definicao, qualidade, rebaixa, semPlaca } from "@/lib/qualidade.js";
 
 export type Capitulo = { id: IdCapitulo; de: number; ate: number; texto: "esq" | "dir" | "centro" };
 export const CAPS = CAPITULOS as Capitulo[];
-/** Celular e tablet: um deslize, uma cena. O bloco de toque em jornada.css usa a mesma regra. */
-const TOQUE = "(pointer: coarse) and (prefers-reduced-motion: no-preference)";
+/** O dedo conduz direto: a cena responde mais rápido que à roda do mouse, mas ainda chega macia. */
+const TOQUE = "(pointer: coarse)";
+const PESO_DO_DEDO = { tempo: 0.24, teto: 2.6, folga: 0.55 };
 
 type Cena = {
   quadro: (p: number, t: number, dt: number) => void;
@@ -44,7 +45,6 @@ function podeTresD() {
  */
 export function conduzJornada(raiz: HTMLElement) {
   const w = window as Janela;
-  const html = document.documentElement;
   const lista = (s: string) => Array.from(raiz.querySelectorAll<HTMLElement>(s));
   const tela = raiz.querySelector<HTMLElement>(".jornada-tela")!;
   const veu = raiz.querySelector<HTMLElement>(".jornada-veu")!;
@@ -57,43 +57,27 @@ export function conduzJornada(raiz: HTMLElement) {
 
   const regra = window.matchMedia(TOQUE);
   const bruma = raiz.querySelector<HTMLElement>(".jornada-bruma");
-  const camera = criarCamera();
-  /** Computador: cerca de três gestos por cena, com peso (compasso.js). A mola anda em telas roladas, não em avanço da cena. */
-  const mola = criarMola();
+  /** A cena vem atrás da rolagem, com peso (compasso.js). A mola anda em telas roladas; `p` é o avanço da cena (0..1). */
+  const mola = criarMola(regra.matches ? PESO_DO_DEDO : undefined);
+  let p = 0;
   const naMesa = () => curso / (TELAS + CAUDA);
-  const poe = (p: number) => {
-    camera.poe(p);
-    mola.vai(rolagemDe(p));
+  const poe = (novo: number) => {
+    p = novo;
+    mola.vai(rolagemDe(novo));
     quieto = performance.now(); // mudou de lugar: os cartões precisam de alguns quadros para acompanhar
   };
-  let toque = regra.matches;
   let vivo = true;
   let naTela = true;
   // página (só `mede` escreve)
   let topo = 0;
   let curso = 0;
-  let passo = 1;
+  let largura = 0;
   // quem está em cena
   let perto = 0;
-  let aberta = 0;
   let pulando = false;
   // gesto
   let dedos = 0;
   let mexeu = false;
-  let dedoY = 0;
-  let subindo = false;
-  let encaixe = true;
-  let fimDaRolagem = 0;
-  let ultimoY = 0;
-  let correndoAgora = 0;
-  let rolouEm = 0;
-  let correndo = 0; // sentido em que a página ainda ia quando o dedo pousou (0 = parada)
-  let pousou = 0; // passo em que ela estava
-  let dispensada = -1;
-  let inicioX = 0;
-  let inicioY = 0;
-  /** Lugar que o último arrasto pediu, enquanto a página não chega lá (null = nada pedido). */
-  let pedido: { y: number; sentido: number } | null = null;
   // quadro
   let raf = 0;
   let antes = 0;
@@ -103,19 +87,16 @@ export function conduzJornada(raiz: HTMLElement) {
 
   // ---------- posição ----------
   const rolaAte = (y: number, behavior: ScrollBehavior) => window.scrollTo({ top: topo + y, behavior });
-  const lugar = (k: number) => (toque ? k * passo : rolagemDe(PARADAS[k]) * naMesa());
-  /** Mede a página só quando ela muda de tamanho. Se a tela girou, a viagem continua na mesma cena. */
+  const lugar = (k: number) => rolagemDe(PARADAS[k]) * naMesa();
+  /** Mede a página só quando ela muda de tamanho. Se a tela girou, a viagem continua no mesmo ponto. */
   const mede = () => {
     const r = raiz.getBoundingClientRect();
-    const novo = Math.max(1, r.height - tela.getBoundingClientRect().height);
-    const mudou = curso > 0 && Math.abs(novo - curso) > 8;
-    const dentro = window.scrollY - topo < curso + passo / 2;
+    const dentro = curso > 0 && window.scrollY > topo && window.scrollY - topo < curso;
+    const girou = largura > 0 && window.innerWidth !== largura;
     topo = r.top + window.scrollY;
-    curso = novo;
-    passo = curso / ULTIMA;
-    if (!mudou || !dentro || !toque || dedos) return;
-    rolaAte(lugar(perto), "instant");
-    poe(PARADAS[perto]);
+    curso = Math.max(1, r.height - tela.getBoundingClientRect().height);
+    largura = window.innerWidth;
+    if (girou && dentro && !dedos) rolaAte(rolagemDe(p) * naMesa(), "instant");
   };
 
   // ---------- cartões, fotos e trilho ----------
@@ -123,30 +104,30 @@ export function conduzJornada(raiz: HTMLElement) {
     if (k === perto) return;
     pontos[perto]?.removeAttribute("aria-current");
     pontos[k]?.setAttribute("aria-current", "step");
-    for (let i = Math.min(k, perto); i <= Math.max(k, perto); i++) {
-      fotos[i].dataset.lado = i < k ? "antes" : i > k ? "depois" : "aqui";
-      cartoes[i].toggleAttribute("data-passou", i < k);
-    }
     perto = k;
-    if (toque) marcaPasso();
   };
-  const marcaPasso = () => {
-    barra.style.transform = `scaleX(${(perto + 1) / CAPS.length})`;
-    fio.style.transform = `scaleY(${perto / ULTIMA})`;
-  };
-  /** Celular: só troca o que está aberto; o movimento é do dedo (rolagem) e das transições do CSS. */
-  const cenasNoToque = (s: number) => {
-    const k = cenaAberta(s, aberta);
-    if (k !== aberta) {
-      cartoes[aberta]?.removeAttribute("data-aberto");
-      cartoes[k]?.setAttribute("data-aberto", "");
-      aberta = k;
+  /** Quadros parados (sem 3D, ou enquanto ele carrega): também andam com a rolagem, aproximando devagar e passando um para o outro. */
+  const visto: string[] = [];
+  const mexeFotos = () => {
+    let acima = 0; // quanto o quadro seguinte já cobre este
+    for (let i = CAPS.length - 1; i >= 0; i--) {
+      const c = CAPS[i];
+      const op = i ? rampa(p, c.de - 0.014, c.de + 0.006) : 1;
+      const k = preso((p - c.de + 0.014) / (c.ate - c.de + 0.02));
+      const novo = op > 0 && acima < 1 ? `${op.toFixed(3)}|translate3d(0,${(2 - 4 * k).toFixed(2)}%,0) scale(${(1.06 + 0.12 * k).toFixed(4)})` : "";
+      acima = Math.max(acima, op);
+      if (novo === visto[i]) continue;
+      visto[i] = novo;
+      const [o, giro] = novo.split("|");
+      fotos[i].style.visibility = novo ? "visible" : "hidden";
+      if (!novo) continue;
+      fotos[i].style.opacity = o;
+      fotos[i].style.transform = giro;
     }
-    chega(cenaPerto(s, perto));
   };
-  /** Computador: o papel acompanha a câmera. Só escreve no cartão que mudou desde o último quadro. */
+  /** O papel acompanha a câmera, quadro a quadro. Só escreve no cartão que mudou desde o último quadro. */
   const escrito: string[] = [];
-  const cenasNaMesa = (p: number) => {
+  const mexeCartoes = () => {
     CAPS.forEach((c, i) => {
       const fim = c.id === "fim";
       const k = Math.min(1, (c.ate - c.de) / 0.07); // capítulo curto, entrada e saída curtas
@@ -163,52 +144,6 @@ export function conduzJornada(raiz: HTMLElement) {
     barra.style.transform = `scaleX(${p.toFixed(4)})`;
     fio.style.transform = `scaleY(${p.toFixed(4)})`;
     chega(Math.max(0, CAPS.findIndex((c) => p >= c.de && (p < c.ate || c.id === "fim"))));
-  };
-
-  // ---------- encaixe ----------
-  // O encaixe do navegador vale na viagem. Lá embaixo, nas seções, ele sai: no iPhone uma página com encaixe perde a inércia.
-  // Um deslize para cima liga de novo só por aquele gesto, para a subida parar na última cena em vez de atravessar várias.
-  const encaixa = () => {
-    const liga = !toque || subindo || window.scrollY - topo < curso + passo * 1.6;
-    if (liga === encaixe) return;
-    encaixe = liga;
-    html.style.scrollSnapType = liga ? "" : "none";
-  };
-  // Deslizes em sequência: o dedo pousa quando a página ainda está chegando na próxima cena. Essa chegada já foi pedida,
-  // então ela deixa de contar como parada neste gesto; senão o segundo deslize terminaria no mesmo lugar do primeiro.
-  const dispensa = (k: number) => {
-    if (k === dispensada) return;
-    if (dispensada >= 0) cartoes[dispensada].style.scrollSnapAlign = "";
-    if (k >= 0) cartoes[k].style.scrollSnapAlign = "none";
-    dispensada = k;
-  };
-  const emSequencia = (sentido: number) => {
-    const k = correndo > 0 ? Math.ceil(pousou) : Math.floor(pousou);
-    dispensa(sentido === correndo && k > 0 && k < ULTIMA && Math.abs(k - pousou) < 0.7 ? k : -1);
-  };
-  // Arrasto lento: sem embalo, o encaixe do navegador devolve a página à cena de onde ela saiu, e o site parece travado.
-  // Todo arrasto claro pede a cena vizinha. Se o navegador já vai para lá, nada muda; se ele recua, a página é levada.
-  const pede = (x: number, y: number) => {
-    const andou = inicioY - y;
-    const sentido = Math.sign(andou);
-    if (Math.abs(andou) < 36 || Math.abs(andou) < Math.abs(inicioX - x) || subindo !== sentido < 0) return;
-    const k = Math.round(pousou) + sentido;
-    // Só vale para quem partiu de uma cena parada: deslizes em sequência já são resolvidos por `emSequencia`.
-    if (correndo || Math.abs(pousou - Math.round(pousou)) > 0.1 || k < 0 || k > ULTIMA + 1) return;
-    pedido = { y: k > ULTIMA ? raiz.offsetHeight : lugar(k), sentido };
-  };
-  const cumpre = () => {
-    if (!pedido) return;
-    const { y, sentido } = pedido;
-    pedido = null;
-    if ((topo + y - window.scrollY) * sentido > 4) rolaAte(y, "smooth");
-  };
-  const parou = () => {
-    if (dedos) return;
-    if (pedido) return cumpre();
-    subindo = false;
-    dispensa(-1);
-    encaixa();
   };
 
   // ---------- atalhos ----------
@@ -249,6 +184,8 @@ export function conduzJornada(raiz: HTMLElement) {
     canvas = null;
     visivel = false;
     tela.removeAttribute("data-cena");
+    quieto = performance.now(); // os quadros parados voltam já no ponto certo
+    acorda();
   };
   // Mede o ritmo dos quadros: se a máquina aperta, tira definição, depois fios de pelo e relva, e só então desiste.
   const ritmo = criarRitmo({
@@ -280,13 +217,14 @@ export function conduzJornada(raiz: HTMLElement) {
     if (!cena || !canvas) return;
     const sossego = parado && !dedos && agora - quieto > 180;
     if (medida === "ja" || (medida && sossego)) dimensiona();
-    if (sossego && agora - ultimoEnsaio > 220) {
+    // quem rola sem parar também vê o 3D chegar: depois de um segundo e meio de espera, estreia assim mesmo
+    if (agora - ultimoEnsaio > (sossego ? 220 : 1500)) {
       ultimoEnsaio = agora;
       cena.ensaia(relogio);
     }
-    cena.quadro(camera.p, relogio, dt);
+    cena.quadro(p, relogio, dt);
     if (bruma) bruma.style.opacity = visivel ? ((cena.branco ?? 0) * 0.34).toFixed(3) : "0";
-    const mostra = pronta(Math.max(0, CAPS.findIndex((c) => camera.p >= c.de && (camera.p < c.ate || c.id === "fim"))));
+    const mostra = pronta(Math.max(0, CAPS.findIndex((c) => p >= c.de && (p < c.ate || c.id === "fim"))));
     if (mostra === visivel) return;
     visivel = mostra;
     canvas.style.opacity = mostra ? "1" : "0";
@@ -316,26 +254,22 @@ export function conduzJornada(raiz: HTMLElement) {
     relogio += Math.min(dt, 0.05);
 
     const y = window.scrollY - topo;
-    const s = preso(y / passo, ULTIMA);
     const x = Math.min(TELAS, Math.max(0, y / naMesa()));
-    const alvo = toque ? avancoDoPasso(s) : avanco(x);
     // Página reaberta no meio (voltar, recarregar, âncora): a câmera já nasce lá, sem viajar até o ponto.
-    if (!mexeu && Math.abs(alvo - camera.p) > 0.004) poe(alvo);
-    let chegou: boolean;
-    if (toque) chegou = camera.segue(alvo, dt, dedos ? RITMO.dedo : RITMO.solto);
-    else {
-      // Perto do fim a cena não pode ficar para trás: ela termina antes de a página seguir.
-      const solta = Math.max(0, (curso - y) / naMesa());
-      mola.passo(x, Math.min(dt, 0.1), solta < 0.6 ? solta + 0.4 : Infinity);
-      camera.poe(avanco(mola.x));
-      chegou = mola.parada && mola.x === x;
-    }
+    if (!mexeu && Math.abs(avanco(x) - p) > 0.004) poe(avanco(x));
+    // Perto do fim a cena não pode ficar para trás: ela termina antes de a página seguir.
+    const solta = Math.max(0, (curso - y) / naMesa());
+    mola.passo(x, Math.min(dt, 0.1), solta < 0.6 ? solta + 0.4 : Infinity);
+    p = avanco(mola.x);
+    const chegou = mola.parada && mola.x === x;
     if (chegou !== parado) {
       parado = chegou;
       quieto = agora;
     }
-    if (toque) cenasNoToque(s);
-    else if (!calmo) cenasNaMesa(camera.p);
+    if (!calmo) {
+      mexeCartoes();
+      if (!visivel) mexeFotos();
+    }
     desenha(agora, Math.min(dt, 0.05));
   };
   const acorda = () => {
@@ -351,7 +285,7 @@ export function conduzJornada(raiz: HTMLElement) {
   /** Monta a cena aos pedaços, entre um gesto e outro: carregar nunca disputa a tela com quem está rolando. */
   const folego = () =>
     new Promise<void>((ok) => {
-      const limite = performance.now() + 2500;
+      const limite = performance.now() + 700;
       const tenta = () => {
         if ((dedos || !parado) && naTela && performance.now() < limite) window.setTimeout(tenta, 90);
         else ocioso(ok, 400);
@@ -389,52 +323,15 @@ export function conduzJornada(raiz: HTMLElement) {
 
   // ---------- liga ----------
   const aoRolar = () => {
-    const y = window.scrollY;
-    if (y !== ultimoY) correndoAgora = Math.sign(y - ultimoY);
-    ultimoY = y;
-    rolouEm = performance.now();
-    if (pedido && !dedos && correndoAgora === -pedido.sentido) cumpre();
     if (naTela) acorda();
-    encaixa();
-    window.clearTimeout(fimDaRolagem);
-    fimDaRolagem = window.setTimeout(parou, 170);
   };
   const aoTocar = (e: TouchEvent) => {
     dedos = e.touches.length;
-    if (e.type === "touchmove") {
-      const y = e.touches[0].clientY;
-      if (Math.abs(y - dedoY) < 4) return;
-      subindo = y > dedoY;
-      dedoY = y;
-      encaixa();
-      if (toque) emSequencia(subindo ? -1 : 1);
-    } else if (e.type === "touchstart") {
-      mexeu = true;
-      subindo = false;
-      dedoY = e.touches[0].clientY;
-      inicioX = e.touches[0].clientX;
-      inicioY = dedoY;
-      pedido = null;
-      correndo = performance.now() - rolouEm < 70 ? correndoAgora : 0;
-      pousou = (window.scrollY - topo) / passo;
-      encaixa();
-    } else if (e.type === "touchend" && toque && !dedos && !pulando) {
-      pede(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
-    }
+    if (e.type === "touchstart") mexeu = true;
     if (naTela) acorda();
   };
   const aoMexer = () => {
     mexeu = true;
-  };
-  const aoTrocar = () => {
-    toque = regra.matches;
-    for (const c of cartoes) c.style.opacity = "";
-    escrito.length = 0;
-    if (toque) marcaPasso();
-    mola.vai(rolagemDe(camera.p));
-    mede();
-    encaixa();
-    acorda();
   };
   const aoVoltar = () => acorda();
   const vigia = new IntersectionObserver(([e]) => {
@@ -457,11 +354,9 @@ export function conduzJornada(raiz: HTMLElement) {
   const olhaVaral = new IntersectionObserver(([e]) => varal?.toggleAttribute("data-longe", !e.isIntersecting), { rootMargin: "200px" });
   if (varal) olhaVaral.observe(varal);
   mede();
-  if (toque) marcaPasso();
   vigia.observe(raiz);
   regua.observe(tela);
   regua.observe(raiz);
-  regra.addEventListener("change", aoTrocar);
   document.addEventListener("visibilitychange", aoVoltar);
   // O aviso de janela chega antes do quadro; o ResizeObserver, depois dele, quando a cena já teria sido lida com a medida velha.
   window.addEventListener("resize", mede);
@@ -469,22 +364,19 @@ export function conduzJornada(raiz: HTMLElement) {
   window.addEventListener("scroll", aoRolar, passivo);
   for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.addEventListener(t, aoTocar, passivo);
   for (const t of ["wheel", "keydown", "pointerdown"] as const) window.addEventListener(t, aoMexer, passivo);
-  w.__viagem = () => camera.p; // só leitura: a prova de rolagem (scripts/rolagem.mjs) acompanha a câmera por aqui
+  w.__viagem = () => p; // só leitura: a prova de rolagem (scripts/rolagem.mjs) acompanha a câmera por aqui
   acorda();
 
   const desliga = () => {
     vivo = false;
     if (raf) window.cancelAnimationFrame(raf);
-    window.clearTimeout(fimDaRolagem);
     vigia.disconnect();
     regua.disconnect();
-    regra.removeEventListener("change", aoTrocar);
     document.removeEventListener("visibilitychange", aoVoltar);
     window.removeEventListener("resize", mede);
     window.removeEventListener("scroll", aoRolar);
     for (const t of ["touchstart", "touchmove", "touchend", "touchcancel"] as const) window.removeEventListener(t, aoTocar);
     for (const t of ["wheel", "keydown", "pointerdown"] as const) window.removeEventListener(t, aoMexer);
-    html.style.scrollSnapType = "";
     delete raiz.dataset.viva;
     olhaVaral.disconnect();
     varal?.removeAttribute("data-longe");

@@ -87,16 +87,17 @@ function pedaco(z, x, y) {
   p = endereco().then((u) => fetch(u.replace('{z}', z).replace('{x}', x).replace('{y}', y))).then(async (r) => { if (!r.ok) throw new Error(r.status); return decodifica(new Uint8Array(await r.arrayBuffer()), CAMADAS); });
   p.catch(() => lidos.delete(k)); lidos.set(k, p); if (lidos.size > 36) lidos.delete(lidos.keys().next().value); return p;
 }
-/** Pronto para colar no relevo: imagem S×S transparente e os nomes daquele pedaço. */
-export async function fazRuas(z, x, y, S) {
+/** Imagem S×S e os nomes daquele pedaço. Com `fundo` (o chão pintado), já sai colada nele; sem, sai transparente. */
+export async function fazRuas(z, x, y, S, fundo) {
   const dz = Math.max(0, z - Z_MAX), f = 1 << dz, t = await pedaco(z - dz, x >> dz, y >> dz), ox = x % f, oy = y % f;
   let c; if (typeof OffscreenCanvas === 'function') c = new OffscreenCanvas(S, S); else { c = document.createElement('canvas'); c.width = c.height = S; }
-  desenha(c.getContext('2d'), t, S, z, ox, oy, f); return { imagem: c.transferToImageBitmap ? c.transferToImageBitmap() : c, nomes: nomes(t, z, ox, oy, f) };
+  const g = c.getContext('2d'); if (fundo) g.drawImage(fundo, 0, 0, S, S);
+  desenha(g, t, S, z, ox, oy, f); return { colada: Boolean(fundo), imagem: c.transferToImageBitmap ? c.transferToImageBitmap() : c, nomes: nomes(t, z, ox, oy, f) };
 }
 
 let oficina = null, conta = 0; const espera = new Map();
 /** Pede as ruas de um pedaço. O desenho sai em outra linha de execução, para o mapa não engasgar. */
-export function pedeRuas(z, x, y, S) {
+export function pedeRuas(z, x, y, S, fundo) {
   if (oficina === null) {
     oficina = false;
     if (typeof Worker === 'function' && typeof OffscreenCanvas === 'function') try {
@@ -105,6 +106,6 @@ export function pedeRuas(z, x, y, S) {
       oficina.onerror = () => { oficina = false; for (const e of espera.values()) fazRuas(...e.q).then(e.sim, e.nao); espera.clear(); };
     } catch { oficina = false; }
   }
-  if (!oficina) return fazRuas(z, x, y, S);
-  return new Promise((sim, nao) => { const id = ++conta; espera.set(id, { sim, nao, q: [z, x, y, S] }); oficina.postMessage({ id, z, x, y, S }); });
+  if (!oficina) return fazRuas(z, x, y, S, fundo);
+  return new Promise((sim, nao) => { const id = ++conta; espera.set(id, { sim, nao, q: [z, x, y, S, fundo] }); oficina.postMessage({ id, z, x, y, S, fundo }); });
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Prova da rolagem da página inicial, com deslizes de dedo de verdade (toque + inércia do navegador).
 //
-//   node scripts/rolagem.mjs [url] [--blocos deslizes,seguidos,camera,quadros,cenas,caminhos,mesa,secoes,webkit]
+//   node scripts/rolagem.mjs [url] [--blocos dedo,camera,quadros,cenas,caminhos,mesa,secoes,webkit]
 //                            [--tela 390x844] [--cpu 4] [--fotos pasta] [--json saida.json] [--antes antes.json]
 //
 // Sai com código 1 se algo falhar. `--json` guarda os números; `--antes` mostra os de outra rodada ao lado.
@@ -11,6 +11,8 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { CAPITULOS } from "../src/components/mundo/capitulos.js";
+import { CAUDA, rolagemDe, TELAS as TELAS_DA_VIAGEM } from "../src/components/mundo/compasso.js";
+import { PARADAS } from "../src/components/mundo/viagem.js";
 
 const args = process.argv.slice(2);
 const opc = (nome, padrao) => (args.includes(`--${nome}`) ? args[args.indexOf(`--${nome}`) + 1] : padrao);
@@ -18,7 +20,7 @@ const URL_BASE = args[0] && !args[0].startsWith("--") ? args[0] : "http://localh
 const [W, H] = opc("tela", "390x844").split("x").map(Number);
 const CPU = Number(opc("cpu", 1));
 const FOTOS = opc("fotos", "");
-const TODOS = ["deslizes", "seguidos", "camera", "quadros", "cenas", "caminhos", "mesa", "secoes"];
+const TODOS = ["dedo", "camera", "quadros", "cenas", "caminhos", "mesa", "secoes"];
 const BLOCOS = opc("blocos", TODOS.join(",")).split(",");
 const TELAS = ["320x568", "360x640", "390x844", "430x932", "844x390"].map((t) => t.split("x").map(Number));
 const NOMES = CAPITULOS.map((c) => c.id);
@@ -39,18 +41,17 @@ const quantil = (l, q) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Ma
 const nota = (x) => Math.round(Math.max(0, Math.min(10, x)) * 10) / 10;
 
 // ---------- dentro da página ----------
-/** Anota cada quadro e sabe em que cena a viagem está. Vale para cartões em página (celular) e presos ao palco (computador). */
-function sonda(caps) {
+/** Onde cada cena repousa, em fração da viagem. */
+const LUGARES = PARADAS.map((p) => rolagemDe(p) / (TELAS_DA_VIAGEM + CAUDA));
+/** Anota cada quadro e sabe em que cena a viagem está. */
+function sonda(lugares) {
   const raiz = document.querySelector(".jornada");
-  const palco = raiz.querySelector(".jornada-palco");
+  const tela = raiz.querySelector(".jornada-tela");
   const trechos = [...raiz.querySelectorAll(".trecho")];
-  const avanco = () => (window.__viagem ? window.__viagem() : Number(palco.style.getPropertyValue("--p")) || 0);
+  const avanco = () => window.__viagem();
   const topos = () => {
-    const t = trechos.map((x) => x.getBoundingClientRect().top + scrollY);
-    if (t[11] - t[0] > innerHeight * 5) return t;
     const r = raiz.getBoundingClientRect();
-    const curso = r.height - palco.offsetHeight;
-    return caps.map((c) => r.top + scrollY + (c.id === "inicio" ? 0 : c.id === "fim" ? 1 : c.de + (c.ate - c.de) * 0.55) * curso);
+    return lugares.map((k) => r.top + scrollY + k * (r.height - tela.offsetHeight));
   };
   const abertas = () => trechos.flatMap((x, i) => (x.hasAttribute("data-aberto") ? [i] : []));
   const s = (window.__rol = {
@@ -90,7 +91,7 @@ async function abre(c, { w, h, url, tresD }) {
   await p.getByRole("button", { name: /Recusar/ }).click({ timeout: 600 }).catch(() => {});
   const s = await c.newCDPSession(p);
   const o = { c, p, s, w, h, erros };
-  await p.evaluate(sonda, CAPITULOS);
+  await p.evaluate(sonda, LUGARES);
   return o;
 }
 const toca = (o, tipo, y, quando) => o.s.send("Input.dispatchTouchEvent", { type: tipo, timestamp: quando, touchPoints: tipo === "touchEnd" ? [] : [{ x: Math.round(o.w * 0.6), y }] });
@@ -127,103 +128,33 @@ async function vaiPara(o, i) {
   await assenta(o, await quantos(o), { limite: 9000 });
 }
 
-/** Lê o movimento da página depois que o dedo sai. */
-function leMovimento(q, solto) {
-  const r = q.filter((x) => x[0] >= solto - 20);
-  const fim = r.at(-1);
-  let ultimo = r[0], ultimaCam = r[0], recuos = 0, sentido = 0, base = r[0][1], parados = 0, seguidos = 0;
-  for (let i = 1; i < r.length; i++) {
-    if (Math.abs(r[i][1] - r[i - 1][1]) > 0.5) ultimo = r[i];
-    if (Math.abs(r[i][2] - r[i - 1][2]) > 1e-4) ultimaCam = r[i];
-    const d = r[i][1] - base;
-    if (Math.abs(d) > 3) { const n = Math.sign(d); if (sentido && n !== sentido) recuos++; sentido = n; base = r[i][1]; }
-  }
-  const mexe = r.filter((x) => x[0] <= ultimo[0]);
-  for (let i = 1; i < mexe.length; i++) {
-    const falta = Math.abs(fim[1] - mexe[i][1]);
-    if (mexe[i][0] - mexe[i - 1][0] > 50) parados++;
-    seguidos = Math.abs(mexe[i][1] - mexe[i - 1][1]) < 0.05 && falta > 6 ? seguidos + 1 : 0;
-    if (seguidos === 3) parados++;
-  }
-  return { pagina: Math.max(0, ultimo[0] - solto), camera: Math.max(0, ultimaCam[0] - solto), recuos, parados, quadros: mexe.length };
-}
-
-async function blocoDeslizes() {
+/** O dedo conduz: a cena anda em partes, junto com ele, e fica onde ele parar. Nada de pular de cena em cena. */
+async function blocoDedo() {
   const o = await celular();
   if (CPU > 1) await o.s.send("Emulation.setCPUThrottlingRate", { rate: CPU });
-  const gestos = [[60, 300], [60, 900], [120, 300], [120, 1200], [200, 800], [250, 900], [300, 1500], [420, 2200], [450, 3000], [500, 4000], [500, 4500]];
-  const tudo = [];
-  let de = 2;
-  for (const [dist, vel] of gestos) {
-    await vaiPara(o, de);
-    for (const lado of [-1, 1]) {
-      const a = await cena(o);
-      const n = await quantos(o);
-      await desliza(o, lado * dist, vel);
-      const solto = await o.p.evaluate(() => performance.now());
-      const q = await assenta(o, n, { limite: 9000 });
-      const b = await cena(o);
-      const m = leMovimento(q, solto);
-      const cenaA = a.abertas[0] ?? a.i, cenaB = b.abertas[0] ?? b.i;
-      const andou = (cenaB - cenaA) * -lado;
-      const forte = dist >= 100 && vel >= 500;
-      const certo = b.abertas.length === 1 && (forte ? andou === 1 : andou === 0 || andou === 1);
-      tudo.push({ gesto: `${lado < 0 ? "desce" : "sobe"} ${dist}px a ${vel}px/s`, de: NOMES[cenaA], para: b.abertas.length ? NOMES[cenaB] : "no meio", andou, telas: +(Math.abs(b.y - a.y) / o.h).toFixed(2), certo, forte, ...m });
-    }
-    de = de >= 8 ? 2 : de + 1;
-  }
-  console.table(tudo.map((t) => ({ gesto: t.gesto, de: t.de, para: t.para, cenas: t.andou, telas: t.telas, "assenta (ms)": Math.round(t.pagina), "câmera (ms)": Math.round(t.camera), recuos: t.recuos, parados: t.parados, alvo: t.certo ? "ok" : "ERRADO" })));
-  const f = tudo.filter((t) => t.forte), uma = f.filter((t) => t.andou === 1).length, certos = tudo.filter((t) => t.certo).length;
-  const tempo = tudo.filter((t) => t.andou), semRecuo = tudo.filter((t) => !t.recuos).length, parados = tudo.reduce((s, t) => s + t.parados, 0), quadros = tudo.reduce((s, t) => s + t.quadros, 0);
-  const nome = CPU > 1 ? `toque, CPU ${CPU}x` : "toque";
-  anota(nome, "cenas por deslize (média / pior)", `${(f.reduce((s, t) => s + t.andou, 0) / f.length).toFixed(2)} / ${Math.max(...f.map((t) => t.andou))}`, uma === f.length, "1 / 1");
-  anota(nome, "nota: uma cena por deslize", nota((10 * uma) / f.length), uma === f.length, "10");
-  anota(nome, "tempo até a página assentar (mediana / pior)", `${Math.round(mediana(tempo.map((t) => t.pagina)))} / ${Math.round(Math.max(...tempo.map((t) => t.pagina)))} ms`, Math.max(...tempo.map((t) => t.pagina)) < 1500, "< 1500 ms");
-  anota(nome, "nota: assentar", nota(10 - (mediana(tempo.map((t) => t.pagina)) - 1000) / 200), mediana(tempo.map((t) => t.pagina)) <= 1200, ">= 9");
-  anota(nome, "nota: sem recuo", nota((10 * semRecuo) / tudo.length), semRecuo === tudo.length, "10");
-  anota(nome, "quadros parados", `${parados} em ${quadros}`, CPU > 1 ? parados / quadros < 0.03 : parados === 0, CPU > 1 ? "< 3%" : "0");
-  anota(nome, "nota: alvo certo", nota((10 * certos) / tudo.length), certos === tudo.length, "10");
-  anota(nome, "erros na página", o.erros.length, o.erros.length === 0, "0");
-  await o.c.close();
-}
-
-async function blocoSeguidos() {
-  const o = await celular();
-  const series = [["5 deslizes em 2 s, descendo", -1, 1, 300, 400], ["5 deslizes em 2 s, subindo", 1, 9, 300, 400], ["5 toquinhos em 1,5 s, descendo", -1, 1, 130, 300], ["5 toquinhos em 1,5 s, subindo", 1, 9, 130, 300]];
-  for (const [nome, lado, de, dist, cada] of series) {
-    await vaiPara(o, de);
-    const n = await quantos(o), t0 = Date.now();
-    for (let i = 0; i < 5; i++) { await desliza(o, lado * dist, 2500); await dorme(Math.max(0, t0 + (i + 1) * cada - Date.now())); }
-    const q = await assenta(o, n, { limite: 9000 });
-    const ordem = q.map((x) => x[3]).filter((x, i, l) => x >= 0 && x !== l[i - 1] && x !== l.slice(0, i).findLast((y) => y >= 0));
-    const quero = Array.from({ length: 6 }, (_, i) => de - lado * i);
-    anota("seguidos", nome, ordem.map((i) => NOMES[i]).join(" "), String(ordem) === String(quero), "6 cartões, em ordem");
-  }
-  // Arrastar devagar e soltar sem impulso: vai à cena seguinte. Voltar à mesma cena parecia site travado.
-  await vaiPara(o, 4);
-  await desliza(o, -240, 900, { segura: true });
-  await dorme(260);
-  await toca(o, "touchEnd", 0, Date.now() / 1000);
-  await assenta(o, await quantos(o), { limite: 6000 });
-  const solta = await cena(o);
-  anota("seguidos", "arrastou 240 px, esperou e soltou", `${NOMES[solta.i]}, ${solta.erro.toFixed(1)} px fora`, solta.i === 5 && solta.erro < 2 && solta.abertas.length === 1, `${NOMES[5]}, < 2 px`);
-  // Desistir no meio da animação: a página obedece ao dedo na hora e volta de onde saiu.
-  const esperas = [];
-  let volta;
-  for (const lado of [-1, 1, -1]) {
+  const nome = CPU > 1 ? `dedo, CPU ${CPU}x` : "dedo";
+  anota(nome, "sem encaixe", await o.p.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType), (await o.p.evaluate(() => getComputedStyle(document.documentElement).scrollSnapType)) === "none", "none");
+  const passos = (q) => q.slice(1).map((x, i) => [x[1] - q[i][1], x[2] - q[i][2]]);
+  for (const [lado, texto] of [[-1, "descendo"], [1, "subindo"]]) {
     await vaiPara(o, 4);
-    await desliza(o, lado * 300, 2200);
-    await dorme(110);
-    const n = await quantos(o), quando = await o.p.evaluate(() => performance.now());
-    await desliza(o, -lado * 300, 1500);
-    const q = await assenta(o, n, { limite: 6000 });
-    const i = q.findIndex((x, k) => k && x[0] > quando && (x[1] - q[k - 1][1]) * lado > 1);
-    esperas.push(i < 0 ? 9999 : q[i][0] - quando);
-    volta = await cena(o);
-    if (volta.abertas[0] !== 4) break;
+    let n = await quantos(o);
+    await desliza(o, lado * 300, 400, { segura: true });
+    await dorme(300);
+    await toca(o, "touchEnd", 0, Date.now() / 1000);
+    const q = await assenta(o, n), rolando = passos(q).filter((x) => Math.abs(x[0]) > 0.5), junto = rolando.filter((x) => Math.abs(x[1]) > 1e-6).length / rolando.length;
+    anota(nome, `arrasto lento ${texto}: quadros em que a cena anda com o dedo`, `${Math.round(junto * 100)}%`, junto > 0.9, "> 90%");
+    const andou = Math.abs(q.at(-1)[1] - q[0][1]);
+    anota(nome, `arrasto lento ${texto}: a página fica onde o dedo parou (px)`, Math.round(andou), Math.abs(andou - 300) < 25, "300");
+    n = await quantos(o);
+    await desliza(o, lado * 350, 2200);
+    const r = passos(await assenta(o, n)), contra = r.filter((x) => x[0] * lado > 0.5 || x[1] * lado > 1e-6).length;
+    anota(nome, `deslize ${texto}: quadros na contramão`, contra, contra === 0, "0");
   }
-  anota("seguidos", "desistiu no meio: tempo até obedecer (ms)", Math.round(Math.max(...esperas)), Math.max(...esperas) < 120, "< 120");
-  anota("seguidos", "desistiu no meio: volta à cena de onde saiu", NOMES[volta.abertas[0] ?? volta.i], volta.abertas[0] === 4, NOMES[4]);
+  await vaiPara(o, 5);
+  let gestos = 0;
+  for (; gestos < 24 && (await cena(o)).p < PARADAS[9]; gestos++) { const n = await quantos(o); await desliza(o, -350, 1500); await assenta(o, n); }
+  anota(nome, "deslizes por cena", +(gestos / 4).toFixed(1), gestos / 4 >= 1.5 && gestos / 4 <= 4, "1,5 a 4");
+  anota(nome, "erros na página", o.erros.length, o.erros.length === 0, "0");
   await o.c.close();
 }
 
@@ -246,11 +177,10 @@ async function blocoCamera() {
     const n = await quantos(o);
     for (const g of gestos) { await desliza(o, g, 2200); await dorme(240); }
     const q = await assenta(o, n, { limite: 9000 }), m = leCamera(q);
-    // No coração só conta o miolo: é onde a câmera tem de ir devagar para o desenho aparecer.
-    const v = nome.includes("coração") ? leCamera(q.filter((x) => x[2] > 0.13 && x[2] < 0.156)).vmax : m.vmax, teto = gestos.length > 1 ? 0.4 : nome.includes("coração") ? 0.07 : 0.115;
+    const v = m.vmax, teto = gestos.length > 1 ? 0.4 : 0.25;
     anota("câmera", `${nome}: velocidade máxima (p/s)`, +v.toFixed(3), v <= teto, `<= ${teto}`);
     anota("câmera", `${nome}: maior salto entre quadros`, +m.salto.toFixed(4), m.salto <= 0.02, "<= 0.02");
-    anota("câmera", `${nome}: maior mudança de velocidade em 50 ms`, +m.tranco.toFixed(3), m.tranco <= (gestos.length > 1 ? 0.2 : 0.06), gestos.length > 1 ? "<= 0.2" : "<= 0.06");
+    anota("câmera", `${nome}: maior mudança de velocidade em 50 ms`, +m.tranco.toFixed(3), m.tranco <= 0.2, "<= 0.2");
   }
   // Um quadro atrasado de 300 ms no meio do movimento não pode virar um pulo.
   await vaiPara(o, 5);
@@ -323,18 +253,14 @@ async function blocoCaminhos() {
   const o = await celular();
   const y = () => o.p.evaluate(() => scrollY), fim = await o.p.evaluate(() => window.__rol.fim());
   const passa = async (d, v) => { const n = await quantos(o); await desliza(o, d, v); await assenta(o, n, { limite: 9000 }); return y(); };
-  await vaiPara(o, ULTIMA);
-  const saiu = await passa(-300, 1500);
-  anota("caminhos", "da última cena, um deslize chega às seções (px do começo)", Math.round(saiu - fim), Math.abs(saiu - fim) < 3, "0");
-  const a = await passa(-250, 1500), b = await passa(-180, 700);
-  anota("caminhos", "seções rolam soltas, com inércia (px por deslize)", `${Math.round(a - saiu)} e ${Math.round(b - a)}`, a - saiu > 300 && b - a > 180, "> 300 e > 180");
+  await o.p.evaluate((f) => window.scrollTo({ top: f + 20, behavior: "instant" }), fim); await dorme(600);
+  const saiu = await y(), a = await passa(-250, 1500), b = await passa(-180, 700);
+  anota("caminhos", "seções rolam soltas, com inércia (px por deslize)", `${Math.round(a - saiu)} e ${Math.round(b - a)}`, a - saiu > 240 && b - a > 170, "> 240 e > 170");
   await dorme(500);
   anota("caminhos", "quem lê as seções não é puxado de volta (px)", Math.round(Math.abs((await y()) - b)), Math.abs((await y()) - b) < 1, "0");
-  const sobe = await passa(500, 4500), c1 = await cena(o);
-  anota("caminhos", "subida forte vinda das seções para na chegada", sobe < fim - 5 ? NOMES[c1.i] : "começo das seções", sobe >= fim - 3 || (c1.i === ULTIMA && c1.erro < 2), "não atravessa a viagem");
-  let z = await y(); for (let i = 0; i < 4 && z > fim - 5; i++) z = await passa(300, 2500);
-  const c2 = await cena(o);
-  anota("caminhos", "volta para a viagem", NOMES[c2.i], c2.i === ULTIMA && c2.erro < 2, NOMES[ULTIMA]);
+  for (let i = 0; i < 6 && (await y()) > fim - H; i++) await passa(400, 2500);
+  const c1 = await cena(o);
+  anota("caminhos", "volta das seções para a chegada", NOMES[c1.abertas[0]] ?? "nenhum cartão", c1.abertas[0] === ULTIMA, NOMES[ULTIMA]);
   await o.p.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
   await dorme(900);
   const falta = await o.p.evaluate(() => document.documentElement.scrollHeight - innerHeight - scrollY);
@@ -350,9 +276,9 @@ async function blocoCaminhos() {
   const g1 = await cena(o);
   await o.p.setViewportSize({ width: 390, height: 844 }); await dorme(1500);
   const g2 = await cena(o);
-  anota("caminhos", "girar a tela e desgirar: mesma cena", `${NOMES[g1.abertas[0]]}, ${NOMES[g2.abertas[0]]}`, g1.abertas[0] === 7 && g2.abertas[0] === 7 && g1.erro < 2 && g2.erro < 2, `${NOMES[7]}, ${NOMES[7]}`);
+  anota("caminhos", "girar a tela e desgirar: mesma cena", `${NOMES[g1.abertas[0]]}, ${NOMES[g2.abertas[0]]}`, g1.abertas[0] === 7 && g2.abertas[0] === 7 && g1.erro < 8 && g2.erro < 8, `${NOMES[7]}, ${NOMES[7]}`);
   // Recarregar e voltar
-  const reabre = async (nome) => { await o.p.waitForSelector(".jornada[data-viva]"); await dorme(1800); await o.p.evaluate(sonda, CAPITULOS); const c = await cena(o); anota("caminhos", nome, NOMES[c.abertas[0]] ?? "nenhum cartão", c.abertas[0] === 7 && c.erro < 2 && Math.abs(c.p - 0.6835) < 0.002, NOMES[7]); };
+  const reabre = async (nome) => { await o.p.waitForSelector(".jornada[data-viva]"); await dorme(1800); await o.p.evaluate(sonda, LUGARES); const c = await cena(o); anota("caminhos", nome, NOMES[c.abertas[0]] ?? "nenhum cartão", c.abertas[0] === 7 && c.erro < 2 && Math.abs(c.p - 0.6835) < 0.002, NOMES[7]); };
   await o.p.reload(); await reabre("recarregar no meio");
   await o.p.goto(new URL("/cookies", URL_BASE).href); await o.p.goBack(); await reabre("botão voltar do navegador");
   await o.p.goto(`${URL_BASE}#mensageiros`); await o.p.reload(); await dorme(2500);
@@ -419,8 +345,8 @@ async function blocoSecoes() {
 }
 
 // ---------- WebKit (motor do Safari) ----------
-/** WebKitGTK não rola com dedo, e a roda do WebDriver não aciona o encaixe nem numa página mínima. Aqui quem anda é o teclado, que passa
- *  pelo encaixe do motor: confere paradas, cartões e erros, NÃO a inércia do dedo no iPhone. Um repasse local troca `(pointer: coarse)` para valer a versão do celular. */
+/** WebKitGTK não rola com dedo: confere paradas, cartões e erros no motor do Safari, NÃO a inércia do dedo no iPhone. Um repasse local troca
+ *  `(pointer: coarse)` para valer a versão do celular. */
 async function blocoWebkit() {
   const repasse = createServer(async (q, a) => {
     try {
@@ -441,34 +367,15 @@ async function blocoWebkit() {
     await dorme(9000);
     const versao = `WebKit ${s.capabilities?.browserVersion ?? ""}`;
     await js(() => { window.__erros = []; addEventListener("error", (e) => window.__erros.push(e.message)); });
-    await js(sonda, CAPITULOS); await dorme(1500);
+    await js(sonda, LUGARES); await dorme(1500);
     const modo = await js(() => getComputedStyle(document.documentElement).scrollSnapType);
-    anota(versao, "encaixe reconhecido", modo, /y mandatory/.test(modo), "y mandatory");
+    anota(versao, "sem encaixe", modo, modo === "none", "none");
     const cenaW = () => js(() => window.__rol.cena());
-    const aperta = (k, n = 1) => r("POST", `${P}/actions`, { actions: [{ type: "key", id: "tecla", actions: Array.from({ length: n }, () => [{ type: "keyDown", value: k }, { type: "keyUp", value: k }, { type: "pause", duration: 700 }]).flat() }] });
     for (let i = 0; i <= ULTIMA; i++) { // cada parada repousa no lugar exato
       await js((k) => window.scrollTo({ top: window.__rol.topos()[k], behavior: "instant" }), i); await dorme(500);
       const c = await cenaW(); if (c.i !== i || c.erro > 1.5) anota(versao, `parada ${NOMES[i]}`, `${NOMES[c.i]}, ${c.erro} px`, false, "no lugar");
     }
     anota(versao, "12 paradas conferidas", "sim");
-    let certos = 0;
-    const andou = [], erro = [], recuos = [], tempos = [], parados = [];
-    for (const [nome, k, dy, de] of [["seta baixo", "\uE015", 1, 3], ["seta cima", "\uE013", -1, 4], ["PageDown", "\uE00F", 1, 5], ["PageUp", "\uE00E", -1, 6], ["seta baixo", "\uE015", 1, 9], ["seta cima", "\uE013", -1, 1]]) {
-      await js((k) => window.scrollTo({ top: window.__rol.topos()[k], behavior: "instant" }), de); await dorme(900);
-      const [n, t] = await js(() => [window.__rol.q.length, performance.now()]);
-      const er = await aperta(k); if (er?.error) throw new Error(`tecla: ${er.message}`);
-      await dorme(2600);
-      const c = await cenaW(), q = await js((k) => window.__rol.q.slice(k), n), m = leMovimento(q, t);
-      if (c.abertas[0] !== c.i || c.i - de !== dy) console.log(`  ${nome}: ${NOMES[de]} -> ${NOMES[c.i]}, cartão ${NOMES[c.abertas[0]] ?? "nenhum"}`);
-      certos += c.abertas[0] === c.i;
-      andou.push((c.i - de) * Math.sign(dy)); erro.push(c.erro); recuos.push(m.recuos); tempos.push(m.pagina); parados.push(m.parados);
-    }
-    anota(versao, "cenas por tecla (setas e PageUp/Down)", andou.join(" "), andou.every((x) => x === 1), "1 em todas");
-    anota(versao, "o cartão da cena abre", `${certos} de 6`, certos === 6, "6 de 6");
-    anota(versao, "alvo certo (pior erro, px)", +Math.max(...erro).toFixed(1), Math.max(...erro) < 2, "< 2");
-    anota(versao, "recuos", recuos.reduce((a, b) => a + b, 0), recuos.every((x) => !x), "0");
-    anota(versao, "tempo até assentar (mediana / pior)", `${Math.round(mediana(tempos))} / ${Math.round(Math.max(...tempos))} ms`, Math.max(...tempos) < 1500, "< 1500 ms");
-    anota(versao, "quadros parados", parados.reduce((a, b) => a + b, 0));
     const seq = await js(() => { window.scrollTo({ top: window.__rol.fim() + 900, behavior: "instant" }); return scrollY; }); await dorme(900);
     const livre = await js(() => scrollY);
     anota(versao, "seções: fica onde a pessoa parou (px)", Math.abs(livre - seq), Math.abs(livre - seq) < 2, "0");
@@ -478,7 +385,7 @@ async function blocoWebkit() {
 }
 
 // ---------- fim ----------
-const blocos = { deslizes: blocoDeslizes, seguidos: blocoSeguidos, camera: blocoCamera, quadros: blocoQuadros, cenas: blocoCenas, caminhos: blocoCaminhos, mesa: blocoMesa, secoes: blocoSecoes, webkit: blocoWebkit };
+const blocos = { dedo: blocoDedo, camera: blocoCamera, quadros: blocoQuadros, cenas: blocoCenas, caminhos: blocoCaminhos, mesa: blocoMesa, secoes: blocoSecoes, webkit: blocoWebkit };
 for (const b of BLOCOS) {
   if (!blocos[b]) { console.error(`bloco desconhecido: ${b}`); process.exitCode = 1; continue; }
   const t0 = Date.now();

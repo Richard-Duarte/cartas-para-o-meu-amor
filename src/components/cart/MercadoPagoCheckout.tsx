@@ -186,6 +186,7 @@ export function MercadoPagoCheckout({ total, payerEmail, onStart, onPoll, onPaid
           {pix.qrCodeBase64 ? (
             <img className="mp-pix-qr" src={`data:image/png;base64,${pix.qrCodeBase64}`} alt="QR Code do PIX" width={220} height={220} />
           ) : null}
+          {pix.qrCode ? <p className="pay-note">No app do banco, vai aparecer o nome do responsável pelo Carta para o meu amor. É isso mesmo, pode pagar.</p> : null}
           {pix.qrCode ? <code>{pix.qrCode}</code> : null}
           <button type="button" className="pay-ghost" onClick={() => void copy()}>
             {copied ? "Código copiado" : "Copiar código PIX"}

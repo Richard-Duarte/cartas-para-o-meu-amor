@@ -64,8 +64,19 @@ function useStickyMapUi(slot: React.RefObject<HTMLDivElement | null>, deps: unkn
     const probe = document.createElement("div");
     probe.style.cssText = "position:fixed;top:0;left:0;height:env(safe-area-inset-top,0px);width:0;visibility:hidden;pointer-events:none";
     document.body.appendChild(probe);
+    // Medir a página a cada quadro custa caro no celular: só enquanto ela rola (e o menu acaba de se mexer) ou, parada, de vez em quando.
+    let quadro = 0;
+    let rolouEm = 0;
+    const aoRolar = () => {
+      rolouEm = performance.now();
+    };
+    window.addEventListener("scroll", aoRolar, { passive: true });
     const tick = () => {
       raf = 0;
+      if (quadro++ % 12 && performance.now() - rolouEm > 700) {
+        if (onScreen) raf = requestAnimationFrame(tick);
+        return;
+      }
       const card = root.querySelector<HTMLElement>(".map-card");
       const ui = card?.querySelector<HTMLElement>(".map-ui");
       if (card && ui) {
@@ -105,6 +116,7 @@ function useStickyMapUi(slot: React.RefObject<HTMLDivElement | null>, deps: unkn
     raf = requestAnimationFrame(tick);
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", aoRolar);
       io?.disconnect();
       mo.disconnect();
       probe.remove();
@@ -188,6 +200,8 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
     slot.appendChild(host);
     let dead = false;
     let dispose = () => {};
+    let foto: ReturnType<typeof journeySnapshot> | null = null;
+    let fotoEm = 0;
     setReady(false);
     setError("");
     setMapOnly(false);
@@ -260,7 +274,16 @@ export const DeliveryJourney = forwardRef<DeliveryJourneyHandle, Props>(function
               shownFromName(letterRef.current, "public")?.trim() || "",
               ink,
             ),
-          getJourney: () => journeySnapshot(letterRef.current),
+          // O motor pergunta a cada quadro: a posição é sempre a de agora; o texto (datas por extenso) só muda 4 vezes por segundo.
+          getJourney: () => {
+            const agora = Date.now();
+            const { progress, arrived } = letterProgress(letterRef.current, agora);
+            if (!foto || foto.arrived !== arrived || agora - fotoEm > 250) {
+              foto = journeySnapshot(letterRef.current, agora);
+              fotoEm = agora;
+            }
+            return { ...foto, progress };
+          },
           getLetter: () => letterOverlay(letterRef.current),
           onDelivered: () => deliveredRef.current?.(),
           onOpened: () => {

@@ -45,9 +45,9 @@ export function rebaixa() {
   const i = ORDEM.indexOf(qualidade()); if (i <= 0) return;
   try { localStorage.setItem(CHAVE, JSON.stringify({ nivel: ORDEM[i - 1], em: Date.now() })); } catch {}
 }
-/** Definição para uma tela de w x h pontos CSS. */
-export function definicao(w, h, escala = 1, n = qualidade()) {
-  const [d, teto] = LIMITE[n]; return Math.max(0.5, Math.min(devicePixelRatio || 1, d, Math.sqrt(teto / Math.max(1, w * h))) * escala);
+/** Definição para uma tela de w x h pontos CSS. `nitida`: tela pequena com texto e traço fino (o mapa) pode passar do limite por ponto; o teto continua. */
+export function definicao(w, h, escala = 1, n = qualidade(), nitida = 0) {
+  const [d0, teto] = LIMITE[n], d = Math.max(d0, nitida); return Math.max(0.5, Math.min(devicePixelRatio || 1, d, Math.sqrt(teto / Math.max(1, w * h))) * escala);
 }
 
 /**

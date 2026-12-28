@@ -122,7 +122,7 @@ function lights(scene) {
 }
 function fit(renderer, camera, el) {
   if (!el || !camera || !renderer || typeof renderer.setSize !== 'function') return;
-  const w = el.clientWidth, h = el.clientHeight; if (w < 2 || h < 2) return; renderer.setPixelRatio && renderer.setPixelRatio(definicao(w, h, renderer.escala || 1)); renderer.setSize(w, h, false);
+  const w = el.clientWidth, h = el.clientHeight; if (w < 2 || h < 2) return; renderer.setPixelRatio && renderer.setPixelRatio(definicao(w, h, renderer.escala || 1, undefined, 2)); renderer.setSize(w, h, false);
   if (camera.isPerspectiveCamera) camera.aspect = w / h; else { camera.left = -w / 2; camera.right = w / 2; camera.top = h / 2; camera.bottom = -h / 2; }
   camera.updateProjectionMatrix();
 }
@@ -343,7 +343,7 @@ try {
     try {
       // carta anônima: rota num lugar inventado, sem nenhuma coordenada real
       const A = [0.2, 0], B = [0.7, 3.1], curva = (t) => [A[0] + (B[0] - A[0]) * t + 0.42 * Math.sin(t * Math.PI) - 0.16 * Math.sin(t * Math.PI * 2), B[1] * t];
-      vivo = criarMapaVivo({ cena: ms, inventado: Boolean(SCENE), bez: SCENE ? curva : bez, de: SCENE ? A : fromLL, para: SCENE ? B : toLL, voa: AN.fly, U: flyer.root.scale.x, leve: TIER.name === 'low', reduzido: reduced, cartao: card, tela: mapCanvas, rotulos: [options.from.label || 'Origem', options.to.label || 'Destino'],
+      vivo = criarMapaVivo({ cena: ms, inventado: Boolean(SCENE), bez: SCENE ? curva : bez, de: SCENE ? A : fromLL, para: SCENE ? B : toLL, voa: AN.fly, U: flyer.root.scale.x, leve: TIER.name === 'low', reduzido: reduced, cartao: card, tela: mapCanvas, sobe: (t) => mr.initTexture(t), rotulos: [options.from.label || 'Origem', options.to.label || 'Destino'],
         aoFalhar: () => { if (!vivo) return; const v = vivo; vivo = null; mc = plana; ms.fog = null; yawG.scale.setScalar(1); flyer.root.position.y = -20; card.classList.remove('is-vivo'); $('vistas').hidden = true; v.dispose(); (SCENE ? montaCena : montaMapaPlano)(); fit(mr, mc, mapEl); ARC = null; } });
       if (!SCENE && !AN.fly) rotaPorTerra(fromLL, toLL, bez).then((f) => { if (!f || !alive || !vivo) return; porTerra = f; vivo.refaz(); ARC = null; yawS = null; }).catch(() => {});
       mc = vivo.camera; ms.fog = vivo.fog; flyer.root.position.y = 0; card.classList.add('is-vivo'); $('vistas').hidden = false; fit(mr, mc, mapEl);
@@ -366,8 +366,9 @@ if (!vivo) (SCENE ? montaCena : montaMapaPlano)();
 function vista(rota) { if (!vivo) return; vivo.geral = rota; mapFrames = 240; for (const b of $('vistas').children) b.setAttribute('aria-pressed', String((b.dataset.vista === 'rota') === rota)); }
 if (vivo) listen(mapCanvas, 'pointermove', () => { mapFrames = Math.max(mapFrames, 160); });
 const numero = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: n < 10 ? 1 : 0 });
+let painelEm = -1;
 function painelViagem(j) { // velocidade e o que falta, contas da própria carta
-  const el = $('viagem'); if (SCENE || !j || !j.ritmo) return; const km = vivo ? vivo.km : distanciaKm(fromLL, toLL), v = Math.min(j.ritmo, j.horas > 0 ? km / j.horas : j.ritmo); el.hidden = j.waiting || progress >= 1;
+  if (simClock - painelEm < 0.25 && progress < 1) return; painelEm = simClock; const el = $('viagem'); if (SCENE || !j || !j.ritmo) return; const km = vivo ? vivo.km : distanciaKm(fromLL, toLL), v = Math.min(j.ritmo, j.horas > 0 ? km / j.horas : j.ritmo); el.hidden = j.waiting || progress >= 1;
   const falta = km * (1 - progress), [la, ln] = bez(arcT(arcFrac(progress))), cid = km > 40 && progress > 0.02 ? cidadePerto(la, ln) : null, txt = `${cid ? `perto de ${cid} · ` : ''}${numero(v)} km/h · ${falta < 1 ? `faltam ${numero(Math.round(falta * 1000))} m` : `faltam ${numero(falta)} km`}`; const tudo = j.acelerada ? `${txt} · demonstração acelerada` : txt; if (el.textContent !== tudo) el.textContent = tudo;
 }
 let gliding = false, phaseT = 0, phaseLim = 3;
@@ -1001,14 +1002,15 @@ let rafId = 0;
 let refazTela = false, quietoDesde = 0;
 const mexeu = () => { quietoDesde = 0; };
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove']) root.addEventListener(ev, mexeu, { passive: true });
-const ritmo = criarRitmo({ min: 0.6, aoMudar: (k) => { for (const r of [mr, sr, er]) if (r) r.escala = k; refazTela = true; const n = k > 0.75 ? 1 : 0.65; for (const i of [flyer, perch]) i && i.ac && i.ac.pelo && i.ac.detalhe && i.ac.detalhe(Math.max(5, Math.round((TIER.pelo || i.ac.pelo.P.cam) * n))); } });
+const ritmo = criarRitmo({ min: 0.75, aoMudar: (k) => { for (const r of [mr, sr, er]) if (r) r.escala = k; refazTela = true; const n = k > 0.9 ? 1 : 0.65; for (const i of [flyer, perch]) i && i.ac && i.ac.pelo && i.ac.detalhe && i.ac.detalhe(Math.max(5, Math.round((TIER.pelo || i.ac.pelo.P.cam) * n))); } });
 const algoNaTela = () => (onScreen(mapEl) && (!arrived || mapFrames > 0)) || (!$('arrival').classList.contains('hidden') && (onScreen(stageEl) || onScreen(envEl)));
 function loop(now) {
   rafId = requestAnimationFrame(loop);
   if (paused || document.hidden || !alive) { ritmo.pausa(); lastNow = null; return; }
   const ativo = !semNada() || !arrived; if (ativo) quietoDesde = 0; else quietoDesde = quietoDesde || now;
   const calmo = (quietoDesde > 0 && now - quietoDesde > 2500) || !algoNaTela();
-  if (calmo || simClock < 1.5) ritmo.pausa(); else ritmo.mede(now);
+  // os primeiros segundos são de carga do mapa: um engasgo ali não diz nada sobre o aparelho e não pode custar nitidez
+  if (calmo || simClock < 1.5 || (simClock < 12 && vivo && vivo.carregando)) ritmo.pausa(); else ritmo.mede(now);
   if (!ritmo.vez(now, calmo)) return;
   const dt = lastNow === null ? 0 : Math.min((now - lastNow) / 1000, 0.05); lastNow = now;
   if (refazTela) { refazTela = false; onMapResize(); }

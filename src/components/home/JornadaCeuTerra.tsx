@@ -58,7 +58,7 @@ export function JornadaCeuTerra() {
       <div className="jornada-palco">
         <div className="jornada-tela" aria-hidden="true">
           {CAPS.map((c, i) => (
-            <picture key={c.id} className="jornada-foto" data-lado={i ? "depois" : "aqui"}>
+            <picture key={c.id} className="jornada-foto">
               <source media="(max-aspect-ratio: 1/1)" srcSet={foto(c.id, "m")} />
               <img src={foto(c.id, "d")} alt="" loading={i ? "lazy" : "eager"} fetchPriority={i ? "low" : "high"} decoding="async" />
             </picture>
@@ -66,12 +66,11 @@ export function JornadaCeuTerra() {
           <div className="jornada-bruma" />
         </div>
 
-        {CAPS.map((c, i) => {
+        {CAPS.map((c) => {
           // Quem navega pelo teclado leva a viagem junto: focar um botão escondido rola até o trecho dele.
           const foco = (e: FocusEvent<HTMLElement>) => {
             if (!parada && !e.currentTarget.hasAttribute("data-aberto")) irPara(c.id);
           };
-          const lugar = { "--k": i } as CSSProperties;
           const fig = parada ? (
             <picture className="parada-foto">
               <source media="(max-width: 767px)" srcSet={foto(c.id, "d")} />
@@ -80,7 +79,7 @@ export function JornadaCeuTerra() {
           ) : null;
           if (c.id === "inicio")
             return (
-              <div key={c.id} id="parada-inicio" className="trecho trecho-inicio" style={lugar} data-aberto="" onFocus={foco}>
+              <div key={c.id} id="parada-inicio" className="trecho trecho-inicio" data-aberto="" onFocus={foco}>
                 {fig}
                 <div className="abertura">
                   <h1>Carta para o meu amor</h1>
@@ -98,14 +97,14 @@ export function JornadaCeuTerra() {
             );
           if (c.id === "terra")
             return (
-              <div key={c.id} className="trecho trecho-centro" style={lugar}>
+              <div key={c.id} className="trecho trecho-centro">
                 {fig}
                 <p className="frase">Nem toda carta tem pressa.</p>
               </div>
             );
           const b = bilhete(c.id, irPara);
           return (
-            <article key={c.id} id={`parada-${c.id}`} className={`trecho trecho-${c.texto} trecho-${c.id}`} style={lugar} onFocus={foco}>
+            <article key={c.id} id={`parada-${c.id}`} className={`trecho trecho-${c.texto} trecho-${c.id}`} onFocus={foco}>
               {fig}
               <div className="bilhete">
                 {b.selo ? <Selo id={b.selo} /> : null}
@@ -123,7 +122,7 @@ export function JornadaCeuTerra() {
               <ol>
                 {CAPS.map((c, i) =>
                   c.id === "terra" ? null : (
-                    <li key={c.id} style={{ "--k": i, "--p": c.id === "fim" ? 1 : c.id === "inicio" ? 0 : (c.de + c.ate) / 2 } as CSSProperties}>
+                    <li key={c.id} style={{ "--p": c.id === "fim" ? 1 : c.id === "inicio" ? 0 : (c.de + c.ate) / 2 } as CSSProperties}>
                       <button type="button" data-parada={c.id} onClick={() => irPara(c.id)} aria-current={i ? undefined : "step"}>
                         <span>{nomeParada(c.id)}</span>
                       </button>
